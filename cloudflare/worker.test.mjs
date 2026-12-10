@@ -1,5 +1,6 @@
 import { test, describe, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import edge from "../cloudflare/worker.ts";
 
 const ORIGIN = "https://atlas-command-centre-production-1a1a37f6.up.railway.app";
@@ -94,6 +95,35 @@ describe("ATLAS Cloudflare staging gateway", () => {
     }, { ATLAS_ORIGIN: ORIGIN });
     assert.equal(response.status, 413);
     assert.equal(called, false);
+  });
+
+  test("Wrangler config remains private and pinned to the approved origin", async () => {
+    const config = JSON.parse(await readFile(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
+    assert.equal(config.name, "atlas-edge-staging");
+    assert.equal(config.workers_dev, false);
+    assert.equal(config.vars.ATLAS_ORIGIN, ORIGIN);
+    assert.equal(config.routes, undefined);
+    assert.equal(config.custom_domains, undefined);
+  });
+
+  test("streamed request bodies are capped at 2 MiB", async () => {
+    globalThis.fetch = async request => {
+      await request.arrayBuffer();
+      return new Response("unexpected");
+    };
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(2 * 1024 * 1024 + 1));
+        controller.close();
+      }
+    });
+    const request = new Request("https://edge.example/api/upload", {
+      method: "POST",
+      body,
+      duplex: "half"
+    });
+    const response = await edge.fetch(request, { ATLAS_ORIGIN: ORIGIN });
+    assert.equal(response.status, 413);
   });
 
   test("upstream failures return a generic 502 and no sensitive log fields", async () => {
