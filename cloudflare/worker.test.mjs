@@ -1,7 +1,7 @@
 import { test, describe, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import edge from "../cloudflare/worker.ts";
+import edge from "./worker.ts";
 
 const ORIGIN = "https://atlas-command-centre-production-1a1a37f6.up.railway.app";
 
