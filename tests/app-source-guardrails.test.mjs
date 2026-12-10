@@ -39,8 +39,15 @@ test("user-configured endpoint monitors use DNS-pinned HTTPS requests", () => {
   assert.doesNotMatch(source, /async function runEndpointCheck\(row\)\{[^}]*fetch\(/);
 });
 
-test("all JSON request parsing uses the bounded streaming parser", () => {
-  assert.match(source, /import \{ readJson \} from "\.\.\/workers\/request-body\.mjs"/);
+test("all JSON request parsing uses the bounded reader", async () => {
+  assert.match(source, /import \{ readJson \} from "\.\/request-body\.mjs"/);
   assert.match(source, /readJson\(req\)/);
   assert.doesNotMatch(source, /req\.json\(\)/);
+  const { readFile } = await import("node:fs/promises");
+  const bodyReader = await readFile(new URL("../src/request-body.mjs", import.meta.url), "utf8");
+  assert.match(bodyReader, /class RequestBodyError/);
+  assert.match(bodyReader, /maxBytes = 1024 \* 1024/);
+  assert.match(bodyReader, /reader\.read\(\)/);
+  assert.match(bodyReader, /status = 413/);
+  assert.match(bodyReader, /status = 415/);
 });
