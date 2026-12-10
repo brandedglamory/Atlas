@@ -51,3 +51,16 @@ test("all JSON request parsing uses the bounded reader", async () => {
   assert.match(bodyReader, /RequestBodyError\("Request body too large", 413\)/);
   assert.match(bodyReader, /RequestBodyError\("Unsupported media type", 415\)/);
 });
+
+test("startup uses the versioned migration runner instead of inline DDL", async () => {
+  assert.match(source, /import \{ runMigrations \} from "\.\/migrations\.mjs"/);
+  assert.match(source, /await runMigrations\(sql\)/);
+  assert.doesNotMatch(source, /for\(const q of \[/);
+  const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
+  assert.match(migrations, /pg_advisory_xact_lock\(7182242\)/);
+  assert.match(migrations, /await sql\.begin\(async tx/);
+});
+test("manual endpoint monitor failures do not disclose raw internal errors", () => {
+  assert.match(source, /error:"Endpoint check failed",sourceStatus:"unavailable"/);
+  assert.doesNotMatch(source, /Response\.json\(\{error:String\(err\)\},502\)/);
+});
