@@ -21,11 +21,12 @@ export function validateUsgs(payload) {
       properties !== null &&
       typeof properties === "object" &&
       !Array.isArray(properties) &&
+      typeof properties.title === "string" && properties.title.trim().length > 0 &&
       (properties.mag === null || properties.mag === undefined ||
         (typeof properties.mag === "number" && Number.isFinite(properties.mag))) &&
-      (coordinates === undefined ||
-        (Array.isArray(coordinates) && coordinates.length >= 2 &&
-          coordinates.slice(0, 3).every(n => typeof n === "number" && Number.isFinite(n))));
+      Array.isArray(coordinates) && coordinates.length >= 3 &&
+      coordinates.slice(0, 3).every(n => typeof n === "number" && Number.isFinite(n)) &&
+      Math.abs(coordinates[0]) <= 180 && Math.abs(coordinates[1]) <= 90;
 
     if (!valid || seen.has(id)) {
       rejected++;
