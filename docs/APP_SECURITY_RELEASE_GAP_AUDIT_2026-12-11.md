@@ -103,7 +103,7 @@ The current launch-readiness calculation uses the maximum backup timestamp and m
 
 ## Remaining blockers after this pass
 
-The SSRF DNS-rebinding issue, streaming request-body size enforcement, email verification workflow, and migration runner are still not implemented. The application has been compiled but not started against a disposable database. The package dependency graph is not yet pinned by a committed lockfile, and the current Railway function image/start-command deployment path has not been reproduced from the repository.
+DNS-pinned monitor requests and streaming request-body size enforcement are now implemented in the review branch and pass deterministic tests plus Bun 1.4.4 compilation. Runtime HTTPS/TLS and real chunked-request verification remain pending. Email verification and a versioned application migration runner are still not implemented. The application has been compiled but not started against a disposable database. The package dependency graph is not yet pinned by a committed lockfile, and the current Railway function image/start-command deployment path has not been reproduced from the repository.
 
 The new launch-readiness flags remain hard-coded false for those incomplete controls. Do not override them or mark the service production-ready until the implementations and tests exist.
 
@@ -131,3 +131,6 @@ All ten application `req.json()` call sites were replaced with a streaming JSON 
 - The central exception handler returns a generic error and correlation ID.
 - The launch-readiness endpoint reads the latest backup status from the same row as its timestamp.
 - Static guardrail tests cover the new behavior and keep incomplete launch controls explicitly blocked.
+
+
+Latest hosted CI run `48671882445` passed 32 tests and compiled the application and monitoring worker using Bun 1.4.4. The current application readiness flags remain false for SSRF and request-body hardening until runtime staging verification is complete.
