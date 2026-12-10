@@ -7,7 +7,7 @@ Current state: **not production-ready**. The live Railway services have not been
 
 | Gate | Current evidence | Required before release |
 |---|---|---|
-| App/worker compile | Bun 1.4.4 CI compile passed | Reproduce Railway function image start command and runtime startup |
+| App/worker compile | Bun 1.4.4 CI compile passed; committed `bun.lock` and frozen install pass | Reproduce Railway function-image start command and runtime startup |
 | Feed ingestion | Deterministic validation tests pass | Staging PostgreSQL integration, provider failures, freshness and idempotency |
 | Endpoint monitor SSRF | DNS-pinned request module and unit tests pass | Live staging HTTPS/TLS test, redirects, mixed DNS, timeout and body cap |
 | Request bodies | Streaming 1 MiB parser and unit tests pass | Staging requests with chunked/oversized payloads and 400/413/415 verification |
