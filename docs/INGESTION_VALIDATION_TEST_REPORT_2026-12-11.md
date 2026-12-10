@@ -56,3 +56,8 @@ The same run's integration job passed against a disposable PostgreSQL 16 service
 2. A USGS HTTP 503 plus a valid empty NASA feed produced a degraded worker status; the failed provider check was persisted and no rejected earthquake record was inserted.
 
 This is meaningful isolated integration evidence, not production validation. No real Resend email, public data feed, external endpoint, Railway database, production backup, or live deployment was used. The CI database was disposable and destroyed after the run.
+
+
+## Cloudflare edge gateway verification
+
+GitHub Actions run `48676936862` passed 9 Bun 1.4.4 edge-gateway tests and compiled `cloudflare/worker.ts` without deploying it. Coverage includes fixed-origin enforcement, method/upgrade rejection, session-cookie forwarding, hop-by-hop header removal, no-cache behavior, same-origin redirect rewriting, log redaction, declared and streamed 2 MiB body limits, and private Wrangler configuration. The Worker remains undeployed and has no route or custom hostname.
