@@ -72,4 +72,4 @@ jobs:
       - name: Install application dependencies
         run: bun install --frozen-lockfile
       - name: Run app against disposable PostgreSQL and local email stub
-        run: node --test tests/app-integration.integration.mjs
+        run: node --test tests/app-integration.integration.mjs tests/ssrf-safe-fetch.integration.mjs
