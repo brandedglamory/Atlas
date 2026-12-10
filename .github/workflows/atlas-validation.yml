@@ -71,5 +71,10 @@ jobs:
           bun-version: "1.4.4"
       - name: Install application dependencies
         run: bun install
+      - name: Export generated Bun lockfile for review
+        run: |
+          printf "ATLAS_BUN_LOCKFILE_BASE64:"
+          base64 -w0 bun.lock
+          printf "\\n"
       - name: Run app against disposable PostgreSQL and local email stub
         run: node --test tests/app-integration.integration.mjs
