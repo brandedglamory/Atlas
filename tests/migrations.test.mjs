@@ -35,7 +35,7 @@ test("versioned migrations apply once in order under a transaction lock", async 
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 28);
+  assert.equal(ddl.length, 29);
   const before = db.executed.length;
   await runMigrations(db);
   assert.equal(db.executed.length - before, 1);
@@ -51,5 +51,5 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
-  assert.match(monitoring, /source_checks_checked_idx/);
+  assert.match(monitoring, /source_checks_checked_at_idx/);
 });
