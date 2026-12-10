@@ -40,7 +40,7 @@ jobs:
       - name: Compile monitor worker without deploying
         run: bun build workers/atlas-monitor-worker.ts --target=bun --external postgres --external @aws-sdk/client-s3 --outdir /tmp/atlas-worker-build
       - name: Test Cloudflare edge gateway
-        run: bun test cloudflare/worker_test_.mjs
+        run: bun test cloudflare/worker.test.mjs
       - name: Compile Cloudflare edge gateway without deploying
         run: bun build cloudflare/worker.ts --target=browser --outdir /tmp/atlas-edge-build
 
