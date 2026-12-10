@@ -173,3 +173,12 @@ A follow-up review found several dynamic HTML renderers that relied on incomplet
 API responses now include HSTS, frame denial, MIME sniffing protection, a strict referrer policy, and a restrictive permissions policy. The verification and main HTML pages retain their Content Security Policy.
 
 Remaining frontend verification: exercise the built page in a real browser with hostile strings and malformed provider fixtures before release.
+
+
+## End-to-end disposable database verification
+
+CI run `48675275843` now starts the actual Bun app and monitoring-worker candidate against a clean PostgreSQL 16 service. It successfully exercised migrations 1–4, account registration and one-time email verification through a local Resend stub, session issuance, admin/viewer permissions, archive ingestion, JSON content-type and body-size errors, and worker ingestion of local USGS/NASA fixtures.
+
+The worker accepted one fixture record from each provider, persisted source-check outcomes, passed its local ATLAS self-check, and exited with a healthy run summary. The archive-ingest route succeeded for an authenticated admin in this environment and correctly rejected unauthenticated and viewer requests.
+
+This is repeatable integration evidence, not Railway staging. The historical production 404 is not considered resolved until the production request path is reproduced safely or the issue is otherwise explained. No production data or configuration was touched.
