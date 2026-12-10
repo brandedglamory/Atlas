@@ -164,3 +164,12 @@ GitHub Actions run `48672834741` passed 43 tests and compiled both app and worke
 ## Retention controls added
 
 The monitoring worker now prunes expired verification tokens and sessions, stale authentication rate-limit rows, old endpoint-monitor checks and watchlist alerts, completed/failed agent jobs, and source-check history. Each cleanup batch is capped at 500 rows per scheduled run. Migration 0004 adds indexes for the retention predicates. The policy is covered by deterministic source tests; database performance and actual deletion behavior still require staging measurements.
+
+
+## Frontend injection review and remediation
+
+A follow-up review found several dynamic HTML renderers that relied on incomplete character stripping or HTML escaping alone. User-controlled watchlist/job content and external source titles/links were changed to use the shared HTML escaper; dynamic source links now pass through an HTTP(S)-only URL sanitizer that rejects embedded credentials. Weather values and endpoint monitor display fields are also escaped. Regression tests guard the principal render paths. This is source-level remediation, not a browser penetration test.
+
+API responses now include HSTS, frame denial, MIME sniffing protection, a strict referrer policy, and a restrictive permissions policy. The verification and main HTML pages retain their Content Security Policy.
+
+Remaining frontend verification: exercise the built page in a real browser with hostile strings and malformed provider fixtures before release.
