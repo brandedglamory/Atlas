@@ -2,33 +2,42 @@
 
 Date: 2026-12-11
 Branch: `atlas/monitoring-feed-validation-recovery-2026-12-11`
-Latest CI run: `48673432812` (successful)
+Latest CI run: `48675275843` (successful)
 
-## Latest automated results
+## Automated results
 
-- Node.js 22 tests: **49 passed, 0 failed**.
-- Bun 1.4.4 ATLAS application compile: passed; 133.73 KB bundled output.
-- Bun 1.4.4 monitoring-worker compile: passed; 30.78 KB bundled output.
+- Node.js 22 deterministic tests: **47 passed, 0 failed**.
+- Bun 1.4.4 ATLAS application compile: passed; 134.88 KB bundle.
+- Bun 1.4.4 monitoring-worker compile: passed; 31.11 KB bundle.
+- Disposable application/worker integration test: **1 passed, 0 failed**.
 
-## Coverage
+## Disposable PostgreSQL integration coverage
 
-- USGS GeoJSON and NASA EONET schema, record, duplicate, empty-feed and HTTP failure handling.
-- DNS public/private/special-purpose address classification, mixed DNS rejection, and pinned HTTPS lookup behavior.
-- Streaming JSON request parsing, content-type checks, malformed JSON, declared and chunked body-size limits.
-- Resend provider payload, sender configuration, one-time email verification route guardrails, and resend anti-enumeration.
-- Versioned migration order, advisory-lock use, idempotency, and SQL artifact presence.
-- Retention policies and indexes.
-- Application readiness gates, correlation IDs, sanitized errors, latest-backup-row semantics, and source integration guardrails.
+The integration job started the actual Bun application and monitoring worker against a fresh PostgreSQL 16 service container. It used a local Resend-compatible email stub and local USGS/NASA fixture endpoints; no real provider or public feed was called.
 
-## What CI did not do
+Verified flows:
+1. The four ordered migrations apply to a clean database at app startup.
+2. Registration creates an unverified account and does not issue a session.
+3. Login is denied before email verification.
+4. A one-time email token verifies the account and creates a session.
+5. Token replay is rejected.
+6. Verification resend returns a generic response for an unknown address.
+7. Admin and viewer roles are issued and enforced.
+8. Archive ingestion returns 401 without a session, 403 for a viewer, 400 for malformed JSON, and succeeds for an admin; the stored record is readable through the archive endpoint.
+9. Unsupported JSON content type returns 415 and an oversized body returns 413.
+10. The monitoring worker fetches local USGS and NASA fixtures, validates one record from each, persists source checks, performs the local ATLAS health check, and exits with a healthy summary.
 
-- It did not send real email. Resend calls were mocked.
-- It did not connect to PostgreSQL or apply migrations. Migration tests used a fake database adapter.
-- It did not call USGS, NASA, or any user-configured endpoint.
-- It did not exercise a real TLS connection, DNS rebinding attempt, or live HTTPS response-size limit.
-- It did not start the app or worker as a Railway Function, reproduce the Railway function-image start command, or deploy either service.
-- It did not run a restore drill or validate production backup freshness.
+This also confirms that the archive-ingest route works in a clean Bun/PostgreSQL integration environment. It does **not** explain the historical Railway production 404s; those remain a separate live-runtime investigation.
+
+## What was not tested
+
+- No real Resend email was sent; provider delivery was stubbed.
+- No public USGS/NASA requests were made.
+- No live external HTTPS endpoint or DNS-rebinding test was performed; SSRF protection has deterministic unit coverage only.
+- No Railway staging environment, production database, production worker, or production deployment was used.
+- No production migration, DNS, Cloudflare, or traffic change was made.
+- The Railway function-image start command and committed dependency lockfile still need final verification.
 
 ## Release interpretation
 
-The branch has strong deterministic unit/static and compile evidence, but it is **not yet staging-verified or production-ready**. Real sender configuration, an isolated staging database/runtime, archive-ingest 404 reproduction, independent security review, and legal/operator/domain configuration remain release gates.
+ATLAS now has deterministic tests, Bun compile checks, and a real disposable-PostgreSQL app/worker integration test. It is **not yet production-ready**. Real sender configuration, live HTTPS testing, staging migration/restore tests, the historical production archive-ingest 404, dependency/start-command reproducibility, independent security review, and legal/operator/domain configuration remain release gates.
