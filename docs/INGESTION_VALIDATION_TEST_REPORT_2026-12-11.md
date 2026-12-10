@@ -38,3 +38,13 @@ A GitHub Actions run on commit `f3aa99b7d979cac21c4a9af699f1cbbdd43ac1eb` comple
 - No PostgreSQL connection, external feed request, or deployment was part of this workflow.
 
 The compilation verifies syntax/bundling with the Bun runtime and external dependencies excluded from bundling. It does not verify runtime database compatibility, provider reachability, backup behavior, or scheduler operation.
+
+
+## Expanded application and worker CI verification
+
+GitHub Actions run `48670972553` completed successfully on the branch:
+- Node.js 22 tests: 12 passed, 0 failed. This includes 8 feed-validation tests and 4 static application guardrail tests.
+- Bun 1.4.4 application compile: passed; generated a 113.40 KB Bun-targeted bundle with the PostgreSQL driver left external.
+- Bun 1.4.4 monitoring-worker compile: passed; generated a 24.92 KB Bun-targeted bundle with PostgreSQL and AWS SDK dependencies left external.
+
+This verifies syntax and bundling. The workflow does not install or lock production dependencies, start either service, connect to a database, make external feed requests, or test the Railway function-image start command. It is not a reproducible deployment build yet.
