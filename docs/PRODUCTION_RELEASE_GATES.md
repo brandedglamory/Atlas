@@ -41,3 +41,15 @@ See `.env.example`. Keep secrets only in Railway variables or an approved secret
 5. Verify rollback path and post-deployment health before enabling public registration.
 
 A successful compile or unit test is not evidence that the application is production-ready.
+
+
+## Live configuration inventory reviewed 2026-12-11
+
+The Railway variable-name inventory was inspected without exposing variable values.
+
+- ATLAS application has `DATABASE_URL`, bootstrap secret, restore-test flag, and Railway platform variables.
+- It does **not** currently have `RESEND_API_KEY`, `ATLAS_FROM_EMAIL`, or `ATLAS_PUBLIC_URL`.
+- Operator identity/address, privacy contact, Information Officer, legal-review flag, and custom-domain configuration are also absent from the application variable inventory.
+- The monitoring worker has the expected S3-compatible backup variable names configured; values were withheld and were not inspected.
+
+Consequently, the email verification flow cannot send real verification emails yet, and the legal/operator/domain release gates remain unmet. No variables were added or changed.
