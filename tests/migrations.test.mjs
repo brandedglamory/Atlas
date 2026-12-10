@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { runMigrations } from "../src/migrations.mjs";
+import { migrations, runMigrations } from "../src/migrations.mjs";
 
 function fakeDatabase() {
   const applied = new Map();
@@ -65,4 +65,19 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(email, /CREATE TABLE IF NOT EXISTS email_verification_tokens/);
   assert.match(retention, /auth_rate_limits_window_idx/);
   assert.match(retention, /agent_jobs_created_idx/);
+});
+
+test("embedded executable migrations match the reviewed SQL files", async () => {
+  for (const migration of migrations) {
+    const sql = await readFile(new URL(`../migrations/000${migration.version}_${[
+      "initial_schema",
+      "monitoring_source_checks",
+      "email_verification",
+      "retention_indexes"
+    ][migration.version - 1]}.sql`, import.meta.url), "utf8");
+    const statements = sql.replace(/^\\s*--.*$/gm, "")
+      .split(";").map(value => value.replace(/\\s+/g, " ").trim()).filter(Boolean);
+    const normalize = value => value.replace(/\\s+/g, " ").trim();
+    assert.deepEqual(migration.statements.map(normalize), statements.map(normalize), `Migration ${migration.version} SQL drift`);
+  }
 });
