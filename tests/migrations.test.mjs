@@ -43,7 +43,7 @@ test("versioned migrations apply once in order under a transaction lock", async 
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 2);
+  assert.equal(db.applied.size, 3);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
