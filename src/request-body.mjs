@@ -26,7 +26,7 @@ export async function readJson(req, maxBytes = 1024 * 1024) {
       if (item.done) break;
       total += item.value.byteLength;
       if (total > maxBytes) {
-        await reader.cancel();
+        try { await reader.cancel(); } catch {}
         throw new RequestBodyError("Request body too large", 413);
       }
       chunks.push(item.value);
@@ -43,7 +43,7 @@ export async function readJson(req, maxBytes = 1024 * 1024) {
     offset += chunk.byteLength;
   }
   try {
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {
     throw new RequestBodyError("Invalid JSON", 400);
   }
