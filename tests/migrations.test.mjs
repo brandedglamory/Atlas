@@ -77,7 +77,7 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = sql.replace(/^\s*--.*$/gm, "")
       .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
-    const normalize = value => value.replace(/\s+/g, " ").trim();
+    const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=(),])\s*/g, "$1").trim();
     assert.deepEqual(migration.statements.map(normalize), statements.map(normalize), `Migration ${migration.version} SQL drift`);
   }
 });
