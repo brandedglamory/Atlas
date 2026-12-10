@@ -85,7 +85,7 @@ if(u.pathname==="/api/auth/verification/resend"&&req.method==="POST"){
   const token=newToken();
   await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[users[0].id]);
   await sql.unsafe("INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[users[0].id,await sha(token)]);
-  try{await sendVerificationEmail({to:users[0].email,token,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL})}
+  try{await sendVerificationEmail({to:users[0].email,token,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL,apiUrl:Bun.env.RESEND_API_URL})}
   catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:users[0].id,errorType:error?.name||"Error"}))}
  }
  return Response.json({message:"If the account needs verification, a new link has been sent."},{status:202,headers});
@@ -135,7 +135,7 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
   const verificationToken=newToken();
   await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[usr.id]);
   await sql.unsafe("INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[usr.id,await sha(verificationToken)]);
-  try{await sendVerificationEmail({to:usr.email,token:verificationToken,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL})}
+  try{await sendVerificationEmail({to:usr.email,token:verificationToken,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL,apiUrl:Bun.env.RESEND_API_URL})}
   catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:usr.id,errorType:error?.name||"Error"}));return Response.json({error:"Your account was created but the verification email could not be sent. Use the resend option later."},{status:503,headers})}
   await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
   await writeAudit(usr.id,"account.register.pending_verification","user",usr.id);
