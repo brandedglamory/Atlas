@@ -118,3 +118,18 @@ test("unverified users cannot establish sessions before one-time verification", 
   assert.ok(source.includes('RESEND_API_KEY'));
   assert.ok(source.includes('atlasResendVerification'));
 });
+
+test("untrusted source and user content is escaped before HTML rendering", () => {
+  for (const fragment of [
+    "const safeHref=s=>",
+    "esc(safeHref(e.url))",
+    "esc(safeHref(a.url))",
+    "esc(safeHref(x.source))",
+    "esc(safeHref(x.url))",
+    "esc(w.query)",
+    "esc(j.prompt)",
+    "esc(m.hostname)"
+  ]) assert.ok(source.includes(fragment), `Missing HTML safety guard: ${fragment}`);
+  assert.doesNotMatch(source, /String\(w\.query\)/);
+  assert.doesNotMatch(source, /String\(j\.prompt\)/);
+});
