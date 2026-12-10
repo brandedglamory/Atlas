@@ -31,11 +31,12 @@ test("versioned migrations apply once in order under a transaction lock", async 
   await runMigrations(db);
   assert.deepEqual([...db.applied.entries()], [
     [1, "initial_atlas_schema"],
-    [2, "monitoring_source_telemetry"]
+    [2, "monitoring_source_telemetry"],
+    [3, "email_verification"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 29);
+  assert.equal(ddl.length, 33);
   const before = db.executed.length;
   await runMigrations(db);
   assert.equal(db.executed.length - before, 1);
@@ -46,10 +47,14 @@ test("versioned SQL files document the executable migration statements", async (
   const module = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
   const baseline = await readFile(new URL("../migrations/0001_initial_schema.sql", import.meta.url), "utf8");
   const monitoring = await readFile(new URL("../migrations/0002_monitoring_source_checks.sql", import.meta.url), "utf8");
+  const email = await readFile(new URL("../migrations/0003_email_verification.sql", import.meta.url), "utf8");
   assert.match(module, /version: 1, name: "initial_atlas_schema"/);
   assert.match(module, /version: 2, name: "monitoring_source_telemetry"/);
+  assert.match(module, /version: 3, name: "email_verification"/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
   assert.match(monitoring, /source_checks_checked_at_idx/);
+  assert.match(email, /ADD COLUMN IF NOT EXISTS email_verified/);
+  assert.match(email, /CREATE TABLE IF NOT EXISTS email_verification_tokens/);
 });
