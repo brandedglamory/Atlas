@@ -23,6 +23,8 @@ test("retention queries have matching supporting indexes", () => {
     "auth_rate_limits_window_idx",
     "endpoint_monitor_checks_checked_idx",
     "watchlist_alerts_detected_idx",
-    "agent_jobs_created_idx"
+    "agent_jobs_created_idx",
+    "knowledge_nodes_observed_idx",
+    "knowledge_edges_observed_idx"
   ]) assert.ok(migrations.includes(index), `Missing retention index ${index}`);
 });
