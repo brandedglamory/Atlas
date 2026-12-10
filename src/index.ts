@@ -3,7 +3,7 @@ import { readJson } from "./request-body.mjs";
 import { runMigrations } from "./migrations.mjs";
 import { validateMonitorTarget, requestPinned } from "../workers/ssrf-safe-fetch.mjs";
 import { sendVerificationEmail } from "../workers/email-verification.mjs";
-const sql=postgres(Bun.env.DATABASE_URL,{max:10,idle_timeout:20,connect_timeout:10,ssl:"require"});
+const sql=postgres(Bun.env.DATABASE_URL,{max:10,idle_timeout:20,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,"0")).join("");
 const newToken=()=>{const b=new Uint8Array(32);crypto.getRandomValues(b);return btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","")};
 const getCookie=req=>{const m=(req.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("atlas_session="));return m?m.slice(14):null};
