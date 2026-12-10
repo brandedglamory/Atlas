@@ -4,6 +4,7 @@ export async function sendVerificationEmail({
   apiKey,
   from,
   publicUrl,
+  apiUrl = "https://api.resend.com/emails",
   fetchImpl = fetch
 }) {
   if (!apiKey || !from || !publicUrl) {
@@ -20,7 +21,13 @@ export async function sendVerificationEmail({
   }
   const verifyUrl = new URL("/verify", base);
   verifyUrl.searchParams.set("token", token);
-  const response = await fetchImpl("https://api.resend.com/emails", {
+  const endpoint = new URL(apiUrl);
+  const localTestEndpoint = endpoint.protocol === "http:" &&
+    (endpoint.hostname === "127.0.0.1" || endpoint.hostname === "localhost");
+  if (endpoint.protocol !== "https:" && !localTestEndpoint) {
+    throw new Error("Email provider endpoint must use HTTPS");
+  }
+  const response = await fetchImpl(endpoint.toString(), {
     method: "POST",
     headers: {
       "authorization": "Bearer " + apiKey,
