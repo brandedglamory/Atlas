@@ -87,6 +87,16 @@ test("verification resend is rate limited and does not reveal account existence"
   const route = source.slice(start, end);
   assert.match(route, /attempts>3/);
   assert.match(route, /If the account needs verification, a new link has been sent/);
+  assert.doesNotMatch(route, /status:503/);
+  assert.match(route, /DELETE FROM email_verification_tokens WHERE expires_at<now\(\)/);
+});
+
+test("verification landing page uses a nonce and suppresses token referrers", () => {
+  const start = source.indexOf('if(u.pathname==="/verify"');
+  const end = source.indexOf('if(u.pathname==="/privacy"', start);
+  const page = source.slice(start, end);
+  assert.match(page, /nonce="\$\{CSP_NONCE\}"/);
+  assert.match(page, /referrer-policy":"no-referrer"/);
 });
 
 test("registration UI exposes verification and resend states", () => {
