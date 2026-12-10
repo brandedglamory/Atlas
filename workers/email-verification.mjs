@@ -24,8 +24,10 @@ export async function sendVerificationEmail({
   const endpoint = new URL(apiUrl);
   const localTestEndpoint = endpoint.protocol === "http:" &&
     (endpoint.hostname === "127.0.0.1" || endpoint.hostname === "localhost");
-  if (endpoint.protocol !== "https:" && !localTestEndpoint) {
-    throw new Error("Email provider endpoint must use HTTPS");
+  const approvedResendEndpoint = endpoint.protocol === "https:" &&
+    endpoint.hostname === "api.resend.com" && endpoint.pathname === "/emails";
+  if (!localTestEndpoint && !approvedResendEndpoint) {
+    throw new Error("Email provider endpoint is not approved");
   }
   const response = await fetchImpl(endpoint.toString(), {
     method: "POST",
