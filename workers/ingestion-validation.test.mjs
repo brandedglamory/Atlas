@@ -15,11 +15,13 @@ test("USGS accepts valid records, deduplicates IDs and counts malformed records"
     features: [
       { type: "Feature", id: "us1", properties: { mag: 2.1 }, geometry: { coordinates: [18, -34, 10] } },
       { type: "Feature", id: "us1", properties: { mag: 2.1 } },
+      { type: "Feature", id: "us2", properties: { title: "Missing geometry" } },
+      { type: "Feature", id: "us3", properties: { title: "Invalid latitude", mag: 1 }, geometry: { coordinates: [18, 95, 5] } },
       { type: "Feature", id: "", properties: {} },
     ],
   });
   assert.equal(result.acceptedCount, 1);
-  assert.equal(result.rejectedCount, 2);
+  assert.equal(result.rejectedCount, 4);
 });
 
 test("USGS rejects an invalid top-level schema", () => {
