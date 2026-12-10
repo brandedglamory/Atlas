@@ -134,3 +134,14 @@ All ten application `req.json()` call sites were replaced with a streaming JSON 
 
 
 Latest hosted CI run `48671882445` passed 32 tests and compiled the application and monitoring worker using Bun 1.4.4. The current application readiness flags remain false for SSRF and request-body hardening until runtime staging verification is complete.
+
+
+## Additional remediation in the current review branch
+
+- Added a transactional, advisory-lock-protected migration runner with ordered versions. It replaces the application's repeated startup DDL.
+- Added a baseline schema migration and a monitoring/backup telemetry migration, plus matching reviewed SQL artifacts.
+- Added migration-runner tests for ordering, one-time application, transaction locking, and SQL artifact presence.
+- Added bounded JSON request parsing (1 MiB streamed cap and JSON media-type enforcement) with 413/415 behavior and tests.
+- Manual endpoint-monitor failures now return a generic public error while retaining bounded diagnostic detail internally.
+
+These changes are in the review branch only. No migration has been applied to production or staging; the runtime behavior must still be exercised against an isolated PostgreSQL database before release.
