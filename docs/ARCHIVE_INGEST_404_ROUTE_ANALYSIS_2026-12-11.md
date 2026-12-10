@@ -51,3 +51,12 @@ Expected outcomes if the recovered route is running:
 - analyst/admin with valid input: success or a specific validation/database error, not a generic 404.
 
 Do not loosen authentication or role checks to work around the 404.
+
+
+## Additional Railway telemetry review
+
+A read-only HTTP-log query over 2026-12-10 returned five POST requests to the exact route, all HTTP 404. They were recorded under four historical deployment IDs: `bc600842-27d7-44ba-818d-05cad8c9c03c`, `45a7448f-73c9-4038-a595-f052a5af9cb9`, `ef460fe8-dc44-4d04-b62d-9cedcff38f34`, and `4664b873-8a03-4295-bede-7814831060fd`. The latest request was recorded at 2026-12-10 21:16:03.406 UTC and had a 6 ms total duration, 2 ms upstream duration, and an upstream address pointing to the ATLAS service replica. These timings are consistent with a fast application-level 404 rather than a slow database operation, but do not alone identify the handler that returned it.
+
+The available application log query from 22:00 UTC onward returned no rows, and the route-selection marker query over the 2026-12-10 window returned no rows. The absence of those records in the query output is not conclusive proof that no process-level logging occurred.
+
+The latest deployed source still matches the recovered GitHub `main` source byte-for-byte (106,272 characters, as compared in the earlier source-parity review). The root cause therefore remains unresolved. No request was sent to the production endpoint during this review; no authentication controls were changed.
