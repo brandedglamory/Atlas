@@ -38,3 +38,12 @@ test("user-configured endpoint monitors use DNS-pinned HTTPS requests", () => {
   assert.match(source, /maxResponseBytes:1024\*1024/);
   assert.doesNotMatch(source, /async function runEndpointCheck\(row\)\{[^}]*fetch\(/);
 });
+
+test("all JSON request parsing is streamed with a one-megabyte cap", () => {
+  assert.match(source, /class RequestBodyError/);
+  assert.match(source, /async function readJson\(req,maxBytes=1024\*1024\)/);
+  assert.match(source, /reader\.read\(\)/);
+  assert.match(source, /RequestBodyError\("Request body too large",413\)/);
+  assert.match(source, /RequestBodyError\("Unsupported media type",415\)/);
+  assert.doesNotMatch(source, /req\.json\(\)/);
+});
