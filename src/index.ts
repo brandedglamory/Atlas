@@ -101,7 +101,7 @@ if(u.pathname==="/api/auth/verify"&&req.method==="POST"){
   if(!rows.length)return null;
   await tx.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[rows[0].id]);
   await tx.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[rows[0].id,await sha(sessionToken)]);
-  await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'account.email.verify','user',$1::text,$2::jsonb)",[rows[0].id,JSON.stringify({method:"one-time-email-token"})]);
+  await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'account.email.verify','user',$2,$3::jsonb)",[rows[0].id,String(rows[0].id),JSON.stringify({method:"one-time-email-token"})]);
   return rows[0];
  });
  if(!user)return Response.json({error:"Verification link is invalid or expired."},{status:400,headers});
