@@ -28,3 +28,13 @@ A deterministic Node.js test run was performed in an isolated temporary working 
 ## Limitations
 
 The local harness exercised the validator logic and deterministic fixtures; it was not a build of the deployed Bun worker or a GitHub Actions run. These tests do not prove that USGS or NASA services are currently reachable, that the deployed Railway worker imports this module, or that production database writes and telemetry are correct. The helper remains isolated from the deployed worker. A staging integration and database telemetry test are required before deployment.
+
+
+## Hosted CI and worker compilation
+
+A GitHub Actions run on commit `f3aa99b7d979cac21c4a9af699f1cbbdd43ac1eb` completed successfully (run ID `48670472100`):
+- Node.js 22 deterministic ingestion tests: 8 passed, 0 failed.
+- Bun 1.4.4 compilation of `workers/atlas-monitor-worker.ts`: passed.
+- No PostgreSQL connection, external feed request, or deployment was part of this workflow.
+
+The compilation verifies syntax/bundling with the Bun runtime and external dependencies excluded from bundling. It does not verify runtime database compatibility, provider reachability, backup behavior, or scheduler operation.
