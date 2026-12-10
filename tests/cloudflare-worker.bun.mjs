@@ -19,7 +19,7 @@ describe("ATLAS Cloudflare staging gateway", () => {
   });
 
   test("unsupported methods and protocol upgrades are rejected", async () => {
-    const method = await edge.fetch(new Request("https://edge.example/api/test", { method: "TRACE" }), { ATLAS_ORIGIN: ORIGIN });
+    const method = await edge.fetch({ url: "https://edge.example/api/test", method: "TRACE", headers: new Headers(), body: null }, { ATLAS_ORIGIN: ORIGIN });
     assert.equal(method.status, 405);
     const upgrade = await edge.fetch(new Request("https://edge.example/api/test", { headers: { upgrade: "websocket" } }), { ATLAS_ORIGIN: ORIGIN });
     assert.equal(upgrade.status, 426);
@@ -86,10 +86,12 @@ describe("ATLAS Cloudflare staging gateway", () => {
   test("declared request bodies over 2 MiB are rejected before upstream fetch", async () => {
     let called = false;
     globalThis.fetch = async () => { called = true; return new Response("unexpected"); };
-    const response = await edge.fetch(new Request("https://edge.example/api/upload", {
+    const response = await edge.fetch({
+      url: "https://edge.example/api/upload",
       method: "POST",
-      headers: { "content-length": String(2 * 1024 * 1024 + 1) }
-    }), { ATLAS_ORIGIN: ORIGIN });
+      headers: new Headers({ "content-length": String(2 * 1024 * 1024 + 1) }),
+      body: null
+    }, { ATLAS_ORIGIN: ORIGIN });
     assert.equal(response.status, 413);
     assert.equal(called, false);
   });
