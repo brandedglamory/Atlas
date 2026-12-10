@@ -106,3 +106,28 @@ The current launch-readiness calculation uses the maximum backup timestamp and m
 The SSRF DNS-rebinding issue, streaming request-body size enforcement, email verification workflow, and migration runner are still not implemented. The application has been compiled but not started against a disposable database. The package dependency graph is not yet pinned by a committed lockfile, and the current Railway function image/start-command deployment path has not been reproduced from the repository.
 
 The new launch-readiness flags remain hard-coded false for those incomplete controls. Do not override them or mark the service production-ready until the implementations and tests exist.
+
+
+## Further remediation now implemented in the review branch
+
+### Endpoint monitor SSRF protection
+
+A shared `workers/ssrf-safe-fetch.mjs` module now:
+- rejects loopback, private, link-local, carrier-grade NAT, multicast, documentation, benchmarking, reserved, and other non-global address ranges;
+- rejects DNS responses containing any unsafe address;
+- captures the validated DNS answer and pins the selected address into the HTTPS request's custom DNS lookup callback;
+- retains the original hostname for TLS SNI and certificate verification;
+- does not follow redirects;
+- applies a timeout and a 1 MiB response-body cap.
+
+Both the application monitor checks and the worker candidate now use this helper. Six deterministic tests cover public/private address classification, URL restrictions, mixed DNS answers, and the pinned lookup callback. Runtime HTTPS tests against a disposable endpoint are still required.
+
+### Request-body limits
+
+All ten application `req.json()` call sites were replaced with a streaming JSON reader. It checks JSON content type, rejects declared or streamed bodies above 1 MiB, and returns explicit 400/413/415 input statuses. This change has not yet been exercised against a running Bun server with chunked and oversized requests; the launch-readiness gate remains false pending staging verification.
+
+### Other application hardening
+
+- The central exception handler returns a generic error and correlation ID.
+- The launch-readiness endpoint reads the latest backup status from the same row as its timestamp.
+- Static guardrail tests cover the new behavior and keep incomplete launch controls explicitly blocked.
