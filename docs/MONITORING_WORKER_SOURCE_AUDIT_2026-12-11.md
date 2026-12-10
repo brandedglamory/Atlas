@@ -58,3 +58,21 @@ The deterministic Node test run passed 8 tests and failed 0. No live public feed
 - Database changed: no.
 - Production deployment: no.
 - Production rollout: blocked pending staging integration and explicit approval.
+
+
+## Additional live Railway evidence (read-only)
+
+A Railway environment health read reported ATLAS, J.A.R.V.I.S., and PostgreSQL online with no active warning or critical notifications. The monitoring worker's last execution was marked succeeded at 2026-12-10 23:05:35 UTC. That scheduler result is not proof of source-feed validity because the reviewed worker does not persist USGS/EONET validation outcomes.
+
+The worker's runtime logs around 23:05 UTC include PostgreSQL NOTICE messages stating that `knowledge_nodes`, `knowledge_edges`, `backup_runs`, `watchlist_alerts`, and `watchlist_alerts_date_idx` already exist and are being skipped. This directly confirms repeated DDL during scheduled runs.
+
+The ATLAS application log query for the same current window returned no rows, and a search for the route-selection marker returned no rows. This does not prove that the application emitted no logs at the process level; it means the available Railway log query did not surface the expected markers for the inspected window.
+
+## Pending Railway source patch — release warning
+
+The ATLAS production environment has an uncommitted staged patch `adfa2183-6332-4e52-a3bb-6c9da37b3e09`. Its exact three changes are:
+- add GitHub repository `brandedglamory/Atlas`;
+- add source branch `main`;
+- remove the current image source `ghcr.io/railwayapp/function-bun:1.4.4`.
+
+The patch is not marked destructive by Railway and is not deployed. However, committing it would change the service's source/deployment model. Do not accept this patch until the repository build, runtime command, dependency installation, and deployment artifact are independently verified against the live function. No action was taken on this patch during the audit.
