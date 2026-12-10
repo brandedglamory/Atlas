@@ -79,13 +79,14 @@ if(u.pathname==="/api/auth/verification/resend"&&req.method==="POST"){
  await sql.unsafe("INSERT INTO auth_rate_limits(rate_key,window_start,attempts) VALUES($1,now(),1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN auth_rate_limits.window_start<now()-interval '1 hour' THEN 1 ELSE auth_rate_limits.attempts+1 END,window_start=CASE WHEN auth_rate_limits.window_start<now()-interval '1 hour' THEN now() ELSE auth_rate_limits.window_start END",[rateKey]);
  const attempts=await sql.unsafe("SELECT attempts FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
  if(attempts[0].attempts>3)return Response.json({error:"Too many verification requests. Try again later."},{status:429,headers});
+ await sql.unsafe("DELETE FROM email_verification_tokens WHERE expires_at<now()");
  const users=await sql.unsafe("SELECT id,email FROM users WHERE email=$1 AND email_verified=false AND disabled=false LIMIT 1",[email]);
  if(users.length){
   const token=newToken();
   await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[users[0].id]);
   await sql.unsafe("INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[users[0].id,await sha(token)]);
   try{await sendVerificationEmail({to:users[0].email,token,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL})}
-  catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:users[0].id,errorType:error?.name||"Error"}));return Response.json({error:"Verification email could not be sent. Try again later."},{status:503,headers})}
+  catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:users[0].id,errorType:error?.name||"Error"}))}
  }
  return Response.json({message:"If the account needs verification, a new link has been sent."},{status:202,headers});
 }
@@ -130,6 +131,7 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
    return r[0];
   });
   if(usr.bootstrapRequired)return Response.json({error:"The first administrator must enter the owner setup code."},{status:403,headers});
+  await sql.unsafe("DELETE FROM email_verification_tokens WHERE expires_at<now()");
   const verificationToken=newToken();
   await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[usr.id]);
   await sql.unsafe("INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[usr.id,await sha(verificationToken)]);
