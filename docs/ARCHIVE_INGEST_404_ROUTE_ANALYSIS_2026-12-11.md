@@ -21,7 +21,18 @@ The handler's surrounding catch returns 502 for thrown errors. The final unmatch
 
 For the recovered source, an unauthenticated request to the exact matching method and path should enter the route and return 401; a viewer should return 403. A request that reaches this same dispatch function but fails later due to an exception should return 502. Therefore the observed 404 is not explained by an invalid session or ordinary database exception.
 
-The available Railway HTTP records show POST requests to the exact path returning 404. The application log sample reviewed did not show the expected route-selection log for those requests. This points the investigation toward a mismatch between the running handler and recovered source, a request being routed to a different revision/service, or a platform/path-rewrite issue. These are hypotheses, not a confirmed root cause.
+The available Railway HTTP records show POST requests to the exact path returning 404. A fresh comparison of the full Railway-deployed source and GitHub `main` source found both are 106,272 characters and byte-for-byte identical. The deployed artifact contains the exact route match and both expected console log statements. The available application log sample still did not show route-selection logs for the 404 requests. This narrows the remaining possibilities to a runtime/request dispatch discrepancy, request being served by a different active replica/revision than the retrieved artifact, or a platform/path handling issue. These remain hypotheses; the root cause is not confirmed.
+
+## Source comparison
+
+- Railway service: `atlas-command-centre`.
+- Source retrieval: deployed code.
+- Railway deployed source length: 106,272 characters.
+- GitHub `main` source length: 106,272 characters.
+- Comparison: byte-for-byte identical.
+- Both route-match and route-log statements are present in the deployed artifact.
+
+This proves source parity between the retrieved deployed artifact and GitHub `main`; it does not by itself prove which replica handled a historical HTTP request.
 
 ## Safe next test
 
