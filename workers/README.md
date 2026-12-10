@@ -32,7 +32,7 @@ GitHub Actions workflow `ATLAS validation checks`:
 - Compiles the candidate with Bun 1.4.4 using the same runtime version as the current Railway function.
 - Does not connect to PostgreSQL, call external feeds, or deploy the worker.
 
-The latest run completed successfully: all 8 tests passed and the Bun compile step passed. This is compile/test evidence, not runtime integration evidence.
+Latest verified run `48677017752` passed: 48 deterministic tests, both Bun application/worker builds, Cloudflare edge tests/build, and 2 disposable PostgreSQL integration tests. The integration job used PostgreSQL 16 and a local email stub. This is isolated CI evidence, not Railway staging or production runtime evidence.
 
 ## Required staging tests
 
