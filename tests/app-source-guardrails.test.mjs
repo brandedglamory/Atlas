@@ -88,3 +88,11 @@ test("verification resend is rate limited and does not reveal account existence"
   assert.match(route, /attempts>3/);
   assert.match(route, /If the account needs verification, a new link has been sent/);
 });
+
+test("registration UI exposes verification and resend states", () => {
+  assert.match(source, /id=\\\\?"atlasResendVerification\\\\?"/);
+  assert.match(source, /d\.verificationRequired/);
+  assert.match(source, /\/api\/auth\/verification\/resend/);
+  assert.match(source, /\/api\/auth\/verify/);
+  assert.match(source, /email_verified=true/);
+});
