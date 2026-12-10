@@ -32,18 +32,19 @@ test("versioned migrations apply once in order under a transaction lock", async 
   assert.deepEqual([...db.applied.entries()], [
     [1, "initial_atlas_schema"],
     [2, "monitoring_source_telemetry"],
-    [3, "email_verification"]
+    [3, "email_verification"],
+    [4, "retention_query_indexes"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 33);
+  assert.equal(ddl.length, 37);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 3);
+  assert.equal(db.applied.size, 4);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -51,13 +52,17 @@ test("versioned SQL files document the executable migration statements", async (
   const baseline = await readFile(new URL("../migrations/0001_initial_schema.sql", import.meta.url), "utf8");
   const monitoring = await readFile(new URL("../migrations/0002_monitoring_source_checks.sql", import.meta.url), "utf8");
   const email = await readFile(new URL("../migrations/0003_email_verification.sql", import.meta.url), "utf8");
+  const retention = await readFile(new URL("../migrations/0004_retention_indexes.sql", import.meta.url), "utf8");
   assert.match(module, /version: 1, name: "initial_atlas_schema"/);
   assert.match(module, /version: 2, name: "monitoring_source_telemetry"/);
   assert.match(module, /version: 3, name: "email_verification"/);
+  assert.match(module, /version: 4, name: "retention_query_indexes"/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
   assert.match(monitoring, /source_checks_checked_at_idx/);
   assert.match(email, /ADD COLUMN IF NOT EXISTS email_verified/);
   assert.match(email, /CREATE TABLE IF NOT EXISTS email_verification_tokens/);
+  assert.match(retention, /auth_rate_limits_window_idx/);
+  assert.match(retention, /agent_jobs_created_idx/);
 });
