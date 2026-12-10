@@ -1,13 +1,9 @@
 import postgres from "postgres";
 import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command, DeleteObjectsCommand } from "@aws-sdk/client-s3";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
 if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:"require"});
-function publicIp(ip){if(isIP(ip)===4){const a=ip.split(".").map(Number);return !(a[0]===10||a[0]===127||a[0]===0||a[0]>=224||(a[0]===169&&a[1]===254)||(a[0]===172&&a[1]>=16&&a[1]<=31)||(a[0]===192&&a[1]===168))}if(isIP(ip)===6){const x=ip.toLowerCase();return !(x==="::"||x==="::1"||x.startsWith("fc")||x.startsWith("fd")||x.startsWith("fe80")||x.startsWith("::ffff:"))}return false}
-async function validate(raw){const u=new URL(raw);if(u.protocol!=="https:"||u.username||u.password||(u.port&&u.port!=="443")||isIP(u.hostname))throw Error("Only public HTTPS hostnames on port 443 are permitted");const host=u.hostname.toLowerCase();if(host==="localhost"||host.endsWith(".local")||host.endsWith(".internal"))throw Error("Local hosts are blocked");const ips=await lookup(host,{all:true,verbatim:true});if(!ips.length||ips.some(x=>!publicIp(x.address)))throw Error("Private or restricted address blocked");return u}
-
 const usgsUrl="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const eonetUrl="https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
 function validateUsgsFeed(payload){
@@ -86,7 +82,7 @@ for(const w of watchlists){try{let records=[];
  }catch(err){watchlistFailures++;console.log("Watchlist source unavailable for "+w.id+": "+String(err).slice(0,200))}}
 await sql.unsafe("DELETE FROM watchlist_alerts WHERE detected_at<now()-interval '90 days'");
 let ok=0,failed=(usgsCheck.ok?0:1)+(eonetCheck.ok?0:1)+watchlistFailures+agentJobsFailed;
-for(const m of monitors){try{const u=await validate(m.url),t=Date.now(),r=await fetch(u.toString(),{method:"GET",redirect:"manual",signal:AbortSignal.timeout(8000),headers:{"User-Agent":"ATLAS-Authorized-Endpoint-Monitor/1.0"}}),latency=Date.now()-t,healthy=r.status>=200&&r.status<300;await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,status_code,ok,latency_ms,detail) VALUES($1,$2,$3,$4,$5)",[m.id,r.status,healthy,latency,healthy?"HTTP "+r.status:"Unexpected HTTP "+r.status]);if(healthy)ok++;else failed++}catch(e){await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,false,$2)",[m.id,String(e)]);failed++}}
+for(const m of monitors){try{const target=await validateMonitorTarget(m.url),t=Date.now(),r=await requestPinned(target,{timeoutMs:8000,maxResponseBytes:1024*1024,headers:{"User-Agent":"ATLAS-Authorized-Endpoint-Monitor/1.0","Accept":"*/*"}}),latency=Date.now()-t,healthy=r.statusCode>=200&&r.statusCode<300;await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,status_code,ok,latency_ms,detail) VALUES($1,$2,$3,$4,$5)",[m.id,r.statusCode,healthy,latency,healthy?"HTTP "+r.statusCode:"Unexpected HTTP "+r.statusCode]);if(healthy)ok++;else failed++}catch(e){await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,false,$2)",[m.id,String(e).slice(0,300)]);failed++}}
 let backupResult={status:"skipped",reason:"Backup bucket credentials are not configured"};
 if(Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun.env.S3_ACCESS_KEY_ID&&Bun.env.S3_SECRET_ACCESS_KEY){
  try{
