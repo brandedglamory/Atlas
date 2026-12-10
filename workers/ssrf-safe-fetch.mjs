@@ -124,7 +124,8 @@ export function requestPinned(target, { headers = {}, timeoutMs = 8000, maxRespo
       response.on("data", chunk => {
         total += chunk.length;
         if (total > maxResponseBytes) {
-          request.destroy(new Error("Monitor response exceeded size limit"));
+          request.destroy();
+          reject(new Error("Monitor response exceeded size limit"));
           return;
         }
         chunks.push(chunk);
@@ -135,7 +136,10 @@ export function requestPinned(target, { headers = {}, timeoutMs = 8000, maxRespo
         body: Buffer.concat(chunks)
       }));
     });
-    request.on("timeout", () => request.destroy(new Error("Monitor request timed out")));
+    request.on("timeout", () => {
+      request.destroy();
+      reject(new Error("Monitor request timed out"));
+    });
     request.on("error", reject);
     request.end();
   });
