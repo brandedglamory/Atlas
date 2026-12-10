@@ -84,7 +84,7 @@ export async function validateMonitorTarget(raw, { resolve = dnsLookup } = {}) {
   return { url, addresses };
 }
 
-export function buildPinnedRequestOptions(target, { headers = {}, timeoutMs = 8000 } = {}) {
+export function buildPinnedRequestOptions(target, { headers = {}, timeoutMs = 8000, ca } = {}) {
   if (!target?.url || !Array.isArray(target.addresses) || !target.addresses.length) {
     throw new Error("A validated target with pinned DNS addresses is required");
   }
@@ -101,19 +101,20 @@ export function buildPinnedRequestOptions(target, { headers = {}, timeoutMs = 80
   return {
     protocol: "https:",
     hostname,
-    port: 443,
+    port: Number(target.url.port || 443),
     path: target.url.pathname + target.url.search,
     method: "GET",
     headers,
     servername: hostname,
     rejectUnauthorized: true,
     timeout: timeoutMs,
-    lookup: pinnedLookup
+    lookup: pinnedLookup,
+    ...(ca ? { ca } : {})
   };
 }
 
-export function requestPinned(target, { headers = {}, timeoutMs = 8000, maxResponseBytes = 1024 * 1024 } = {}) {
-  const options = buildPinnedRequestOptions(target, { headers, timeoutMs });
+export function requestPinned(target, { headers = {}, timeoutMs = 8000, maxResponseBytes = 1024 * 1024, ca } = {}) {
+  const options = buildPinnedRequestOptions(target, { headers, timeoutMs, ca });
   return new Promise((resolve, reject) => {
     const request = https.request(options, response => {
       const chunks = [];
