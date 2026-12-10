@@ -31,3 +31,10 @@ test("session cookie and password hashing retain baseline controls", () => {
   assert.match(source, /SameSite=Lax; Secure; HttpOnly/);
   assert.match(source, /Bun\.password\.hash\(password,\{algorithm:"argon2id"\}\)/);
 });
+
+test("user-configured endpoint monitors use DNS-pinned HTTPS requests", () => {
+  assert.match(source, /validateMonitorTarget/);
+  assert.match(source, /requestPinned\(target/);
+  assert.match(source, /maxResponseBytes:1024\*1024/);
+  assert.doesNotMatch(source, /async function runEndpointCheck\(row\)\{[^}]*fetch\(/);
+});
