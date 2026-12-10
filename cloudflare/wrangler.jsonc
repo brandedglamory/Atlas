@@ -1,0 +1,13 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "atlas-edge-staging",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-11",
+  "workers_dev": true,
+  "vars": {
+    "ATLAS_ORIGIN": "https://atlas-command-centre-production-1a1a37f6.up.railway.app"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
