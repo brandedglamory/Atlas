@@ -38,3 +38,8 @@ Do not attach a production custom domain or route production traffic as part of 
 - The application currently uses same-origin session cookies without a Domain attribute; validate cookie behavior on the Worker hostname before any user-facing trial.
 - Large uploads above 2 MiB are rejected by design. Increase this only after a documented need and review.
 - The gateway is a conservative transport layer, not a substitute for fixing application-level route, authorization, validation, source-ingestion, or database issues.
+
+
+## Automated gateway checks
+
+The review-branch CI runs `bun test cloudflare/worker.test.mjs` and compiles the Worker bundle without deploying it. The tests cover edge-only health, method and upgrade rejection, fixed-origin enforcement, cookie forwarding, hop-by-hop header stripping, no-cache behavior, redirect rewriting, request-ID/log redaction, 2 MiB declared and streamed body limits, and private Wrangler configuration. Passing these tests does not create a Cloudflare Worker, route, hostname, zone, or DNS record.
