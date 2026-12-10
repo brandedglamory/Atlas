@@ -5,11 +5,31 @@ import { spawn } from "node:child_process";
 
 const base = "http://127.0.0.1:8080";
 const emails = [];
+const feedRequests = [];
+const usgsFixture = {
+  type: "FeatureCollection",
+  features: [{
+    type: "Feature", id: "ci-quake-1",
+    properties: { title: "M 2.1 - CI fixture earthquake", mag: 2.1, place: "Cape Town test fixture", time: 1796947200000, url: "https://earthquake.usgs.gov/earthquakes/eventpage/ci-quake-1" },
+    geometry: { type: "Point", coordinates: [18.4, -33.9, 10] }
+  }]
+};
+const eonetFixture = { events: [{ id: "ci-eonet-1", title: "CI fixture wildfire", geometry: [], categories: [] }] };
 
 test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits and archive-ingest", { timeout: 90000 }, async t => {
   const mailServer = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
+    if (req.method === "GET" && req.url === "/usgs") {
+      feedRequests.push("/usgs");
+      res.writeHead(200, { "content-type": "application/geo+json" });
+      res.end(JSON.stringify(usgsFixture)); return;
+    }
+    if (req.method === "GET" && req.url === "/eonet") {
+      feedRequests.push("/eonet");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(eonetFixture)); return;
+    }
     if (req.method !== "POST" || req.url !== "/emails") {
       res.writeHead(404); res.end(); return;
     }
@@ -156,6 +176,37 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const archive = await fetch(base + "/api/knowledge/archive", { headers: { cookie: ownerCookie } });
     assert.equal(archive.status, 200);
     assert.equal((await archive.json()).total, 1);
+
+    const worker = spawn("bun", ["workers/atlas-monitor-worker.ts"], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        DATABASE_URL: "postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test",
+        ATLAS_TEST_MODE: "true",
+        ATLAS_TEST_USGS_URL: "http://127.0.0.1:4010/usgs",
+        ATLAS_TEST_EONET_URL: "http://127.0.0.1:4010/eonet",
+        RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL: base
+      },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let workerLogs = "";
+    worker.stdout.on("data", chunk => { workerLogs += chunk.toString(); });
+    worker.stderr.on("data", chunk => { workerLogs += chunk.toString(); });
+    const workerExit = await new Promise(resolve => {
+      const timer = setTimeout(() => { worker.kill("SIGTERM"); resolve({ code: null, signal: "timeout" }); }, 30000);
+      worker.on("exit", (code, signal) => { clearTimeout(timer); resolve({ code, signal }); });
+    });
+    assert.equal(workerExit.code, 0, workerLogs);
+    assert.ok(feedRequests.includes("/usgs"), workerLogs);
+    assert.ok(feedRequests.includes("/eonet"), workerLogs);
+    const workerSummaryLine = workerLogs.split("\\n").find(line => line.includes('"worker":"atlas-monitor-worker"'));
+    assert.ok(workerSummaryLine, workerLogs);
+    const workerSummary = JSON.parse(workerSummaryLine);
+    assert.equal(workerSummary.status, "healthy", workerLogs);
+    assert.equal(workerSummary.acceptedUsgsRecords, 1);
+    assert.equal(workerSummary.acceptedEonetRecords, 1);
+    assert.equal(workerSummary.sourceChecks.usgs.ok, true);
+    assert.equal(workerSummary.sourceChecks.nasaEonet.ok, true);
 
     const unsupported = await post("/api/auth/login", "{}", { "content-type": "text/plain" });
     assert.equal(unsupported.status, 415);
