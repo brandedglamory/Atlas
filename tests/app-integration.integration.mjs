@@ -114,7 +114,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(viewerRegister.status, 202);
     assert.equal(emails.length, 2);
     const viewerToken = tokenFromLatestEmail(1);
-    const viewerVerified = await post("/api/auth/verify", { token: viewerToken });
+    const resendViewer = await post("/api/auth/verification/resend", { email: "viewer@example.test" });
+    assert.equal(resendViewer.status, 202);
+    assert.equal(emails.length, 3);
+    const rotatedViewerToken = tokenFromLatestEmail(2);
+    const staleViewerToken = await post("/api/auth/verify", { token: viewerToken });
+    assert.equal(staleViewerToken.status, 400);
+    const viewerVerified = await post("/api/auth/verify", { token: rotatedViewerToken });
     assert.equal(viewerVerified.status, 200);
     const viewerCookie = cookieFrom(viewerVerified);
     const viewerMe = await fetch(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
