@@ -227,6 +227,19 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(workerSummary.sourceChecks.usgs.ok, true);
     assert.equal(workerSummary.sourceChecks.nasaEonet.ok, true);
 
+    const ingestionDb = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test", { ssl: false });
+    try {
+      const ingestedNodes = await ingestionDb`SELECT id,type FROM knowledge_nodes WHERE id IN ('usgs:ci-quake-1','eonet:ci-eonet-1') ORDER BY id`;
+      assert.deepEqual(ingestedNodes.map(row => row.id), ["eonet:ci-eonet-1", "usgs:ci-quake-1"]);
+      const ingestedEdges = await ingestionDb`SELECT from_id,to_id FROM knowledge_edges WHERE to_id IN ('usgs:ci-quake-1','eonet:ci-eonet-1')`;
+      assert.ok(ingestedEdges.length >= 2);
+      const latestChecks = await ingestionDb`SELECT DISTINCT ON (source_key) source_key,ok FROM source_checks WHERE source_key IN ('usgs_feed','nasa_eonet_feed') ORDER BY source_key,checked_at DESC`;
+      assert.deepEqual(latestChecks.map(row => row.source_key).sort(), ["nasa_eonet_feed", "usgs_feed"]);
+      assert.ok(latestChecks.every(row => row.ok === true));
+    } finally {
+      await ingestionDb.end();
+    }
+
     const unsupported = await post("/api/auth/login", "{}", { "content-type": "text/plain" });
     assert.equal(unsupported.status, 415);
 
