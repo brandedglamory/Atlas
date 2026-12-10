@@ -182,3 +182,8 @@ CI run `48675275843` now starts the actual Bun app and monitoring-worker candida
 The worker accepted one fixture record from each provider, persisted source-check outcomes, passed its local ATLAS self-check, and exited with a healthy run summary. The archive-ingest route succeeded for an authenticated admin in this environment and correctly rejected unauthenticated and viewer requests.
 
 This is repeatable integration evidence, not Railway staging. The historical production 404 is not considered resolved until the production request path is reproduced safely or the issue is otherwise explained. No production data or configuration was touched.
+
+
+## Dependency reproducibility update
+
+The branch now contains a committed `bun.lock`. CI runs `bun install --frozen-lockfile` with Bun 1.4.4 before the disposable PostgreSQL integration test. This pins the application dependency graph (currently including the PostgreSQL driver). The Railway Function image/start command and external worker backup SDK availability still need a staging-equivalent runtime verification.
