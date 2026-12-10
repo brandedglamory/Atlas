@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
+import postgres from "postgres";
 
 const base = "http://127.0.0.1:8080";
 const emails = [];
@@ -176,6 +177,24 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const archive = await fetch(base + "/api/knowledge/archive", { headers: { cookie: ownerCookie } });
     assert.equal(archive.status, 200);
     assert.equal((await archive.json()).total, 1);
+
+    const migrationDb = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test", { ssl: false });
+    try {
+      const versions = await migrationDb`SELECT version,name FROM schema_migrations ORDER BY version`;
+      assert.deepEqual(versions.map(row => Number(row.version)), [1, 2, 3, 4]);
+      assert.deepEqual(versions.map(row => row.name), [
+        "initial_atlas_schema",
+        "monitoring_source_telemetry",
+        "email_verification",
+        "retention_query_indexes"
+      ]);
+      const emailColumn = await migrationDb`SELECT column_name FROM information_schema.columns WHERE table_name='users' AND column_name='email_verified'`;
+      assert.equal(emailColumn.length, 1);
+      const verificationTable = await migrationDb`SELECT to_regclass('public.email_verification_tokens') AS table_name`;
+      assert.equal(verificationTable[0].table_name, "email_verification_tokens");
+    } finally {
+      await migrationDb.end();
+    }
 
     const worker = spawn("bun", ["workers/atlas-monitor-worker.ts"], {
       cwd: process.cwd(),
