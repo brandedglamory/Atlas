@@ -21,10 +21,10 @@ This directory contains a staging-only Cloudflare Worker gateway for the recover
 
 ## Staging deployment
 
-1. Review this source and the Wrangler configuration.
+1. Review this source and the Wrangler configuration. The configuration deliberately sets `workers_dev: false`, so deployment does not publish a public `workers.dev` hostname.
 2. Install Wrangler in a controlled development environment and authenticate to the intended Cloudflare account.
-3. Deploy this script under the name `atlas-edge-staging` only after explicit approval.
-4. Test the worker's `/_edge/health` endpoint.
+3. Deploy this script under the name `atlas-edge-staging` only after explicit approval. Do not enable a public route or custom hostname without a separate review and approval.
+4. Attach a temporary, access-restricted staging route only for the test window, then test the worker's `/_edge/health` endpoint.
 5. Test proxied `/healthz`, public GET APIs, sign-in, authenticated `/api/auth/me`, logout, and role-restricted routes.
 6. Confirm session cookies are set on the Worker hostname and are not exposed to JavaScript.
 7. Verify 404, 401, 403, 413, 502 and redirect behavior. Confirm request IDs appear in response headers and logs.
