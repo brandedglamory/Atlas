@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { readJson } from "./request-body.mjs";
 import { validateMonitorTarget, requestPinned } from "../workers/ssrf-safe-fetch.mjs";
 const sql=postgres(Bun.env.DATABASE_URL,{max:10,idle_timeout:20,connect_timeout:10,ssl:"require"});
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -8,22 +9,7 @@ const setCookie=(v,age)=>"atlas_session="+v+"; Path=/; Max-Age="+age+"; SameSite
 const getUser=async req=>{const t=getCookie(req);if(!t)return null;const r=await sql.unsafe("SELECT u.id,u.email,u.display_name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled=false LIMIT 1",[await sha(t)]);return r[0]||null};
 const writeAudit=async(uid,action,type,id,details={})=>sql.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5::jsonb)",[uid,action,type,id,JSON.stringify(details)]);
 
-class RequestBodyError extends Error { constructor(message,status){super(message);this.status=status;} }
-async function readJson(req,maxBytes=1024*1024){
- const contentType=req.headers.get("content-type")||"";
- const mediaType=contentType.split(";")[0].trim().toLowerCase();
- if(mediaType!=="application/json"&&!(mediaType.startsWith("application/")&&mediaType.endsWith("+json")))throw new RequestBodyError("Unsupported media type",415);
- const declared=Number(req.headers.get("content-length")||0);
- if(Number.isFinite(declared)&&declared>maxBytes)throw new RequestBodyError("Request body too large",413);
- if(!req.body)throw new RequestBodyError("Request body is required",400);
- const reader=req.body.getReader(),chunks=[];let total=0;
- try{
-  while(true){const item=await reader.read();if(item.done)break;total+=item.value.byteLength;if(total>maxBytes){await reader.cancel();throw new RequestBodyError("Request body too large",413)}chunks.push(item.value)}
- }catch(error){if(error instanceof RequestBodyError)throw error;throw new RequestBodyError("Request body could not be read",400)}
- const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
- try{return JSON.parse(new TextDecoder().decode(bytes))}
- catch{throw new RequestBodyError("Invalid JSON",400)}
-}
+
 for(const q of [
 "CREATE TABLE IF NOT EXISTS users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),email text NOT NULL UNIQUE,display_name text NOT NULL,password_hash text NOT NULL,role text NOT NULL DEFAULT 'analyst' CHECK(role IN ('admin','analyst','viewer')),disabled boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now())",
 "CREATE TABLE IF NOT EXISTS sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash text NOT NULL UNIQUE,created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz NOT NULL)",
