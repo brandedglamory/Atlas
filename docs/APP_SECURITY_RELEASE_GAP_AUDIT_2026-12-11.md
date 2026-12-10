@@ -1,0 +1,93 @@
+# ATLAS application security and production-release gap review
+
+Date: 2026-12-11
+Target: recovered `src/index.ts` on GitHub main, byte-for-byte matched to the deployed Railway ATLAS source in the earlier recovery review.
+Method: static source review. No authenticated production requests, database writes, deployment changes, or secrets were used.
+
+## Positive controls observed
+
+- Session tokens are generated from 32 random bytes; only SHA-256 token hashes are stored.
+- Passwords are hashed with Argon2id using Bun's password API.
+- Session cookies are Secure, HttpOnly, SameSite=Lax, path-wide, and expire after seven days.
+- Disabled users are excluded from session lookup.
+- Login and registration routes implement database-backed rate-limit counters.
+- First administrator bootstrap requires a configured secret; subsequent public registrations receive the viewer role.
+- User-owned watchlists, monitors, and agent jobs are queried with the authenticated user ID.
+- Admin routes check the administrator role.
+- Archive ingestion requires a session and rejects viewer-role accounts.
+- Public API responses generally use no-store; HTML routes include a Content Security Policy and anti-framing headers.
+- There is no permissive CORS policy in the reviewed source.
+
+These controls are source-level observations, not penetration-test results.
+
+## Release-blocking findings
+
+### P0 — no reproducible production build or automated application test suite
+
+The repository package manifest declares only a Bun start command and the `postgres` dependency. No build, lint, unit-test, integration-test, or CI test script was found in the reviewed root manifest. The application has not yet been rebuilt from the recovered GitHub source using the exact production Bun runtime and dependency resolution. Do not switch Railway from the known-good function image to GitHub source until reproducible build and rollback verification are complete.
+
+### P1 — registration grants a session without email verification
+
+The registration route creates the user, creates a seven-day session, and returns an authenticated response immediately. The admin launch-readiness endpoint itself records email verification as not implemented and required for production. Public registration should remain disabled or restricted until verified email ownership, one-time expiring verification tokens, resend limits, and recovery behavior are implemented and tested.
+
+### P1 — SSRF DNS-rebinding exposure in endpoint monitors
+
+The monitor URL validator resolves the hostname and rejects private/restricted IP answers, but the later `fetch(url)` resolves the hostname again. The code does not pin the validated IP to the outbound connection. A hostname whose DNS answer changes between validation and connection could potentially bypass the first DNS check. Redirects are manual, which is a useful control, but does not close the DNS-rebinding gap. Production monitor creation should remain restricted until DNS resolution is pinned to the validated public address or an equivalent connection-time enforcement is added and tested.
+
+### P1 — unbounded request-body parsing
+
+Several JSON endpoints call `req.json()` before applying field and item-count limits. A maximum number of records or maximum field length after parsing does not limit the bytes read or allocated during parsing. Add a global streaming body-size limit and content-type validation before JSON parsing, with explicit 413 and 415 responses.
+
+### P1 — exception detail may be returned to clients
+
+The central request catch returns `e.message` in a 502 JSON response. Database and upstream exceptions may contain internal implementation details. Return a generic public error with a correlation ID; log a bounded, sanitized diagnostic server-side.
+
+### P2 — login throttling is keyed by email only
+
+Login attempts are counted by normalized email, while registration attempts are counted by IP. This can let distributed attempts avoid a single per-email limit and can also allow an attacker to exhaust the login window for a victim's email. Add a combined IP + account throttle, progressive backoff, and a safe recovery path. Avoid storing raw IPs in long-term audit records.
+
+### P2 — rate-limit row lifecycle
+
+Successful authentication removes the corresponding rate-limit row, but failed/abandoned keys can remain indefinitely. Add bounded retention and periodic cleanup, plus a maximum number of active keys.
+
+### P2 — readiness and liveness are different
+
+`/healthz` returns an application status without checking PostgreSQL. `/api/system/health` does query PostgreSQL. Railway health checks should use a deliberate liveness/readiness design so a process-alive result is not confused with database readiness.
+
+### P2 — runtime schema DDL
+
+The application performs table creation and ALTER TABLE operations at startup. The monitoring worker also performs repeated table/index DDL during scheduled runs. Move schema changes to versioned, reviewed migrations and keep application startup/readiness free of routine schema mutation.
+
+### P2 — source-check semantics and stale status
+
+The current launch-readiness calculation uses the maximum backup timestamp and maximum status independently, which can report a status value that does not belong to the newest backup row. Query the latest backup row as one ordered record. Add freshness checks for required providers and distinguish stale, unavailable, degraded, and healthy.
+
+## Additional correctness issues to verify
+
+- Archive-ingest route returns 401 before parsing the request body when no session exists; 403 for viewers; and 400 for malformed JSON or invalid item sets. Historical Railway HTTP telemetry nevertheless records five 404s. The source contains the exact route and is byte-for-byte matched to the retrieved deployed source, but no controlled reproduction has been run. Investigate deployment/replica/path routing before changing the handler.
+- The first-admin bootstrap secret is an environment secret and must never be logged or returned. Verify it is rotated after first-admin creation and that public registration cannot claim admin.
+- Public knowledge graph and public data routes should be reviewed against the intended data-classification policy. Confirm no user-private data can be written into public graph tables.
+- Add explicit authorization tests for every route and role, including viewer, analyst, admin, disabled account, expired session, and missing session.
+- Add CSRF review and tests for cookie-authenticated state-changing requests. SameSite=Lax is a useful mitigation, but verify all relevant request origins and content types.
+- Add account recovery, email-change verification, session inventory/revocation, and operational account-owner procedures before public launch.
+
+## Required remediation order
+
+1. Keep the current Railway production image and all live database state unchanged.
+2. Establish exact Bun 1.4.4 build reproducibility from GitHub source; add lint, tests, dependency lockfile, and CI.
+3. Implement streaming body-size and content-type enforcement, sanitized errors, and correlation IDs.
+4. Fix SSRF connection-time DNS validation.
+5. Implement email verification and combined login/register throttling.
+6. Move DDL into reviewed migrations; add source-check telemetry and correct freshness/status semantics.
+7. Add route/role/CSRF integration tests and staging deployment tests.
+8. Complete South African POPIA/legal review, operator identity/contact configuration, restore drill, backup verification, and domain/TLS.
+9. Conduct an independent security review and only then request an explicit production rollout approval.
+
+## Status
+
+- Static source review: complete for this pass.
+- Penetration test: not performed.
+- Bun 1.4.4 reproducible build: not verified.
+- Automated application integration suite: not present/verified.
+- Production code/database/deployment changes: none.
+- Production release: blocked.
