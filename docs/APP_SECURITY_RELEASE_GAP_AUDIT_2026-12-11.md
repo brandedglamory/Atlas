@@ -192,3 +192,16 @@ The branch now contains a committed `bun.lock`. CI runs `bun install --frozen-lo
 ## Isolated integration evidence
 
 The review branch now has a successful PostgreSQL 16 integration run (GitHub Actions run `48675950522`). It verified the actual application startup and migrations 1–4, the email verification/session flow, archive-ingest authorization and body limits, and actual worker writes from valid USGS/NASA fixtures. A second worker run with USGS HTTP 503 and a valid empty NASA feed was confirmed degraded, with the provider failure persisted and no invalid earthquake node written. This confirms those code paths against disposable infrastructure only; production deployment, real email delivery, live external sources, endpoint TLS, and backup restoration remain unverified.
+
+
+## Latest branch verification — 2026-12-11
+
+GitHub Actions run [48677017752](https://github.com/brandedglamory/Atlas/actions/runs/48677017752) completed successfully on branch commit `8f7ada45436141a23d7b152122f0baf854932b76`:
+
+- 48 deterministic Node tests passed; 0 failed.
+- ATLAS application and monitor worker compiled with Bun 1.4.4.
+- Cloudflare edge gateway tests and build passed.
+- 2 disposable integration tests passed against PostgreSQL 16, including app/auth/archive and pinned HTTPS behavior.
+- The dependency install used the committed Bun lockfile with `--frozen-lockfile`.
+
+The integration test uses local provider fixtures and a local email stub. It does not verify live email delivery, live public feeds, Railway staging, the Railway Function image/start command, production database migrations, or Cloudflare deployment. Production has not been changed.
