@@ -91,3 +91,18 @@ The current launch-readiness calculation uses the maximum backup timestamp and m
 - Automated application integration suite: not present/verified.
 - Production code/database/deployment changes: none.
 - Production release: blocked.
+
+
+## Remediation completed in this review branch
+
+- The central API exception handler now returns a generic client-facing 502 message and a correlation ID rather than returning the exception message to the caller. Server logs record the request ID, method, path, and error type without logging the exception message.
+- The admin launch-readiness endpoint now reads status and timestamp from the same latest backup row, avoiding the previous independent `MAX(created_at)` / `MAX(status)` mismatch.
+- The launch-readiness endpoint now explicitly blocks production readiness for missing email verification, endpoint-monitor DNS pinning, request-body limits, versioned migrations, and a reproducible app build.
+- Four static application guardrail tests were added. They protect these known readiness gates and the generic error response.
+- GitHub Actions run `48670972553` passed 12 tests and compiled both the ATLAS app and worker with Bun 1.4.4.
+
+## Remaining blockers after this pass
+
+The SSRF DNS-rebinding issue, streaming request-body size enforcement, email verification workflow, and migration runner are still not implemented. The application has been compiled but not started against a disposable database. The package dependency graph is not yet pinned by a committed lockfile, and the current Railway function image/start-command deployment path has not been reproduced from the repository.
+
+The new launch-readiness flags remain hard-coded false for those incomplete controls. Do not override them or mark the service production-ready until the implementations and tests exist.
