@@ -26,10 +26,20 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       res.writeHead(200, { "content-type": "application/geo+json" });
       res.end(JSON.stringify(usgsFixture)); return;
     }
+    if (req.method === "GET" && req.url === "/usgs-fail") {
+      feedRequests.push("/usgs-fail");
+      res.writeHead(503, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "fixture unavailable" })); return;
+    }
     if (req.method === "GET" && req.url === "/eonet") {
       feedRequests.push("/eonet");
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(eonetFixture)); return;
+    }
+    if (req.method === "GET" && req.url === "/eonet-empty") {
+      feedRequests.push("/eonet-empty");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ events: [] })); return;
     }
     if (req.method !== "POST" || req.url !== "/emails") {
       res.writeHead(404); res.end(); return;
@@ -238,6 +248,46 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       assert.ok(latestChecks.every(row => row.ok === true));
     } finally {
       await ingestionDb.end();
+    }
+
+    const degradedWorker = spawn("bun", ["workers/atlas-monitor-worker.ts"], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        DATABASE_URL: "postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test",
+        ATLAS_TEST_MODE: "true",
+        ATLAS_TEST_USGS_URL: "http://127.0.0.1:4010/usgs-fail",
+        ATLAS_TEST_EONET_URL: "http://127.0.0.1:4010/eonet-empty",
+        RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL: base
+      },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let degradedLogs = "";
+    degradedWorker.stdout.on("data", chunk => { degradedLogs += chunk.toString(); });
+    degradedWorker.stderr.on("data", chunk => { degradedLogs += chunk.toString(); });
+    const degradedExit = await new Promise(resolve => {
+      const timer = setTimeout(() => { degradedWorker.kill("SIGTERM"); resolve({ code: null, signal: "timeout" }); }, 30000);
+      degradedWorker.on("exit", (code, signal) => { clearTimeout(timer); resolve({ code, signal }); });
+    });
+    assert.equal(degradedExit.code, 0, degradedLogs);
+    const degradedSummaryLine = degradedLogs.split("\\n").find(line => line.includes('"worker":"atlas-monitor-worker"'));
+    assert.ok(degradedSummaryLine, degradedLogs);
+    const degradedSummary = JSON.parse(degradedSummaryLine);
+    assert.equal(degradedSummary.status, "degraded", degradedLogs);
+    assert.equal(degradedSummary.acceptedUsgsRecords, 0);
+    assert.equal(degradedSummary.acceptedEonetRecords, 0);
+    assert.equal(degradedSummary.sourceChecks.usgs.ok, false);
+    assert.equal(degradedSummary.sourceChecks.nasaEonet.ok, true);
+    assert.ok(feedRequests.includes("/usgs-fail"));
+    assert.ok(feedRequests.includes("/eonet-empty"));
+    const degradedDb = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test", { ssl: false });
+    try {
+      const rejectedSourceRows = await degradedDb`SELECT ok FROM source_checks WHERE source_key='usgs_feed' ORDER BY checked_at DESC LIMIT 1`;
+      assert.equal(rejectedSourceRows[0].ok, false);
+      const invalidFixtureNode = await degradedDb`SELECT id FROM knowledge_nodes WHERE id='usgs:ci-quake-fail'`;
+      assert.equal(invalidFixtureNode.length, 0);
+    } finally {
+      await degradedDb.end();
     }
 
     const unsupported = await post("/api/auth/login", "{}", { "content-type": "text/plain" });
