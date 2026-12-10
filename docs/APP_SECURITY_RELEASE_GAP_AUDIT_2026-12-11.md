@@ -145,3 +145,17 @@ Latest hosted CI run `48671882445` passed 32 tests and compiled the application 
 - Manual endpoint-monitor failures now return a generic public error while retaining bounded diagnostic detail internally.
 
 These changes are in the review branch only. No migration has been applied to production or staging; the runtime behavior must still be exercised against an isolated PostgreSQL database before release.
+
+
+## Email verification and versioned migrations now implemented in the review branch
+
+- New accounts are created with `email_verified=false`; registration does not create a session.
+- A random 256-bit token is SHA-256 hashed before storage, expires after 30 minutes, and is single-use under a row lock.
+- Verification sends through the Resend API adapter. Only after successful token consumption is the email marked verified and a seven-day session issued.
+- Resend requests are rate-limited and return a generic response to avoid disclosing whether an address is registered.
+- The verification landing page requires an explicit user click, uses the page CSP nonce, and sets `Referrer-Policy: no-referrer`.
+- Existing accounts are marked verified by migration 0003; newly created accounts remain unverified.
+- The app now uses an advisory-lock-protected transactional migration runner with baseline, monitoring, and email-verification versions. SQL artifacts mirror the embedded migration statements.
+- The launch-readiness gate remains false until the migration is verified against staging, a verified Resend sender is configured, and a real delivery/verification flow is exercised.
+
+GitHub Actions run `48672834741` passed 43 tests and compiled both app and worker with Bun 1.4.4. Email delivery used a mocked provider; no live message was sent. No database migration was applied.
