@@ -16,7 +16,7 @@ The validation module and its deterministic test suite were executed with Node.j
 
 ## Covered cases
 
-1. USGS GeoJSON valid record acceptance, duplicate ID rejection and malformed record rejection.
+1. USGS GeoJSON valid record acceptance, duplicate ID rejection, missing geometry rejection, invalid coordinate-range rejection and malformed record rejection.
 2. USGS invalid top-level schema.
 3. NASA EONET valid event acceptance, duplicate ID rejection and malformed record rejection.
 4. Valid empty EONET feed.
