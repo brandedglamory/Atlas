@@ -1,19 +1,49 @@
-# ATLAS ingestion validation module
+# ATLAS worker engineering
 
-This module is a staging-ready, dependency-free validation layer for USGS GeoJSON and NASA EONET ingestion.
+## Existing production worker
 
-## Run tests
+Railway currently runs `atlas-monitor-worker` as a single-file Bun Function in the production environment. Its deployed source was retrieved read-only from Railway on 2026-12-11.
 
-```sh
-node --test workers/ingestion-validation.test.mjs
-```
+## Staging candidate
 
-The fetch function is injected so tests use deterministic responses and do not make external requests.
+- `atlas-monitor-worker.ts` is a candidate derived from the retrieved production function.
+- USGS GeoJSON and NASA EONET payloads are checked for HTTP status, JSON content type, JSON parsing, top-level schema, record shape, duplicate identifiers, and coordinate bounds where applicable.
+- Each provider outcome is recorded in the existing `source_checks` table with status, latency, accepted/rejected counts, or bounded error details.
+- A valid empty feed is healthy and distinct from a failed or malformed feed.
+- Agent jobs and earthquake watchlists reuse the same validated fetch results rather than issuing duplicate unchecked requests.
+- If a source is unavailable, agent analysis represents its metrics as `null` and labels the source unavailable rather than presenting a false zero.
+- Summary output distinguishes accepted provider records, attempted intelligence-node/edge UPSERTs, and source-metadata UPSERTs.
+- The run is marked `degraded` when required feeds, watchlists, endpoint monitors, self-checks, or configured backups fail.
+- Routine DDL has been removed from the scheduled worker path.
 
-## Integration contract
+## Schema prerequisites
 
-For each source, call `fetchValidatedJson(fetch, url, validator)` and persist its result to source-health telemetry. A source is healthy only when `ok === true`. Persist `statusCode`, `latencyMs`, `acceptedCount`, `rejectedCount`, and a bounded/redacted `error`.
+The main ATLAS application creates `knowledge_nodes`, `knowledge_edges`, `watchlist_alerts`, and `source_checks`. The worker-specific `backup_runs` table and source-check retention index are defined in `migrations/0002_monitoring_source_checks.sql`.
 
-Do not create source metadata nodes as evidence of feed health. Do not label a scheduler run healthy merely because the process exited. A valid empty feed is healthy with zero accepted records; an HTTP error, timeout, parse error or schema failure is unhealthy.
+The migration is committed but **has not been applied to any database**. Apply it only to an isolated staging database after confirming the target and a restorable backup. Do not run it against production during this review.
 
-This module is not yet wired into the deployed Railway worker. It must pass tests and a staging integration review before any deployment.
+## CI verification
+
+GitHub Actions workflow `ATLAS validation checks`:
+- Runs the deterministic Node 22 ingestion tests.
+- Compiles the candidate with Bun 1.4.4 using the same runtime version as the current Railway function.
+- Does not connect to PostgreSQL, call external feeds, or deploy the worker.
+
+The latest run completed successfully: all 8 tests passed and the Bun compile step passed. This is compile/test evidence, not runtime integration evidence.
+
+## Required staging tests
+
+1. Apply the migration to an isolated staging database.
+2. Inject USGS valid data, valid empty data, invalid schema, malformed JSON, HTTP 503, timeout, and redirect fixtures.
+3. Inject equivalent NASA EONET cases.
+4. Confirm source-check rows are recorded on both success and failure.
+5. Confirm invalid/unavailable data creates no intelligence nodes or edges.
+6. Confirm agent jobs and watchlists reuse validated results and mark unavailable sources accurately.
+7. Confirm duplicate polls are idempotent and counters are labelled as UPSERT attempts.
+8. Confirm scheduler output is degraded when a required source fails.
+9. Confirm logs contain no credentials, session data, response bodies, or sensitive query strings.
+10. Exercise backup snapshot, round-trip verification, restore, and retention in staging.
+
+## Release gate
+
+This candidate is not wired into Railway and is not deployed. Production source, database, scheduler, DNS, and traffic remain unchanged. No production rollout has been performed.
