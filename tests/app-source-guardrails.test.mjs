@@ -48,6 +48,6 @@ test("all JSON request parsing uses the bounded reader", async () => {
   assert.match(bodyReader, /class RequestBodyError/);
   assert.match(bodyReader, /maxBytes = 1024 \* 1024/);
   assert.match(bodyReader, /reader\.read\(\)/);
-  assert.match(bodyReader, /status = 413/);
-  assert.match(bodyReader, /status = 415/);
+  assert.match(bodyReader, /RequestBodyError\("Request body too large", 413\)/);
+  assert.match(bodyReader, /RequestBodyError\("Unsupported media type", 415\)/);
 });
