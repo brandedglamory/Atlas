@@ -19,7 +19,9 @@ Railway currently runs `atlas-monitor-worker` as a single-file Bun Function in t
 
 ## Schema prerequisites
 
-The main ATLAS application creates `knowledge_nodes`, `knowledge_edges`, `watchlist_alerts`, and `source_checks`. The worker-specific `backup_runs` table and source-check retention index are defined in `migrations/0002_monitoring_source_checks.sql`.
+The main ATLAS application creates `knowledge_nodes`, `knowledge_edges`, `watchlist_alerts`, and `source_checks`. The worker-specific `backup_runs` table and source-check retention indexes are defined in `migrations/0002_monitoring_source_checks.sql`.
+
+The shared `ssrf-safe-fetch.mjs` module is used by both the app and worker for DNS-pinned HTTPS monitor checks.
 
 The migration is committed but **has not been applied to any database**. Apply it only to an isolated staging database after confirming the target and a restorable backup. Do not run it against production during this review.
 
