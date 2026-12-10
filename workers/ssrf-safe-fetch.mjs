@@ -13,21 +13,53 @@ function inCidr(address, network, prefix) {
 const BLOCKED_V4 = [
   ["0.0.0.0",8],["10.0.0.0",8],["100.64.0.0",10],["127.0.0.0",8],
   ["169.254.0.0",16],["172.16.0.0",12],["192.0.0.0",24],["192.0.2.0",24],
-  ["192.88.99.0",24],["192.168.0.0",16],["198.18.0.0",15],["198.51.100.0",24],
+  ["192.31.196.0",24],["192.52.193.0",24],["192.88.99.0",24],["192.168.0.0",16],
+  ["192.175.48.0",24],["198.18.0.0",15],["198.51.100.0",24],
   ["203.0.113.0",24],["224.0.0.0",4],["240.0.0.0",4]
 ];
+
+function ipv6Number(address) {
+  let value = address.toLowerCase();
+  if (value.includes(".")) {
+    const split = value.lastIndexOf(":");
+    const ipv4 = value.slice(split + 1).split(".").map(Number);
+    if (ipv4.length !== 4 || ipv4.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+    const high = ((ipv4[0] << 8) | ipv4[1]).toString(16);
+    const low = ((ipv4[2] << 8) | ipv4[3]).toString(16);
+    value = value.slice(0, split + 1) + high + ":" + low;
+  }
+  const halves = value.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const zeros = halves.length === 2 ? 8 - left.length - right.length : 0;
+  const parts = halves.length === 2 ? [...left, ...Array(zeros).fill("0"), ...right] : left;
+  if (parts.length !== 8 || parts.some(part => !/^[0-9a-f]{1,4}$/.test(part))) return null;
+  return parts.reduce((value, part) => (value << 16n) | BigInt("0x" + part), 0n);
+}
+
+function inIpv6Cidr(value, network, prefix) {
+  const shift = 128n - BigInt(prefix);
+  return (value >> shift) === (network >> shift);
+}
+
+const BLOCKED_V6 = [
+  ["::",128],["::1",128],["::ffff:0:0",96],["64:ff9b::",96],
+  ["64:ff9b:1::",48],["100::",64],["2001::",23],["2001:db8::",32],
+  ["2002::",16],["3fff::",20],["5f00::",16],["fc00::",7],
+  ["fe80::",10],["ff00::",8]
+].map(([network,prefix]) => [ipv6Number(network),prefix]);
 
 export function isPublicAddress(address) {
   const family = isIP(address);
   if (family === 4) return !BLOCKED_V4.some(([network,prefix]) => inCidr(address,network,prefix));
   if (family !== 6) return false;
-  const value = address.toLowerCase();
-  if (value === "::" || value === "::1" || value.startsWith("::ffff:") ||
-      value.startsWith("fc") || value.startsWith("fd") || value.startsWith("fe80") ||
-      value.startsWith("ff") || value.startsWith("2001:db8:") ||
-      value.startsWith("2001:0:") || value.startsWith("2002:")) return false;
-  // Only global-unicast 2000::/3 addresses are eligible.
-  return value.startsWith("2") || value.startsWith("3");
+  const value = ipv6Number(address);
+  if (value === null) return false;
+  const globalStart = ipv6Number("2000::");
+  const globalEnd = ipv6Number("4000::");
+  if (value < globalStart || value >= globalEnd) return false;
+  return !BLOCKED_V6.some(([network,prefix]) => inIpv6Cidr(value,network,prefix));
 }
 
 export async function validateMonitorTarget(raw, { resolve = dnsLookup } = {}) {
