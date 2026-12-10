@@ -187,3 +187,8 @@ This is repeatable integration evidence, not Railway staging. The historical pro
 ## Dependency reproducibility update
 
 The branch now contains a committed `bun.lock`. CI runs `bun install --frozen-lockfile` with Bun 1.4.4 before the disposable PostgreSQL integration test. This pins the application dependency graph (currently including the PostgreSQL driver). The Railway Function image/start command and external worker backup SDK availability still need a staging-equivalent runtime verification.
+
+
+## Isolated integration evidence
+
+The review branch now has a successful PostgreSQL 16 integration run (GitHub Actions run `48675950522`). It verified the actual application startup and migrations 1–4, the email verification/session flow, archive-ingest authorization and body limits, and actual worker writes from valid USGS/NASA fixtures. A second worker run with USGS HTTP 503 and a valid empty NASA feed was confirmed degraded, with the provider failure persisted and no invalid earthquake node written. This confirms those code paths against disposable infrastructure only; production deployment, real email delivery, live external sources, endpoint TLS, and backup restoration remain unverified.
