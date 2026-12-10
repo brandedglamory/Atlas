@@ -35,7 +35,12 @@ function validateOrigin(raw) {
 
 function stripHopByHop(headers) {
   const result = new Headers(headers);
+  const connectionTokens = (result.get("connection") || "")
+    .split(",")
+    .map(value => value.trim().toLowerCase())
+    .filter(Boolean);
   for (const name of HOP_BY_HOP) result.delete(name);
+  for (const name of connectionTokens) result.delete(name);
   result.delete("host");
   return result;
 }
@@ -114,7 +119,11 @@ export default {
         headers,
         body,
         redirect: "manual"
-      }));
+      }), {
+        // Explicitly bypass Cloudflare's fetch cache for every route, including
+        // public endpoints, so session-bearing requests can never be cached.
+        cf: { cacheTtl: 0, cacheEverything: false }
+      });
 
       const responseHeaders = stripHopByHop(upstream.headers);
       const location = responseHeaders.get("location");
@@ -130,6 +139,7 @@ export default {
       }
 
       const finalHeaders = addSecurityHeaders(responseHeaders, requestId);
+      finalHeaders.set("cache-control", "no-store");
       // Intentionally no Cache API and no cache override: authenticated and public
       // routes are both passed through without edge caching.
       console.log(JSON.stringify({
