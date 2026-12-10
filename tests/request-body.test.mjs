@@ -51,3 +51,8 @@ test("accepts a body exactly at the configured byte limit", async () => {
   const body = JSON.stringify({ value: "12345" });
   assert.deepEqual(await readJson(request(body), Buffer.byteLength(body)), { value: "12345" });
 });
+
+test("rejects invalid UTF-8 instead of silently replacing bytes", async () => {
+  await assert.rejects(readJson(request(new Uint8Array([0xff, 0xfe]))), error =>
+    error instanceof RequestBodyError && error.status === 400);
+});
