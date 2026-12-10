@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { runMigrations } from "../src/migrations.mjs";
+
+function fakeDatabase() {
+  const applied = new Map();
+  const executed = [];
+  const tx = {
+    async unsafe(query, params = []) {
+      if (query.startsWith("SELECT version FROM schema_migrations")) {
+        return applied.has(params[0]) ? [{ version: params[0] }] : [];
+      }
+      if (query.startsWith("INSERT INTO schema_migrations")) {
+        applied.set(params[0], params[1]);
+        return [];
+      }
+      executed.push(query);
+      return [];
+    }
+  };
+  return {
+    applied, executed,
+    async unsafe(query) { executed.push(query); return []; },
+    async begin(callback) { return callback(tx); }
+  };
+}
+
+test("versioned migrations apply once in order under a transaction lock", async () => {
+  const db = fakeDatabase();
+  await runMigrations(db);
+  assert.deepEqual([...db.applied.entries()], [
+    [1, "initial_atlas_schema"],
+    [2, "monitoring_source_telemetry"]
+  ]);
+  assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
+  const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
+  assert.equal(ddl.length, 28);
+  const before = db.executed.length;
+  await runMigrations(db);
+  assert.equal(db.executed.length - before, 1);
+  assert.equal(db.applied.size, 2);
+});
+
+test("versioned SQL files document the executable migration statements", async () => {
+  const module = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
+  const baseline = await readFile(new URL("../migrations/0001_initial_schema.sql", import.meta.url), "utf8");
+  const monitoring = await readFile(new URL("../migrations/0002_monitoring_source_checks.sql", import.meta.url), "utf8");
+  assert.match(module, /version: 1, name: "initial_atlas_schema"/);
+  assert.match(module, /version: 2, name: "monitoring_source_telemetry"/);
+  assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
+  assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
+  assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
+  assert.match(monitoring, /source_checks_checked_idx/);
+});
