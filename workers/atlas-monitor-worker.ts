@@ -1,11 +1,10 @@
 import postgres from "postgres";
-import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command, DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
 if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
-const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:"require"});
-const usgsUrl="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
-const eonetUrl="https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
+const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
+const usgsUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_USGS_URL?Bun.env.ATLAS_TEST_USGS_URL:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
+const eonetUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_EONET_URL?Bun.env.ATLAS_TEST_EONET_URL:"https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
 function validateUsgsFeed(payload){
  if(!payload||payload.type!=="FeatureCollection"||!Array.isArray(payload.features))throw Error("USGS schema is not a GeoJSON FeatureCollection");
  const records=[],seen=new Set();let rejected=0;
@@ -83,9 +82,10 @@ for(const w of watchlists){try{let records=[];
 await sql.unsafe("DELETE FROM watchlist_alerts WHERE detected_at<now()-interval '90 days'");
 let ok=0,failed=(usgsCheck.ok?0:1)+(eonetCheck.ok?0:1)+watchlistFailures+agentJobsFailed;
 for(const m of monitors){try{const target=await validateMonitorTarget(m.url),t=Date.now(),r=await requestPinned(target,{timeoutMs:8000,maxResponseBytes:1024*1024,headers:{"User-Agent":"ATLAS-Authorized-Endpoint-Monitor/1.0","Accept":"*/*"}}),latency=Date.now()-t,healthy=r.statusCode>=200&&r.statusCode<300;await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,status_code,ok,latency_ms,detail) VALUES($1,$2,$3,$4,$5)",[m.id,r.statusCode,healthy,latency,healthy?"HTTP "+r.statusCode:"Unexpected HTTP "+r.statusCode]);if(healthy)ok++;else failed++}catch(e){await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,false,$2)",[m.id,String(e).slice(0,300)]);failed++}}
-let backupResult={status:"skipped",reason:"Backup bucket credentials are not configured"};
-if(Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun.env.S3_ACCESS_KEY_ID&&Bun.env.S3_SECRET_ACCESS_KEY){
+let backupResult={status:"skipped",reason:Bun.env.ATLAS_TEST_MODE==="true"?"Test mode":"Backup bucket credentials are not configured"};
+if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun.env.S3_ACCESS_KEY_ID&&Bun.env.S3_SECRET_ACCESS_KEY){
  try{
+  const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectsV2Command,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
   const last=await sql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
   if(!last[0].last_at||Date.now()-new Date(last[0].last_at).getTime()>24*60*60*1000||(Bun.env.FORCE_BACKUP_BEFORE&&new Date(last[0].last_at).getTime()<new Date(Bun.env.FORCE_BACKUP_BEFORE).getTime())){
    const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs"];
