@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
+import { readBoundedText } from "./bounded-response.mjs";
 if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const usgsUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_USGS_URL?Bun.env.ATLAS_TEST_USGS_URL:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
@@ -30,7 +31,7 @@ async function fetchValidatedFeed(url,sourceKey,validator){
   status=response.status;if(!response.ok)throw Error("HTTP "+response.status);
   const contentType=response.headers.get("content-type")||"";
   if(!/(application\/json|application\/[^;]+\+json)/i.test(contentType))throw Error("Unexpected JSON content type");
-  let payload;try{payload=await response.json()}catch{throw Error("Invalid JSON response")}
+  let payload;try{payload=JSON.parse(await readBoundedText(response,5*1024*1024))}catch(error){throw Error(String(error?.message||"Invalid JSON response").slice(0,160))}
   const checked=validator(payload),latency=Date.now()-started;
   const detail=("HTTP "+status+"; accepted="+checked.records.length+"; rejected="+checked.rejected).slice(0,240);
   await sql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES($1,true,$2,$3)",[sourceKey,latency,detail]);
@@ -50,15 +51,15 @@ await putNode("source:nasa-eonet","source","NASA Earth Observatory Natural Event
 let intelligenceNodeUpsertAttempts=0,intelligenceEdgeUpsertAttempts=0;
 for(const f of (kgQuakes?.features||[]).slice(0,500)){const id="usgs:"+f.id,place=f.properties.place||"Unspecified location",loc="location:"+place.toLowerCase(),coords=f.geometry?.coordinates||[],coordinates=coords.length>=3?{lat:coords[1],lon:coords[0],depthKm:coords[2]}:null,props={magnitude:f.properties.mag,time:f.properties.time?new Date(f.properties.time).toISOString():null,coordinates,url:f.properties.url};await putNode(id,"earthquake",f.properties.title||"Earthquake",props,usgsUrl);await putNode(loc,"location",place,{},usgsUrl);await putEdge("source:usgs",id,"reported-by",usgsUrl);await putEdge(id,loc,"reported-at",usgsUrl);intelligenceNodeUpsertAttempts+=2;intelligenceEdgeUpsertAttempts+=2}
 for(const ev of (kgEonet?.events||[]).slice(0,150)){const id="eonet:"+ev.id,geom=ev.geometry?.[0]||{},props={categories:(ev.categories||[]).map(c=>c.title),date:geom.date||null,coordinates:geom.coordinates||null,source:ev.sources?.[0]?.url||null};await putNode(id,"natural-event",ev.title||"Natural event",props,eonetUrl);await putEdge("source:nasa-eonet",id,"reported-by",eonetUrl);intelligenceNodeUpsertAttempts++;intelligenceEdgeUpsertAttempts++}
-await sql.unsafe("DELETE FROM knowledge_edges WHERE observed_at<now()-interval '90 days'");
-await sql.unsafe("DELETE FROM knowledge_nodes WHERE type<>'source' AND observed_at<now()-interval '90 days'");
+await sql.unsafe("DELETE FROM knowledge_edges WHERE id IN (SELECT id FROM knowledge_edges WHERE observed_at<now()-interval '90 days' ORDER BY observed_at LIMIT 500)");
+await sql.unsafe("DELETE FROM knowledge_nodes WHERE id IN (SELECT id FROM knowledge_nodes WHERE type<>'source' AND observed_at<now()-interval '90 days' ORDER BY observed_at LIMIT 500)");
 const queuedJobs=await sql.unsafe("WITH picked AS (SELECT id FROM agent_jobs WHERE status='queued' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 5) UPDATE agent_jobs j SET status='running' FROM picked WHERE j.id=picked.id RETURNING j.id,j.user_id,j.agent,j.prompt");
 let agentJobsCompleted=0,agentJobsFailed=0;
 if(queuedJobs.length){
  const quakeData=kgQuakes,naturalData=kgEonet;
  for(const job of queuedJobs){try{
   let newsItems=[],newsSource="UNAVAILABLE",newsAvailable=false;
-  try{const u=new URL("https://news.google.com/rss/search");u.search=new URLSearchParams({q:job.prompt||"world",hl:"en-ZA",gl:"ZA",ceid:"ZA:en"}).toString();const resp=await fetch(u.toString(),{signal:AbortSignal.timeout(10000),headers:{"User-Agent":"ATLAS-Agent-Worker/1.0"}});if(!resp.ok)throw Error("RSS HTTP "+resp.status);const xml=await resp.text();newsItems=[...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m=>{const f=n=>{const raw=m[1].match(new RegExp("<"+n+"[^>]*>([\\s\\S]*?)</"+n+">","i"))?.[1]||"";return raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").trim()};return {title:f("title"),url:f("link"),published:f("pubDate"),publisher:f("source")}}).filter(x=>x.title&&x.url.startsWith("http")).slice(0,25);newsSource=u.toString();newsAvailable=true}catch(err){newsSource="UNAVAILABLE: "+String(err)}
+  try{const u=new URL("https://news.google.com/rss/search");u.search=new URLSearchParams({q:job.prompt||"world",hl:"en-ZA",gl:"ZA",ceid:"ZA:en"}).toString();const resp=await fetch(u.toString(),{signal:AbortSignal.timeout(10000),headers:{"User-Agent":"ATLAS-Agent-Worker/1.0"}});if(!resp.ok)throw Error("RSS HTTP "+resp.status);const xml=await readBoundedText(resp,1024*1024);newsItems=[...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m=>{const f=n=>{const raw=m[1].match(new RegExp("<"+n+"[^>]*>([\\s\\S]*?)</"+n+">","i"))?.[1]||"";return raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").trim()};return {title:f("title"),url:f("link"),published:f("pubDate"),publisher:f("source")}}).filter(x=>x.title&&x.url.startsWith("http")).slice(0,25);newsSource=u.toString();newsAvailable=true}catch(err){newsSource="UNAVAILABLE: "+String(err)}
   const quakes=quakeData?.features||[],events=naturalData?.events||[],mags=quakes.map(x=>Number(x.properties.mag)).filter(Number.isFinite),places={};for(const x of quakes){const place=x.properties.place||"Unspecified";places[place]=(places[place]||0)+1}
   const analysis={sourceAvailability:{USGS:quakeData?"available":"unavailable",NASA_EONET:naturalData?"available":"unavailable"},earthquakeCount:quakeData?quakes.length:null,meanMagnitude:quakeData&&mags.length?Number((mags.reduce((a,b)=>a+b,0)/mags.length).toFixed(2)):null,maximumMagnitude:quakeData&&mags.length?Math.max(...mags):null,magnitude45Plus:quakeData?mags.filter(x=>x>=4.5).length:null,topPlaces:quakeData?Object.entries(places).sort((a,b)=>b[1]-a[1]).slice(0,10):null,naturalEventCount:naturalData?events.length:null};
   const nodes=[{id:"source:usgs",type:"source",label:"USGS"},{id:"source:nasa-eonet",type:"source",label:"NASA EONET"}],edges=[];
@@ -117,7 +118,7 @@ await sql.unsafe("DELETE FROM sessions WHERE id IN (SELECT id FROM sessions WHER
 await sql.unsafe("DELETE FROM endpoint_monitor_checks WHERE id IN (SELECT id FROM endpoint_monitor_checks WHERE checked_at<now()-interval '90 days' ORDER BY checked_at LIMIT 500)");
 await sql.unsafe("DELETE FROM watchlist_alerts WHERE id IN (SELECT id FROM watchlist_alerts WHERE detected_at<now()-interval '90 days' ORDER BY detected_at LIMIT 500)");
 await sql.unsafe("DELETE FROM agent_jobs WHERE id IN (SELECT id FROM agent_jobs WHERE created_at<now()-interval '180 days' AND status IN ('completed','failed') ORDER BY created_at LIMIT 500)");
-await sql.unsafe("DELETE FROM source_checks WHERE checked_at<now()-interval '90 days'");
+await sql.unsafe("DELETE FROM source_checks WHERE id IN (SELECT id FROM source_checks WHERE checked_at<now()-interval '90 days' ORDER BY checked_at LIMIT 500)");
 const sourceChecks={usgs:{ok:usgsCheck.ok,httpStatus:usgsCheck.statusCode,latencyMs:usgsCheck.latencyMs,accepted:usgsCheck.accepted,rejected:usgsCheck.rejected,error:usgsCheck.error},nasaEonet:{ok:eonetCheck.ok,httpStatus:eonetCheck.statusCode,latencyMs:eonetCheck.latencyMs,accepted:eonetCheck.accepted,rejected:eonetCheck.rejected,error:eonetCheck.error}};
 const runStatus=failed===0?"healthy":"degraded";
 console.log(JSON.stringify({worker:"atlas-monitor-worker",status:runStatus,checkedMonitors:monitors.length,healthyMonitors:ok,failed,watchlists:watchlists.length,watchlistFailures,newAlerts:alertCount,agentJobsCompleted,agentJobsFailed,sourceChecks,acceptedUsgsRecords:usgsCheck.accepted,acceptedEonetRecords:eonetCheck.accepted,intelligenceNodeUpsertAttempts,intelligenceEdgeUpsertAttempts,sourceMetadataUpsertAttempts:2,completedAt:new Date().toISOString(),backup:backupResult}));
