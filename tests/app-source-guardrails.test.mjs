@@ -106,3 +106,15 @@ test("registration UI exposes verification and resend states", () => {
   assert.match(source, /\/api\/auth\/verify/);
   assert.match(source, /email_verified=true/);
 });
+
+test("unverified users cannot establish sessions before one-time verification", () => {
+  assert.ok(source.includes("AND u.email_verified=true"));
+  assert.ok(source.includes("email_verified=false"));
+  assert.ok(source.includes("now()+interval '30 minutes'"));
+  assert.ok(source.includes("UPDATE users SET email_verified=true"));
+  assert.ok(source.includes("DELETE FROM email_verification_tokens WHERE user_id=$1"));
+  assert.ok(source.includes('/api/auth/verify'));
+  assert.ok(source.includes('/api/auth/verification/resend'));
+  assert.ok(source.includes('RESEND_API_KEY'));
+  assert.ok(source.includes('atlasResendVerification'));
+});
