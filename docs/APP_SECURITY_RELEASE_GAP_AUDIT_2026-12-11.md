@@ -159,3 +159,8 @@ These changes are in the review branch only. No migration has been applied to pr
 - The launch-readiness gate remains false until the migration is verified against staging, a verified Resend sender is configured, and a real delivery/verification flow is exercised.
 
 GitHub Actions run `48672834741` passed 43 tests and compiled both app and worker with Bun 1.4.4. Email delivery used a mocked provider; no live message was sent. No database migration was applied.
+
+
+## Retention controls added
+
+The monitoring worker now prunes expired verification tokens and sessions, stale authentication rate-limit rows, old endpoint-monitor checks and watchlist alerts, completed/failed agent jobs, and source-check history. Each cleanup batch is capped at 500 rows per scheduled run. Migration 0004 adds indexes for the retention predicates. The policy is covered by deterministic source tests; database performance and actual deletion behavior still require staging measurements.
