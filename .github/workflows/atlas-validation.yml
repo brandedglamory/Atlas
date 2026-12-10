@@ -33,5 +33,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
+      - name: Compile ATLAS application without deploying
+        run: bun build src/index.ts --target=bun --external postgres --outdir /tmp/atlas-app-build
       - name: Compile monitor worker without deploying
         run: bun build workers/atlas-monitor-worker.ts --target=bun --external postgres --external @aws-sdk/client-s3 --outdir /tmp/atlas-worker-build
