@@ -8,6 +8,7 @@ Railway currently runs `atlas-monitor-worker` as a single-file Bun Function in t
 
 - `atlas-monitor-worker.ts` is a candidate derived from the retrieved production function.
 - USGS GeoJSON and NASA EONET payloads are checked for HTTP status, JSON content type, JSON parsing, top-level schema, record shape, duplicate identifiers, and coordinate bounds where applicable.
+- User-configured endpoint monitors resolve hostnames once, reject private/special-use/mixed DNS answers, and pin the selected public address into the HTTPS connection lookup while retaining hostname TLS verification. Redirects are not followed and response bodies are capped at 1 MiB.
 - Each provider outcome is recorded in the existing `source_checks` table with status, latency, accepted/rejected counts, or bounded error details.
 - A valid empty feed is healthy and distinct from a failed or malformed feed.
 - Agent jobs and earthquake watchlists reuse the same validated fetch results rather than issuing duplicate unchecked requests.
