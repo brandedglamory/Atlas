@@ -50,3 +50,10 @@ The latest run completed successfully: all 8 tests passed and the Bun compile st
 ## Release gate
 
 This candidate is not wired into Railway and is not deployed. Production source, database, scheduler, DNS, and traffic remain unchanged. No production rollout has been performed.
+
+
+## Disposable integration test
+
+The CI app-integration job starts the actual Bun app and worker against a clean PostgreSQL 16 service container. With `ATLAS_TEST_MODE=true`, the worker accepts local fixture URLs for USGS and NASA only in the test process, disables TLS only for the disposable database, and skips object-storage backups. The integration test verifies that the worker validates one fixture record from each source, persists source checks, performs the local app health check, reports a healthy run, and exits cleanly.
+
+The test does not change the production URLs or behavior. No live feed or external endpoint is called.
