@@ -48,3 +48,13 @@ GitHub Actions run `48670972553` completed successfully on the branch:
 - Bun 1.4.4 monitoring-worker compile: passed; generated a 24.92 KB Bun-targeted bundle with PostgreSQL and AWS SDK dependencies left external.
 
 This verifies syntax and bundling. The workflow does not install or lock production dependencies, start either service, connect to a database, make external feed requests, or test the Railway function-image start command. It is not a reproducible deployment build yet.
+
+
+## Current CI after SSRF and request-body hardening
+
+GitHub Actions pull-request run `48671882445` completed successfully:
+- Node.js 22 deterministic tests: 32 passed, 0 failed.
+- Bun 1.4.4 app compile: passed, bundling the application and shared security/request-body modules (118.84 KB output).
+- Bun 1.4.4 worker compile: passed, bundling the worker and shared DNS-pinning module (28.24 KB output).
+
+The tests cover source validation, DNS address restrictions and pinned lookup behavior, bounded JSON body parsing (including chunked over-limit bodies), application release guardrails, and static source integration. The compile steps do not start the services or exercise live HTTPS/TLS, PostgreSQL, backup restore, or Railway deployment.
