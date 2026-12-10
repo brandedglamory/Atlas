@@ -111,6 +111,12 @@ for(const candidate of candidates){try{const base=candidate.startsWith("http://"
 if(selfStatus!=="healthy"){failed++;console.log("ATLAS self-check: "+selfDetail)}
 const jarvisBase=Bun.env.RAILWAY_SERVICE_JARVIS_COMMAND_INTERFACE_URL;
 if(jarvisBase){try{const base=jarvisBase.startsWith("http://")||jarvisBase.startsWith("https://")?jarvisBase:"http://"+jarvisBase;const t=Date.now(),response=await fetch(new URL("/healthz",base),{signal:AbortSignal.timeout(8000)});const healthy=response.ok;const detail="HTTP "+response.status+" via "+new URL(base).host;await sql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES('jarvis_self',$1,$2,$3)",[healthy,Date.now()-t,detail]);if(!healthy){failed++;console.log("J.A.R.V.I.S. self-check: "+detail)}}catch(err){failed++;await sql.unsafe("INSERT INTO source_checks(source_key,ok,detail) VALUES('jarvis_self',false,$1)",[String(err)]);console.log("J.A.R.V.I.S. self-check failed: "+String(err))}}
+await sql.unsafe("DELETE FROM email_verification_tokens WHERE id IN (SELECT id FROM email_verification_tokens WHERE expires_at<now() ORDER BY expires_at LIMIT 500)");
+await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key IN (SELECT rate_key FROM auth_rate_limits WHERE window_start<now()-interval '2 days' ORDER BY window_start LIMIT 500)");
+await sql.unsafe("DELETE FROM sessions WHERE id IN (SELECT id FROM sessions WHERE expires_at<now() ORDER BY expires_at LIMIT 500)");
+await sql.unsafe("DELETE FROM endpoint_monitor_checks WHERE id IN (SELECT id FROM endpoint_monitor_checks WHERE checked_at<now()-interval '90 days' ORDER BY checked_at LIMIT 500)");
+await sql.unsafe("DELETE FROM watchlist_alerts WHERE id IN (SELECT id FROM watchlist_alerts WHERE detected_at<now()-interval '90 days' ORDER BY detected_at LIMIT 500)");
+await sql.unsafe("DELETE FROM agent_jobs WHERE id IN (SELECT id FROM agent_jobs WHERE created_at<now()-interval '180 days' AND status IN ('completed','failed') ORDER BY created_at LIMIT 500)");
 await sql.unsafe("DELETE FROM source_checks WHERE checked_at<now()-interval '90 days'");
 const sourceChecks={usgs:{ok:usgsCheck.ok,httpStatus:usgsCheck.statusCode,latencyMs:usgsCheck.latencyMs,accepted:usgsCheck.accepted,rejected:usgsCheck.rejected,error:usgsCheck.error},nasaEonet:{ok:eonetCheck.ok,httpStatus:eonetCheck.statusCode,latencyMs:eonetCheck.latencyMs,accepted:eonetCheck.accepted,rejected:eonetCheck.rejected,error:eonetCheck.error}};
 const runStatus=failed===0?"healthy":"degraded";
