@@ -68,3 +68,15 @@ GitHub Actions pull-request run `48672834741` completed successfully:
 - Bun 1.4.4 monitoring-worker compile: passed (29.75 KB bundle).
 
 The added tests cover the email-provider request contract, one-time verification and resend route guardrails, versioned migration ordering/idempotency, and migration SQL artifacts. Email delivery was mocked; no real message was sent. The migration runner was exercised against a fake database adapter; no live PostgreSQL migration was run.
+
+
+## Latest review-branch verification
+
+GitHub Actions run `48673429633` completed successfully on the current review branch:
+- Node.js 22 deterministic tests: 43 passed, 0 failed.
+- Bun 1.4.4 application compile: passed (133.73 KB bundled output).
+- Bun 1.4.4 monitoring-worker compile: passed (30.78 KB bundled output).
+
+Coverage now includes bounded cleanup/retention policies and indexes, email-verification and resend guardrails, transactional migration ordering/idempotency, DNS-pinned endpoint requests, streamed request-body limits, and source-feed validation.
+
+These remain deterministic unit/static tests and compilation. No Resend email was sent, no live PostgreSQL instance was migrated, no external feed or endpoint was called by CI, no live TLS request was exercised, and no Railway deployment was performed.
