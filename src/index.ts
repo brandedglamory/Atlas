@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { readJson } from "../workers/request-body.mjs";
+import { readJson } from "./request-body.mjs";
 import { validateMonitorTarget, requestPinned } from "../workers/ssrf-safe-fetch.mjs";
 const sql=postgres(Bun.env.DATABASE_URL,{max:10,idle_timeout:20,connect_timeout:10,ssl:"require"});
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,"0")).join("");
