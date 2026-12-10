@@ -60,3 +60,10 @@ A read-only HTTP-log query over 2026-12-10 returned five POST requests to the ex
 The available application log query from 22:00 UTC onward returned no rows, and the route-selection marker query over the 2026-12-10 window returned no rows. The absence of those records in the query output is not conclusive proof that no process-level logging occurred.
 
 The latest deployed source still matches the recovered GitHub `main` source byte-for-byte (106,272 characters, as compared in the earlier source-parity review). The root cause therefore remains unresolved. No request was sent to the production endpoint during this review; no authentication controls were changed.
+
+
+## Isolated route integration result
+
+The review branch's PostgreSQL 16 integration test now performs a real authenticated `POST /api/knowledge/archive-ingest` against the running Bun application. It verifies the route accepts a valid analyst/admin payload, persists one record, returns it from `GET /api/knowledge/archive`, rejects unauthenticated access, rejects viewer access, and enforces JSON content type and the 1 MiB body limit. This passed in GitHub Actions run `48675950522`.
+
+This demonstrates that the handler and database write path work in an isolated Bun/PostgreSQL environment. It does **not** prove the production 404 is fixed. Production source parity remains established, but the historical request was not observed reaching the handler; the live runtime dispatch/revision discrepancy remains open. No request was sent to the production archive-ingest endpoint and no production data was changed.
