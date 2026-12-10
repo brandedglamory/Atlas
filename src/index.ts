@@ -2,12 +2,13 @@ import postgres from "postgres";
 import { readJson } from "./request-body.mjs";
 import { runMigrations } from "./migrations.mjs";
 import { validateMonitorTarget, requestPinned } from "../workers/ssrf-safe-fetch.mjs";
+import { sendVerificationEmail } from "../workers/email-verification.mjs";
 const sql=postgres(Bun.env.DATABASE_URL,{max:10,idle_timeout:20,connect_timeout:10,ssl:"require"});
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,"0")).join("");
 const newToken=()=>{const b=new Uint8Array(32);crypto.getRandomValues(b);return btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","")};
 const getCookie=req=>{const m=(req.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("atlas_session="));return m?m.slice(14):null};
 const setCookie=(v,age)=>"atlas_session="+v+"; Path=/; Max-Age="+age+"; SameSite=Lax; Secure; HttpOnly";
-const getUser=async req=>{const t=getCookie(req);if(!t)return null;const r=await sql.unsafe("SELECT u.id,u.email,u.display_name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled=false LIMIT 1",[await sha(t)]);return r[0]||null};
+const getUser=async req=>{const t=getCookie(req);if(!t)return null;const r=await sql.unsafe("SELECT u.id,u.email,u.display_name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled=false AND u.email_verified=true LIMIT 1",[await sha(t)]);return r[0]||null};
 const writeAudit=async(uid,action,type,id,details={})=>sql.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5::jsonb)",[uid,action,type,id,JSON.stringify(details)]);
 
 
@@ -71,7 +72,83 @@ if(u.pathname==="/api/account/password"&&req.method==="POST"){const me=await get
 if(u.pathname==="/api/account/export"&&req.method==="GET"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});const [w,m,j,a,wa,mc]=await Promise.all([sql.unsafe("SELECT id,name,query,kind,created_at FROM watchlists WHERE user_id=$1",[me.id]),sql.unsafe("SELECT id,name,url,created_at FROM endpoint_monitors WHERE user_id=$1",[me.id]),sql.unsafe("SELECT id,agent,prompt,status,result,created_at,completed_at FROM agent_jobs WHERE user_id=$1 ORDER BY created_at DESC",[me.id]),sql.unsafe("SELECT action,entity_type,entity_id,details,created_at FROM audit_events WHERE user_id=$1 ORDER BY created_at DESC",[me.id]),sql.unsafe("SELECT a.* FROM watchlist_alerts a JOIN watchlists w ON w.id=a.watchlist_id WHERE w.user_id=$1 ORDER BY a.detected_at DESC",[me.id]),sql.unsafe("SELECT c.* FROM endpoint_monitor_checks c JOIN endpoint_monitors m ON m.id=c.monitor_id WHERE m.user_id=$1 ORDER BY c.checked_at DESC",[me.id])]);return Response.json({exportFormat:"ATLAS-user-data-export-v1",exportedAt:stamp(),account:{id:me.id,email:me.email,displayName:me.display_name,role:me.role},watchlists:w,watchlistAlerts:wa,monitors:m,monitorChecks:mc,agentJobs:j,auditEvents:a})}
 if(u.pathname==="/api/account"&&req.method==="DELETE"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});const b=await readJson(req),r=await sql.unsafe("SELECT password_hash,role FROM users WHERE id=$1",[me.id]);if(!r.length||!await Bun.password.verify(String(b.password||""),r[0].password_hash))return Response.json({error:"Password confirmation failed"},{status:401});if(r[0].role==="admin"){const otherAdmins=await sql.unsafe("SELECT count(*)::int AS n FROM users WHERE role='admin' AND id<>$1",[me.id]);if(otherAdmins[0].n===0)return Response.json({error:"Promote another trusted administrator before deleting the last administrator account."},{status:403})}await writeAudit(me.id,"account.delete","user",me.id);await sql.unsafe("DELETE FROM users WHERE id=$1",[me.id]);return Response.json({ok:true},{headers:{"set-cookie":setCookie("",0)}})}
 if(u.pathname==="/api/auth/me"&&req.method==="GET"){const me=await getUser(req);return me?Response.json({id:me.id,email:me.email,displayName:me.display_name,role:me.role}):Response.json({error:"Sign in required"},{status:401})}
-if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.method==="POST"){const b=await readJson(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return Response.json({error:"Enter a valid email address."},{status:400});if(password.length<12||password.length>200)return Response.json({error:"Password must be between 12 and 200 characters."},{status:400});const registering=u.pathname.endsWith("register"),ip=(req.headers.get("x-forwarded-for")||"unknown").split(",").pop().trim(),rateKey=await sha(registering?"register:"+ip:"login:"+email),windowSeconds=registering?3600:900,limit=registering?5:10;await sql.unsafe("INSERT INTO auth_rate_limits(rate_key,window_start,attempts) VALUES($1,now(),1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN auth_rate_limits.window_start<now()-make_interval(secs=>$2) THEN 1 ELSE auth_rate_limits.attempts+1 END,window_start=CASE WHEN auth_rate_limits.window_start<now()-make_interval(secs=>$2) THEN now() ELSE auth_rate_limits.window_start END",[rateKey,windowSeconds]);const attempts=await sql.unsafe("SELECT attempts FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);if(attempts[0].attempts>limit)return Response.json({error:"Too many attempts. Try again after the rate-limit window."},{status:429});let usr;if(registering){const existing=await sql.unsafe("SELECT id FROM users WHERE email=$1 LIMIT 1",[email]);if(existing.length)return Response.json({error:"An account with this email already exists."},{status:409})}if(u.pathname.endsWith("register")){const display=String(b.displayName||email.split("@")[0]).trim().slice(0,80)||"Analyst";usr=await sql.begin(async tx=>{await tx.unsafe("SELECT pg_advisory_xact_lock(7182241)");const c=await tx.unsafe("SELECT count(*)::int AS n FROM users");const role=c[0].n===0?"admin":"viewer";if(role==="admin"&&(!Bun.env.ATLAS_BOOTSTRAP_SECRET||b.bootstrapSecret!==Bun.env.ATLAS_BOOTSTRAP_SECRET))return {bootstrapRequired:true};const h=await Bun.password.hash(password,{algorithm:"argon2id"});const r=await tx.unsafe("INSERT INTO users(email,display_name,password_hash,role) VALUES($1,$2,$3,$4) RETURNING id,email,display_name,role",[email,display,h,role]);return r[0]});if(usr.bootstrapRequired)return Response.json({error:"The first administrator must enter the owner setup code."},{status:403})}else{const r=await sql.unsafe("SELECT id,email,display_name,role,password_hash,disabled FROM users WHERE email=$1 LIMIT 1",[email]);if(!r.length||r[0].disabled||!await Bun.password.verify(password,r[0].password_hash))return Response.json({error:"Email or password is incorrect."},{status:401});usr=r[0]}const t=newToken();await sql.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[usr.id,await sha(t)]);await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);await writeAudit(usr.id,u.pathname.endsWith("register")?"account.register":"account.login","user",usr.id);return Response.json({message:"Account ready",id:usr.id,email:usr.email,displayName:usr.display_name,role:usr.role},{headers:{"set-cookie":setCookie(t,604800),"cache-control":"no-store"}})}
+if(u.pathname==="/api/auth/verification/resend"&&req.method==="POST"){
+ const b=await readJson(req),email=String(b.email||"").trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return Response.json({error:"Enter a valid email address."},{status:400,headers});
+ const ip=(req.headers.get("x-forwarded-for")||"unknown").split(",").pop().trim(),rateKey=await sha("verify:"+email+":"+ip);
+ await sql.unsafe("INSERT INTO auth_rate_limits(rate_key,window_start,attempts) VALUES($1,now(),1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN auth_rate_limits.window_start<now()-interval '1 hour' THEN 1 ELSE auth_rate_limits.attempts+1 END,window_start=CASE WHEN auth_rate_limits.window_start<now()-interval '1 hour' THEN now() ELSE auth_rate_limits.window_start END",[rateKey]);
+ const attempts=await sql.unsafe("SELECT attempts FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
+ if(attempts[0].attempts>3)return Response.json({error:"Too many verification requests. Try again later."},{status:429,headers});
+ const users=await sql.unsafe("SELECT id,email FROM users WHERE email=$1 AND email_verified=false AND disabled=false LIMIT 1",[email]);
+ if(users.length){
+  const token=newToken();
+  await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[users[0].id]);
+  await sql.unsafe("INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[users[0].id,await sha(token)]);
+  try{await sendVerificationEmail({to:users[0].email,token,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL})}
+  catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:users[0].id,errorType:error?.name||"Error"}));return Response.json({error:"Verification email could not be sent. Try again later."},{status:503,headers})}
+ }
+ return Response.json({message:"If the account needs verification, a new link has been sent."},{status:202,headers});
+}
+if(u.pathname==="/api/auth/verify"&&req.method==="POST"){
+ const b=await readJson(req),token=String(b.token||"");
+ if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))return Response.json({error:"Verification link is invalid or expired."},{status:400,headers});
+ const tokenHash=await sha(token),sessionToken=newToken();
+ const user=await sql.begin(async tx=>{
+  const tokens=await tx.unsafe("SELECT user_id FROM email_verification_tokens WHERE token_hash=$1 AND expires_at>now() FOR UPDATE",[tokenHash]);
+  if(!tokens.length)return null;
+  const rows=await tx.unsafe("UPDATE users SET email_verified=true WHERE id=$1 AND disabled=false RETURNING id,email,display_name,role",[tokens[0].user_id]);
+  if(!rows.length)return null;
+  await tx.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[rows[0].id]);
+  await tx.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[rows[0].id,await sha(sessionToken)]);
+  await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'account.email.verify','user',$1,$2::jsonb)",[rows[0].id,JSON.stringify({method:"one-time-email-token"})]);
+  return rows[0];
+ });
+ if(!user)return Response.json({error:"Verification link is invalid or expired."},{status:400,headers});
+ return Response.json({ok:true,message:"Email verified",id:user.id,email:user.email,displayName:user.display_name,role:user.role},{headers:{"set-cookie":setCookie(sessionToken,604800),"cache-control":"no-store","x-content-type-options":"nosniff","x-request-id":requestId}});
+}
+if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.method==="POST"){
+ const b=await readJson(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return Response.json({error:"Enter a valid email address."},{status:400,headers});
+ if(password.length<12||password.length>200)return Response.json({error:"Password must be between 12 and 200 characters."},{status:400,headers});
+ const registering=u.pathname.endsWith("register"),ip=(req.headers.get("x-forwarded-for")||"unknown").split(",").pop().trim(),rateKey=await sha(registering?"register:"+ip:"login:"+email),windowSeconds=registering?3600:900,limit=registering?5:10;
+ await sql.unsafe("INSERT INTO auth_rate_limits(rate_key,window_start,attempts) VALUES($1,now(),1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN auth_rate_limits.window_start<now()-make_interval(secs=>$2) THEN 1 ELSE auth_rate_limits.attempts+1 END,window_start=CASE WHEN auth_rate_limits.window_start<now()-make_interval(secs=>$2) THEN now() ELSE auth_rate_limits.window_start END",[rateKey,windowSeconds]);
+ const attempts=await sql.unsafe("SELECT attempts FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
+ if(attempts[0].attempts>limit)return Response.json({error:"Too many attempts. Try again after the rate-limit window."},{status:429,headers});
+ let usr;
+ if(registering){
+  if(!Bun.env.RESEND_API_KEY||!Bun.env.ATLAS_FROM_EMAIL||!Bun.env.ATLAS_PUBLIC_URL)return Response.json({error:"Email verification is not configured. Registration is temporarily unavailable."},{status:503,headers});
+  const existing=await sql.unsafe("SELECT id FROM users WHERE email=$1 LIMIT 1",[email]);
+  if(existing.length)return Response.json({error:"An account with this email already exists. Use the verification resend option if you have not verified it."},{status:409,headers});
+  const display=String(b.displayName||email.split("@")[0]).trim().slice(0,80)||"Analyst";
+  usr=await sql.begin(async tx=>{
+   await tx.unsafe("SELECT pg_advisory_xact_lock(7182241)");
+   const c=await tx.unsafe("SELECT count(*)::int AS n FROM users");
+   const role=c[0].n===0?"admin":"viewer";
+   if(role==="admin"&&(!Bun.env.ATLAS_BOOTSTRAP_SECRET||b.bootstrapSecret!==Bun.env.ATLAS_BOOTSTRAP_SECRET))return {bootstrapRequired:true};
+   const h=await Bun.password.hash(password,{algorithm:"argon2id"});
+   const r=await tx.unsafe("INSERT INTO users(email,display_name,password_hash,role,email_verified) VALUES($1,$2,$3,$4,false) RETURNING id,email,display_name,role",[email,display,h,role]);
+   return r[0];
+  });
+  if(usr.bootstrapRequired)return Response.json({error:"The first administrator must enter the owner setup code."},{status:403,headers});
+  const verificationToken=newToken();
+  await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[usr.id]);
+  await sql.unsafe("INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[usr.id,await sha(verificationToken)]);
+  try{await sendVerificationEmail({to:usr.email,token:verificationToken,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL})}
+  catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:usr.id,errorType:error?.name||"Error"}));return Response.json({error:"Your account was created but the verification email could not be sent. Use the resend option later."},{status:503,headers})}
+  await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
+  await writeAudit(usr.id,"account.register.pending_verification","user",usr.id);
+  return Response.json({message:"Check your email to verify your account.",verificationRequired:true},{status:202,headers});
+ }
+ const r=await sql.unsafe("SELECT id,email,display_name,role,password_hash,disabled,email_verified FROM users WHERE email=$1 LIMIT 1",[email]);
+ if(!r.length||r[0].disabled||!await Bun.password.verify(password,r[0].password_hash))return Response.json({error:"Email or password is incorrect."},{status:401,headers});
+ if(!r[0].email_verified)return Response.json({error:"Verify your email address before signing in."},{status:403,headers});
+ usr=r[0];
+ const t=newToken();
+ await sql.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[usr.id,await sha(t)]);
+ await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
+ await writeAudit(usr.id,"account.login","user",usr.id);
+ return Response.json({message:"Account ready",id:usr.id,email:usr.email,displayName:usr.display_name,role:usr.role},{headers:{"set-cookie":setCookie(t,604800),"cache-control":"no-store"}});
+}
 if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=getCookie(req);if(t){const r=await sql.unsafe("DELETE FROM sessions WHERE token_hash=$1 RETURNING user_id",[await sha(t)]);if(r.length)await writeAudit(r[0].user_id,"account.logout","user",r[0].user_id)}return Response.json({ok:true},{headers:{"set-cookie":setCookie("",0)}})}
 if(u.pathname==="/api/watchlists"&&req.method==="GET"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});const r=await sql.unsafe("SELECT w.id,w.name,w.query,w.kind,w.created_at,(SELECT count(*)::int FROM watchlist_alerts a WHERE a.watchlist_id=w.id) AS alert_count FROM watchlists w WHERE w.user_id=$1 ORDER BY w.created_at DESC",[me.id]);return Response.json({items:r})}
 if(u.pathname==="/api/watchlists"&&req.method==="POST"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});if(me.role==="viewer")return Response.json({error:"Viewer role cannot create watchlists"},{status:403});const b=await readJson(req),name=String(b.name||"").trim().slice(0,80),query=String(b.query||"").trim().slice(0,120),kind=String(b.kind||"news");if(!name||!query||!["news","earthquake"].includes(kind))return Response.json({error:"Name, query and valid watch type required"},{status:400});const r=await sql.unsafe("INSERT INTO watchlists(user_id,name,query,kind) VALUES($1,$2,$3,$4) RETURNING id",[me.id,name,query,kind]);await writeAudit(me.id,"watchlist.create","watchlist",r[0].id);return Response.json({id:r[0].id,ok:true})}
