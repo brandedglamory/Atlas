@@ -26,6 +26,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       DATABASE_URL: "postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test?sslmode=disable",
       PORT: "8080",
       ATLAS_BOOTSTRAP_SECRET: "integration-bootstrap-secret",
+      ATLAS_TEST_MODE: "true",
       RESEND_API_KEY: "local-test-key",
       RESEND_API_URL: "http://127.0.0.1:4010/emails",
       ATLAS_FROM_EMAIL: "ATLAS <verify@example.test>",
