@@ -41,3 +41,18 @@ This confirms that the archive-ingest route works in a clean Bun/PostgreSQL inte
 ## Release interpretation
 
 ATLAS now has deterministic tests, Bun compile checks, and a real disposable-PostgreSQL app/worker integration test. It is **not yet production-ready**. Real sender configuration, live HTTPS testing, staging migration/restore tests, the historical production archive-ingest 404, Railway Function runtime verification, independent security review, and legal/operator/domain configuration remain release gates.
+
+
+## PostgreSQL application/worker integration verification
+
+GitHub Actions run `48675950522` completed successfully on code commit `e7d9be83847be748537b9b9ca4d39795349f734e`:
+- 48 deterministic Node.js 22 tests passed, 0 failed.
+- ATLAS application compiled with Bun 1.4.4 (135.1 KB bundled entry).
+- Monitoring worker compiled with Bun 1.4.4 (31.11 KB bundled entry).
+- `bun install --frozen-lockfile` completed successfully.
+
+The same run's integration job passed against a disposable PostgreSQL 16 service and a local email/feed stub. It started the actual Bun application, applied and verified migration versions 1–4, exercised administrator registration, email verification, resend token rotation and replay rejection, session authentication, archive ingestion, content-type/body-size rejection, and then ran the actual monitoring worker twice:
+1. Valid USGS and NASA EONET fixture records were validated and persisted as knowledge nodes/edges with successful source-check rows.
+2. A USGS HTTP 503 plus a valid empty NASA feed produced a degraded worker status; the failed provider check was persisted and no rejected earthquake record was inserted.
+
+This is meaningful isolated integration evidence, not production validation. No real Resend email, public data feed, external endpoint, Railway database, production backup, or live deployment was used. The CI database was disposable and destroyed after the run.
