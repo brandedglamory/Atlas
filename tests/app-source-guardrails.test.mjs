@@ -133,3 +133,13 @@ test("untrusted source and user content is escaped before HTML rendering", () =>
   assert.doesNotMatch(source, /String\(w\.query\)/);
   assert.doesNotMatch(source, /String\(j\.prompt\)/);
 });
+
+test("API responses carry browser security headers", () => {
+  for (const header of [
+    "strict-transport-security",
+    "x-frame-options",
+    "x-content-type-options",
+    "referrer-policy",
+    "permissions-policy"
+  ]) assert.ok(source.includes(header), `Missing response security header: ${header}`);
+});
