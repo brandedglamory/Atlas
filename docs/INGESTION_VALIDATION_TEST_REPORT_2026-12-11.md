@@ -58,3 +58,13 @@ GitHub Actions pull-request run `48671882445` completed successfully:
 - Bun 1.4.4 worker compile: passed, bundling the worker and shared DNS-pinning module (28.24 KB output).
 
 The tests cover source validation, DNS address restrictions and pinned lookup behavior, bounded JSON body parsing (including chunked over-limit bodies), application release guardrails, and static source integration. The compile steps do not start the services or exercise live HTTPS/TLS, PostgreSQL, backup restore, or Railway deployment.
+
+
+## Email verification and migration runner CI
+
+GitHub Actions pull-request run `48672834741` completed successfully:
+- Node.js 22 deterministic tests: 43 passed, 0 failed.
+- Bun 1.4.4 app compile: passed (131.66 KB bundle).
+- Bun 1.4.4 monitoring-worker compile: passed (29.75 KB bundle).
+
+The added tests cover the email-provider request contract, one-time verification and resend route guardrails, versioned migration ordering/idempotency, and migration SQL artifacts. Email delivery was mocked; no real message was sent. The migration runner was exercised against a fake database adapter; no live PostgreSQL migration was run.
