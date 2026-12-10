@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/index.ts", import.meta.url), "utf8
 test("API failures return a generic response and correlation ID", () => {
   assert.match(source, /requestId=crypto\.randomUUID\(\)/);
   assert.match(source, /"x-request-id":requestId/);
-  assert.match(source, /error:"Request could not be completed",requestId/);
+  assert.match(source, /error:publicError,requestId/);
   assert.match(source, /ATLAS_REQUEST_FAILED/);
   assert.doesNotMatch(source, /error:e instanceof Error\?e\.message/);
 });
