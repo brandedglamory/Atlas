@@ -16,3 +16,6 @@ CREATE INDEX IF NOT EXISTS backup_runs_status_created_idx
 
 CREATE INDEX IF NOT EXISTS source_checks_source_checked_idx
   ON source_checks(source_key, checked_at DESC);
+
+CREATE INDEX IF NOT EXISTS source_checks_checked_at_idx
+  ON source_checks(checked_at DESC);
