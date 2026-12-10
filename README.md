@@ -11,7 +11,7 @@ This branch combines the ATLAS source recovered read-only from Railway with revi
 - Install: `bun install --frozen-lockfile`
 - Start: `bun run start`
 - Tests: `bun test` or `npm test` (Node.js 22)
-- CI compiles the application and monitoring worker with Bun 1.4.4, runs deterministic tests, and starts the app against a disposable PostgreSQL 16 database with local USGS/EONET fixtures and an email stub.
+- CI compiles the application, monitoring worker and Cloudflare gateway with Bun 1.4.4; runs 48 Node tests and 9 Cloudflare Bun tests; and starts the app/worker against disposable PostgreSQL 16 with local USGS/EONET fixtures and an email stub.
 
 ## Application configuration
 
