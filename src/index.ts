@@ -11,7 +11,8 @@ const writeAudit=async(uid,action,type,id,details={})=>sql.unsafe("INSERT INTO a
 class RequestBodyError extends Error { constructor(message,status){super(message);this.status=status;} }
 async function readJson(req,maxBytes=1024*1024){
  const contentType=req.headers.get("content-type")||"";
- if(!/^(application\\/json|application\\/[^;]+\\+json)(?:\\s*;|$)/i.test(contentType))throw new RequestBodyError("Unsupported media type",415);
+ const mediaType=contentType.split(";")[0].trim().toLowerCase();
+ if(mediaType!=="application/json"&&!(mediaType.startsWith("application/")&&mediaType.endsWith("+json")))throw new RequestBodyError("Unsupported media type",415);
  const declared=Number(req.headers.get("content-length")||0);
  if(Number.isFinite(declared)&&declared>maxBytes)throw new RequestBodyError("Request body too large",413);
  if(!req.body)throw new RequestBodyError("Request body is required",400);
