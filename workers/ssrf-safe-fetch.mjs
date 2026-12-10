@@ -119,6 +119,8 @@ export function requestPinned(target, { headers = {}, timeoutMs = 8000, maxRespo
     const request = https.request(options, response => {
       const chunks = [];
       let total = 0;
+      response.on("error", reject);
+      response.on("aborted", () => reject(new Error("Monitor response aborted")));
       response.on("data", chunk => {
         total += chunk.length;
         if (total > maxResponseBytes) {
