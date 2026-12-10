@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "workers/**"
+      - "migrations/**"
       - "docs/**"
       - "package.json"
       - ".github/workflows/**"
