@@ -38,7 +38,13 @@ const migrations = [
   "CREATE INDEX IF NOT EXISTS email_verification_tokens_user_idx ON email_verification_tokens(user_id,expires_at DESC)",
   "CREATE INDEX IF NOT EXISTS email_verification_tokens_expiry_idx ON email_verification_tokens(expires_at)"
 ] }
-];
+,
+  { version: 4, name: "retention_query_indexes", statements: [
+  "CREATE INDEX IF NOT EXISTS auth_rate_limits_window_idx ON auth_rate_limits(window_start)",
+  "CREATE INDEX IF NOT EXISTS endpoint_monitor_checks_checked_idx ON endpoint_monitor_checks(checked_at)",
+  "CREATE INDEX IF NOT EXISTS watchlist_alerts_detected_idx ON watchlist_alerts(detected_at)",
+  "CREATE INDEX IF NOT EXISTS agent_jobs_created_idx ON agent_jobs(created_at)"
+] }];
 
 export async function runMigrations(sql) {
   await sql.unsafe("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
