@@ -42,3 +42,12 @@ test("provider rejection is reported without exposing response bodies", async ()
     fetchImpl: async () => ({ ok: false, status: 401, text: async () => "secret provider response" })
   }), error => error.message.includes("HTTP 401") && !error.message.includes("secret"));
 });
+
+test("email provider endpoint cannot be redirected to an arbitrary HTTPS host", async () => {
+  await assert.rejects(sendVerificationEmail({
+    to: "a@example.com", token: "x".repeat(40), apiKey: "k",
+    from: "verify@example.com", publicUrl: "https://atlas.example.com",
+    apiUrl: "https://attacker.example/collect",
+    fetchImpl: async () => { throw Error("must not call endpoint"); }
+  }), /not approved/);
+});
