@@ -64,3 +64,27 @@ test("manual endpoint monitor failures do not disclose raw internal errors", () 
   assert.match(source, /error:"Endpoint check failed",sourceStatus:"unavailable"/);
   assert.doesNotMatch(source, /Response\.json\(\{error:String\(err\)\},502\)/);
 });
+
+test("registration creates no session until a one-time email token is consumed", () => {
+  const registerAt = source.indexOf('if((u.pathname==="/api/auth/register"');
+  const logoutAt = source.indexOf('if(u.pathname==="/api/auth/logout"', registerAt);
+  const auth = source.slice(registerAt, logoutAt);
+  const registerAtBlock = auth.indexOf("if(registering){");
+  const loginAt = auth.indexOf('const r=await sql.unsafe("SELECT id,email,display_name,role,password_hash,disabled,email_verified');
+  const registration = auth.slice(registerAtBlock, loginAt);
+  assert.match(registration, /email_verified\) VALUES\(\$1,\$2,\$3,\$4,false\)/);
+  assert.match(registration, /verificationRequired:true/);
+  assert.doesNotMatch(registration, /INSERT INTO sessions/);
+  assert.match(auth, /if\(!r\[0\]\.email_verified\)/);
+  assert.match(source, /expires_at>now\(\) FOR UPDATE/);
+  assert.match(source, /DELETE FROM email_verification_tokens WHERE user_id=\$1/);
+  assert.match(source, /INSERT INTO sessions\(user_id,token_hash,expires_at\)/);
+});
+
+test("verification resend is rate limited and does not reveal account existence", () => {
+  const start = source.indexOf('if(u.pathname==="/api/auth/verification/resend"');
+  const end = source.indexOf('if(u.pathname==="/api/auth/verify"', start);
+  const route = source.slice(start, end);
+  assert.match(route, /attempts>3/);
+  assert.match(route, /If the account needs verification, a new link has been sent/);
+});
