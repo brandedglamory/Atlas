@@ -38,6 +38,8 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
+      - name: Install root dependencies for Cloudflare probe bundle
+        run: bun install --frozen-lockfile
       - name: Compile ATLAS application without deploying
         run: bun build src/index.ts --target=bun --external postgres --outdir /tmp/atlas-app-build
       - name: Compile monitor worker without deploying
