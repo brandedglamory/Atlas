@@ -42,7 +42,7 @@ export default {
     }
 
     const expectedToken = env.ATLAS_STAGING_CHECK_TOKEN;
-    const suppliedToken = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") || "";
+    const suppliedToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
     if (!expectedToken || !suppliedToken || !(await constantTimeEqual(suppliedToken, expectedToken))) {
       return json({ error: "Unauthorized" }, 401);
     }
