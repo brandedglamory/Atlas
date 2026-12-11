@@ -18,14 +18,28 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 - The repository README identifies the candidate branch as review-hardened source, not the source currently running in production.
 - The J.A.R.V.I.S. and monitoring Railway Functions still use inline Bun Function images rather than repository-managed deployments.
 - Cloudflare gateway resources and a verified staging hostname are not yet evidenced as deployed.
+- Cloudflare R2 bucket listing is blocked by the connected API token's missing Workers R2 Storage permissions (HTTP 403). R2 activation is therefore unconfirmed, not assumed disabled.
+- The Cloudflare account currently has no active zones/domains. Do not create or expose an `atlas-public` bucket in phase one; public custom-domain delivery cannot be configured until a domain is active in this account.
 - Mobile is read-only; native authentication, device builds, accessibility and security review remain open.
 - External provider credentials/sender verification, backup restore evidence, South African legal and POPIA review remain release gates.
+
+## R2 storage design (phase one)
+
+- Create only private buckets: `atlas-archives`, `atlas-ingestion`, and `atlas-backups`.
+- Keep raw archives, ingestion payloads, backups, and internal intelligence objects private by default. No public bucket or public object access in phase one.
+- Serve approved private reports through short-lived presigned URLs using the R2 S3 API endpoint. Presigned URLs are not interchangeable with custom-domain URLs.
+- Require service-specific, least-privilege credentials scoped to the required bucket and operations. Do not place S3 secrets in source control, client applications, logs, or chat.
+- Verify object upload, retrieval, checksum/integrity, access denial across bucket boundaries, deletion policy, and restore procedures before marking storage ready.
+- Enable R2 Data Access Logs where available and use them as supplementary telemetry only: delivery is asynchronous and best-effort, so these logs are not a complete audit record.
+- Maintain ATLAS's own durable application audit trail for sensitive reads, writes, deletes, retention changes, and administrative actions.
+- Evaluate bucket locks/object retention for backup and archive immutability. Define retention periods and legal holds before enabling irreversible retention settings.
+- Revisit a public delivery bucket only after a domain is active in this Cloudflare account, a publication approval workflow exists, and public exposure has passed security review.
 
 ## Gate 1 — isolated infrastructure
 
 - [ ] Dedicated staging compute provisioned.
 - [ ] Dedicated staging PostgreSQL provisioned, with no production peering or credentials.
-- [ ] Staging object storage provisioned with least-privilege access.
+- [ ] Dedicated private staging object storage provisioned with least-privilege access.
 - [ ] Staging secrets stored in platform secret manager; no secrets in Git.
 - [ ] Staging origin and hostname verified over HTTPS.
 - [ ] Production and staging resource IDs, origins, databases and credentials documented as distinct.
