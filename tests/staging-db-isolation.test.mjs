@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { evaluateStagingIsolation } from "../cloudflare/staging-db-isolation.mjs";
 
 const identity = { currentUser: "atlas_staging_app", currentDatabase: "atlas_staging" };
+const leastPrivilegeAttributes = {
+  rolsuper: false,
+  rolcreaterole: false,
+  rolcreatedb: false,
+  rolbypassrls: false,
+};
 
 test("passes only when there are no inherited roles and one connectable app database", () => {
   const result = evaluateStagingIsolation({
@@ -19,6 +25,7 @@ test("passes only when there are no inherited roles and one connectable app data
 test("fails when the login inherits any other role", () => {
   const result = evaluateStagingIsolation({
     identity,
+    roleAttributes: leastPrivilegeAttributes,
     memberships: ["atlas_staging_app", "production_admin"],
     connectableDatabases: ["atlas_staging"],
   });
@@ -29,6 +36,7 @@ test("fails when the login inherits any other role", () => {
 test("fails when the login can connect to more than one application database", () => {
   const result = evaluateStagingIsolation({
     identity,
+    roleAttributes: leastPrivilegeAttributes,
     memberships: ["atlas_staging_app"],
     connectableDatabases: ["atlas_staging", "production"],
   });
@@ -39,6 +47,7 @@ test("fails when the login can connect to more than one application database", (
 test("fails when the only connectable database is not the current database", () => {
   const result = evaluateStagingIsolation({
     identity,
+    roleAttributes: leastPrivilegeAttributes,
     memberships: [],
     connectableDatabases: ["another_database"],
   });
@@ -54,6 +63,16 @@ test("fails closed when identity or database visibility is missing", () => {
   });
   assert.equal(result.passed, false);
   assert.equal(result.checks.identityAvailable, false);
+});
+
+test("fails closed when PostgreSQL role attributes are unavailable", () => {
+  const result = evaluateStagingIsolation({
+    identity,
+    memberships: [],
+    connectableDatabases: ["atlas_staging"],
+  });
+  assert.equal(result.passed, false);
+  assert.equal(result.checks.leastPrivilegeRoleAttributes, false);
 });
 
 test("fails when the login has elevated PostgreSQL role attributes", () => {
