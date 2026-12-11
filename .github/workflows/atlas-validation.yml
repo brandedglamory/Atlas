@@ -121,3 +121,9 @@ jobs:
       - name: Type-check mobile client
         working-directory: apps/mobile
         run: npm run typecheck
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Test mobile staging API client contract
+        run: bun test apps/mobile/src/api.test.mjs
