@@ -125,7 +125,7 @@ function EarthScreen() {
   const r = useLiveResource<SourceEnvelope<Earthquake>>("/api/intelligence/earthquakes");
   return <Screen><Header eyebrow="EARTH OBSERVATORY / USGS" title="Seismic activity" subtitle="Recent earthquake records from the USGS public feed." />
     {r.error || r.loading || !r.data ? <EmptyState title="No records returned" detail="The provider returned no displayable records." loading={r.loading} error={r.error} retry={r.refresh} /> :
-    <FlatList data={r.data.items ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
+    <FlatList data={graph.items} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
       refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
       ListHeaderComponent={<Text style={styles.muted}>SOURCE: {r.data.provider || r.data.source} · FETCHED: {r.data.fetchedAt ? new Date(r.data.fetchedAt).toLocaleTimeString() : "unknown"}</Text>}
       renderItem={({ item }) => <Pressable onPress={() => item.url ? void openSource(item.url) : undefined} accessibilityRole={item.url ? "link" : "text"} accessibilityLabel={`Open USGS record: ${item.title}`}><Panel><View style={styles.itemTop}><Text style={styles.cardTitle}>M {item.magnitude ?? "—"}</Text><Text style={styles.muted}>{item.time ? new Date(item.time).toLocaleString() : "Time unavailable"}</Text></View><Text style={styles.bodyStrong}>{item.place || item.title}</Text><Text style={styles.muted}>{item.title} · Open source record ↗</Text></Panel></Pressable>} />}
@@ -155,14 +155,15 @@ function EventsScreen() {
 
 function KnowledgeScreen() {
   const r = useLiveResource<KnowledgeGraphResponse>("/api/knowledge/graph?limit=60");
+  const graph = r.data;
   return <Screen><Header eyebrow="SYSTEMS INTELLIGENCE / KNOWLEDGE" title="Knowledge graph" subtitle="Persisted entities and source-linked relationships from the ATLAS staging database." />
-    {r.error || r.loading || !r.data ? <EmptyState title="No graph data available" detail="No persisted knowledge records have been returned." loading={r.loading} error={r.error} retry={r.refresh} /> :
+    {r.error || r.loading || !graph ? <EmptyState title="No graph data available" detail="No persisted knowledge records have been returned." loading={r.loading} error={r.error} retry={r.refresh} /> :
       <FlatList data={r.data.items ?? []} keyExtractor={item => item.id} contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
-        ListHeaderComponent={<Text style={styles.muted}>SOURCE: {r.data.source} · {r.data.items.length} NODES · {r.data.edges.length} RELATIONSHIPS · FETCHED: {new Date(r.data.fetchedAt).toLocaleTimeString()}</Text>}
+        ListHeaderComponent={<Text style={styles.muted}>SOURCE: {graph.source} · {graph.items.length} NODES · {graph.edges.length} RELATIONSHIPS · FETCHED: {new Date(r.data.fetchedAt).toLocaleTimeString()}</Text>}
         ListEmptyComponent={<EmptyState title="Knowledge graph is empty" detail="The database returned no persisted nodes. ATLAS will not fill this view with demo records." loading={false} error="" retry={r.refresh} />}
         renderItem={({ item }) => {
-          const relationships = r.data.edges.filter(edge => edge.fromId === item.id || edge.toId === item.id);
+          const relationships = graph.edges.filter(edge => edge.fromId === item.id || edge.toId === item.id);
           return <Panel><Text style={styles.cardTitle}>{item.type.toUpperCase()}</Text><Text style={styles.bodyStrong}>{item.label}</Text>
             <Text style={styles.muted}>Observed: {new Date(item.observedAt).toLocaleString()}</Text>
             {relationships.map(edge => <Text key={edge.id} style={styles.body}>{edge.fromId === item.id ? "→" : "←"} {edge.relation} · {edge.fromId === item.id ? edge.toId : edge.fromId}</Text>)}
