@@ -46,6 +46,10 @@ export const migrations = [
   "CREATE INDEX IF NOT EXISTS agent_jobs_created_idx ON agent_jobs(created_at)",
   "CREATE INDEX IF NOT EXISTS knowledge_nodes_observed_idx ON knowledge_nodes(observed_at)",
   "CREATE INDEX IF NOT EXISTS knowledge_edges_observed_idx ON knowledge_edges(observed_at)"
+] },
+  { version: 5, name: "agent_job_leases", statements: [
+  "ALTER TABLE agent_jobs ADD COLUMN IF NOT EXISTS started_at timestamptz",
+  "CREATE INDEX IF NOT EXISTS agent_jobs_running_started_idx ON agent_jobs(started_at) WHERE status='running'"
 ] }];
 
 export async function runMigrations(sql) {
