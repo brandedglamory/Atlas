@@ -65,6 +65,11 @@ export default {
           version() AS server_version,
           inet_server_addr()::text AS server_address
       `;
+      const roleRows = await sql`
+        SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
+        FROM pg_roles
+        WHERE rolname = current_user
+      `;
       const membershipRows = await sql`
         SELECT r.rolname
         FROM pg_roles r
@@ -89,6 +94,7 @@ export default {
       };
       const verdict = evaluateStagingIsolation({
         identity,
+        roleAttributes: roleRows[0] || {},
         memberships: membershipRows.map((item) => item.rolname),
         connectableDatabases: databaseRows.map((item) => item.datname),
       });
@@ -99,6 +105,7 @@ export default {
         checkedAt: new Date().toISOString(),
         identity,
         checks: verdict.checks,
+        roleAttributes: roleRows[0] || {},
         inheritedRoles: verdict.inheritedRoles,
         connectableDatabases: verdict.connectableDatabases,
         currentDatabase: verdict.currentDatabase,
