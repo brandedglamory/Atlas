@@ -5,7 +5,8 @@ export type SourceEnvelope<T> = {
   items?: T[];
 };
 
-const STAGING_API_ORIGIN = "https://atlas-api-staging.brandedglamory-atlas.workers.dev";\nconst API_ROOT = (process.env.EXPO_PUBLIC_ATLAS_API_URL ?? STAGING_API_ORIGIN).replace(/\/$/, "");
+const STAGING_API_ORIGIN = "https://atlas-api-staging.brandedglamory-atlas.workers.dev";
+const API_ROOT = (process.env.EXPO_PUBLIC_ATLAS_API_URL ?? STAGING_API_ORIGIN).replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(message: string, readonly status?: number) {
