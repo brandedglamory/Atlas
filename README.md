@@ -59,3 +59,9 @@ The launch-readiness endpoint deliberately keeps incomplete controls blocked. Do
 - Railway's current inline Bun Function image and start-command packaging still need to be reproduced in isolated staging.
 - The current staged Railway source patch is not approved to commit; inspect and replace it only after a verified release artifact exists.
 - Do not commit API keys, passwords, tokens, production database URLs, or backup credentials.
+
+## Native mobile companion
+
+A React Native / Expo client is being introduced under `apps/mobile`. The first release foundation is read-only and consumes live public ATLAS endpoints for system health, USGS earthquakes, news, NASA EONET events and the persisted knowledge graph. It uses strict TypeScript, React Navigation, safe-area handling, virtualized lists and explicit source-unavailable states. See [apps/mobile/README.md](apps/mobile/README.md).
+
+Native sign-in is intentionally gated: the existing API uses Secure, HttpOnly browser cookies. A reviewed native session exchange with revocation, rotation and auditability is required before exposing authenticated analyst workflows in the mobile app.
