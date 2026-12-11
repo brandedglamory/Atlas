@@ -158,9 +158,9 @@ function KnowledgeScreen() {
   const graph = r.data;
   return <Screen><Header eyebrow="SYSTEMS INTELLIGENCE / KNOWLEDGE" title="Knowledge graph" subtitle="Persisted entities and source-linked relationships from the ATLAS staging database." />
     {r.error || r.loading || !graph ? <EmptyState title="No graph data available" detail="No persisted knowledge records have been returned." loading={r.loading} error={r.error} retry={r.refresh} /> :
-      <FlatList data={r.data.items ?? []} keyExtractor={item => item.id} contentContainerStyle={styles.listContent}
+      <FlatList data={graph.items ?? []} keyExtractor={item => item.id} contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
-        ListHeaderComponent={<Text style={styles.muted}>SOURCE: {graph.source} · {graph.items.length} NODES · {graph.edges.length} RELATIONSHIPS · FETCHED: {new Date(r.data.fetchedAt).toLocaleTimeString()}</Text>}
+        ListHeaderComponent={<Text style={styles.muted}>SOURCE: {graph.source} · {graph.items.length} NODES · {graph.edges.length} RELATIONSHIPS · FETCHED: {new Date(graph.fetchedAt).toLocaleTimeString()}</Text>}
         ListEmptyComponent={<EmptyState title="Knowledge graph is empty" detail="The database returned no persisted nodes. ATLAS will not fill this view with demo records." loading={false} error="" retry={r.refresh} />}
         renderItem={({ item }) => {
           const relationships = graph.edges.filter(edge => edge.fromId === item.id || edge.toId === item.id);
