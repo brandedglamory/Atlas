@@ -1,0 +1,42 @@
+name: ATLAS free-tier staging API deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Confirm deployment of the read-only ATLAS staging API Worker"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirm_deploy == true }}
+    runs-on: ubuntu-latest
+    environment: test
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify staging API tests
+        run: bun test cloudflare/atlas-api-staging.test.mjs
+      - name: Dry-run staging API deployment
+        run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-api-staging.jsonc --dry-run --outdir /tmp/atlas-api-staging-build
+      - name: Deploy isolated API Worker
+        run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-api-staging.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Verify public Worker health
+        run: |
+          curl --fail --silent --show-error --connect-timeout 5 --max-time 15 https://atlas-api-staging.brandedglamory-atlas.workers.dev/healthz
+          curl --fail --silent --show-error --connect-timeout 5 --max-time 15 https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health

@@ -1,0 +1,198 @@
+import postgres from "postgres";
+
+const SOURCES = {
+  earthquakes: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
+  naturalEvents: "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100",
+  weather: "https://api.open-meteo.com/v1/forecast",
+  news: "https://api.gdeltproject.org/api/v2/doc/doc"
+};
+
+function json(data: unknown, status = 200): Response {
+  return Response.json(data, {
+    status,
+    headers: {
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer"
+    }
+  });
+}
+
+async function getJson(url: string, source: string): Promise<any> {
+  const response = await fetch(url, {
+    headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
+  return response.json();
+}
+
+function validCoordinates(lat: string | null, lon: string | null) {
+  const latitude = Number(lat);
+  const longitude = Number(lon);
+  if (!lat || !lon || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { latitude, longitude };
+}
+
+async function databaseHealth(env: Env) {
+  if (env.ATLAS_ENV !== "staging" || !env.HYPERDRIVE?.connectionString) {
+    return json({ status: "unavailable", component: "database", environment: "staging" }, 503);
+  }
+  const sql = postgres(env.HYPERDRIVE.connectionString, {
+    max: 1,
+    idle_timeout: 20,
+    connect_timeout: 8,
+    fetch_types: false,
+    connection: { application_name: "ATLAS staging API" }
+  });
+  try {
+    const rows = await sql`
+      SELECT current_user AS role_name,
+             current_database() AS database_name,
+             COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
+    `;
+    const identity = rows[0];
+    if (identity?.role_name !== "atlas_worker" ||
+        identity?.database_name !== "atlas_staging" ||
+        identity?.schema_version !== 5) {
+      return json({ status: "unavailable", component: "database", reason: "staging_identity_or_schema_check_failed" }, 503);
+    }
+    return json({
+      status: "operational",
+      service: "ATLAS staging API",
+      environment: "staging",
+      database: "connected",
+      schemaVersion: identity.schema_version,
+      checkedAt: new Date().toISOString()
+    });
+  } catch {
+    return json({ status: "unavailable", component: "database", environment: "staging" }, 503);
+  } finally {
+    await sql.end({ timeout: 1 }).catch(() => {});
+  }
+}
+
+interface Env {
+  ATLAS_ENV?: string;
+  HYPERDRIVE?: { connectionString: string };
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return json({ error: "Method not allowed" }, 405);
+    }
+    if (url.pathname === "/healthz") {
+      return json({ status: "ok", service: "ATLAS staging API", environment: "staging" });
+    }
+    if (url.pathname === "/api/system/health") return databaseHealth(env);
+    if (env.ATLAS_ENV !== "staging") {
+      return json({ error: "Staging environment is not configured" }, 503);
+    }
+
+    try {
+      if (url.pathname === "/api/intelligence/earthquakes") {
+        const data = await getJson(SOURCES.earthquakes, "USGS");
+        if (!Array.isArray(data.features)) throw new Error("USGS_INVALID_SCHEMA");
+        return json({
+          source: SOURCES.earthquakes,
+          provider: "USGS",
+          fetchedAt: new Date().toISOString(),
+          items: data.features.slice(0, 250).map((feature: any) => ({
+            id: String(feature.id),
+            title: String(feature.properties?.title || "Untitled USGS event"),
+            magnitude: feature.properties?.mag ?? null,
+            place: feature.properties?.place ?? null,
+            time: feature.properties?.time ? new Date(feature.properties.time).toISOString() : null,
+            url: feature.properties?.url ?? null,
+            coordinates: Array.isArray(feature.geometry?.coordinates) ? {
+              longitude: feature.geometry.coordinates[0],
+              latitude: feature.geometry.coordinates[1],
+              depthKm: feature.geometry.coordinates[2]
+            } : null
+          }))
+        });
+      }
+      if (url.pathname === "/api/intelligence/natural-events") {
+        const data = await getJson(SOURCES.naturalEvents, "NASA_EONET");
+        if (!Array.isArray(data.events)) throw new Error("NASA_EONET_INVALID_SCHEMA");
+        return json({
+          source: "https://eonet.gsfc.nasa.gov/api/v3/events",
+          provider: "NASA EONET",
+          fetchedAt: new Date().toISOString(),
+          items: data.events.map((event: any) => ({
+            id: String(event.id),
+            title: String(event.title),
+            description: event.description ?? null,
+            categories: Array.isArray(event.categories) ? event.categories.map((category: any) => category.title) : [],
+            geometry: Array.isArray(event.geometry) ? event.geometry : [],
+            sources: Array.isArray(event.sources) ? event.sources : [],
+            closed: event.closed ?? null
+          }))
+        });
+      }
+      if (url.pathname === "/api/intelligence/weather") {
+        const coordinates = validCoordinates(url.searchParams.get("lat"), url.searchParams.get("lon"));
+        if (!coordinates) return json({ error: "Valid lat and lon query parameters are required" }, 400);
+        const target = new URL(SOURCES.weather);
+        target.search = new URLSearchParams({
+          latitude: String(coordinates.latitude),
+          longitude: String(coordinates.longitude),
+          current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m",
+          daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,sunrise,sunset",
+          forecast_days: "7",
+          timezone: "auto"
+        }).toString();
+        const data = await getJson(target.toString(), "OPEN_METEO");
+        if (!data.current || !data.daily) throw new Error("OPEN_METEO_INVALID_SCHEMA");
+        return json({
+          source: SOURCES.weather,
+          provider: "Open-Meteo",
+          fetchedAt: new Date().toISOString(),
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude,
+          timezone: data.timezone,
+          current: data.current,
+          currentUnits: data.current_units,
+          daily: data.daily,
+          dailyUnits: data.daily_units
+        });
+      }
+      if (url.pathname === "/api/intelligence/news") {
+        const query = String(url.searchParams.get("q") || "world").trim().slice(0, 120);
+        const target = new URL(SOURCES.news);
+        target.search = new URLSearchParams({
+          query,
+          mode: "ArtList",
+          format: "json",
+          sort: "HybridRel",
+          maxrecords: "30",
+          timespan: "24h"
+        }).toString();
+        const data = await getJson(target.toString(), "GDELT");
+        if (!Array.isArray(data.articles)) throw new Error("GDELT_INVALID_SCHEMA");
+        return json({
+          source: SOURCES.news,
+          provider: "GDELT",
+          fetchedAt: new Date().toISOString(),
+          query,
+          items: data.articles.map((article: any) => ({
+            title: article.title,
+            url: article.url,
+            domain: article.domain,
+            published: article.seendate,
+            language: article.language,
+            sourceCountry: article.sourcecountry
+          })).filter((article: any) => article.title && /^https?:\/\//i.test(article.url || ""))
+        });
+      }
+      return json({ error: "Not found" }, 404);
+    } catch (error) {
+      const reason = String(error).includes("_HTTP_") ? "upstream_http_error" :
+        String(error).includes("INVALID_SCHEMA") ? "upstream_invalid_response" : "upstream_unavailable";
+      return json({ status: "unavailable", reason }, 503);
+    }
+  }
+};

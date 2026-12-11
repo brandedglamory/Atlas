@@ -48,6 +48,10 @@ jobs:
         run: bun build jarvis/index.ts --target=bun --outdir /tmp/jarvis-build
       - name: Test Cloudflare edge gateway
         run: bun test cloudflare/worker.test.mjs
+      - name: Test free-tier ATLAS staging API
+        run: bun test cloudflare/atlas-api-staging.test.mjs
+      - name: Bundle free-tier ATLAS staging API without deploying
+        run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-api-staging.jsonc --dry-run --outdir /tmp/atlas-api-staging-build
       - name: Test staging database isolation verdict
         run: node --test tests/staging-db-isolation.test.mjs
       - name: Compile Cloudflare edge gateway without deploying
