@@ -64,3 +64,15 @@ export async function runMigrations(sql) {
     }
   });
 }
+
+
+// Runtime processes using a least-privilege login may verify schema state without DDL rights.
+export async function assertMigrationsCurrent(sql) {
+  const rows = await sql.unsafe("SELECT COALESCE(MAX(version), 0)::int AS version FROM schema_migrations");
+  const appliedVersion = Number(rows[0]?.version ?? 0);
+  const expectedVersion = migrations.at(-1).version;
+  if (appliedVersion !== expectedVersion) {
+    throw new Error("Database migrations are not current: expected version " + expectedVersion + ", found " + appliedVersion);
+  }
+  return { appliedVersion, expectedVersion };
+}
