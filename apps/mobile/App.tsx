@@ -128,7 +128,7 @@ function EarthScreen() {
     <FlatList data={r.data.items ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
       refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
       ListHeaderComponent={<Text style={styles.muted}>SOURCE: {r.data.provider || r.data.source} · FETCHED: {r.data.fetchedAt ? new Date(r.data.fetchedAt).toLocaleTimeString() : "unknown"}</Text>}
-      renderItem={({ item }) => <Pressable onPress={() => void openSource(item.url)} accessibilityRole="link" accessibilityLabel={`Open USGS record: ${item.title}`}><Panel><View style={styles.itemTop}><Text style={styles.cardTitle}>M {item.magnitude ?? "—"}</Text><Text style={styles.muted}>{item.time ? new Date(item.time).toLocaleString() : "Time unavailable"}</Text></View><Text style={styles.bodyStrong}>{item.place || item.title}</Text><Text style={styles.muted}>{item.title} · Open source record ↗</Text></Panel></Pressable>} />}
+      renderItem={({ item }) => <Pressable onPress={() => item.url ? void openSource(item.url) : undefined} accessibilityRole={item.url ? "link" : "text"} accessibilityLabel={`Open USGS record: ${item.title}`}><Panel><View style={styles.itemTop}><Text style={styles.cardTitle}>M {item.magnitude ?? "—"}</Text><Text style={styles.muted}>{item.time ? new Date(item.time).toLocaleString() : "Time unavailable"}</Text></View><Text style={styles.bodyStrong}>{item.place || item.title}</Text><Text style={styles.muted}>{item.title} · Open source record ↗</Text></Panel></Pressable>} />}
   </Screen>;
 }
 
