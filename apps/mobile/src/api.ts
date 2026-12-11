@@ -5,7 +5,7 @@ export type SourceEnvelope<T> = {
   items?: T[];
 };
 
-const API_ROOT = (process.env.EXPO_PUBLIC_ATLAS_API_URL ?? "https://atlas-api-staging.brandedglamory-atlas.workers.dev").replace(/\/$/, "");
+const STAGING_API_ORIGIN = "https://atlas-api-staging.brandedglamory-atlas.workers.dev";\nconst API_ROOT = (process.env.EXPO_PUBLIC_ATLAS_API_URL ?? STAGING_API_ORIGIN).replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(message: string, readonly status?: number) {
@@ -15,7 +15,7 @@ export class ApiError extends Error {
 }
 
 export function apiConfigured(): boolean {
-  return /^https:\/\//i.test(API_ROOT);
+  return API_ROOT === STAGING_API_ORIGIN;
 }
 
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
