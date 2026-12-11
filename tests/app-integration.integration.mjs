@@ -51,7 +51,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     throw new Error("ATLAS did not become ready:\n" + appLogs);
   }
 
-  async function post(path, body, headers = { "content-type": "application/json" }) {
+  async function post(path, body, headers = { "content-type": "application/json", origin: base }) {
     return fetch(base + path, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
   }
   function tokenFromLatestEmail(index) {
@@ -123,14 +123,21 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
 
     const viewerIngest = await fetch(base + "/api/knowledge/archive-ingest", {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: viewerCookie },
+      headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
       body: JSON.stringify({ items: [{ identifier: "viewer-forbidden" }] })
     });
     assert.equal(viewerIngest.status, 403);
 
+    const crossOriginWrite = await fetch(base + "/api/knowledge/archive-ingest", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: "https://attacker.example" },
+      body: JSON.stringify({ items: [{ identifier: "cross-origin-forbidden" }] })
+    });
+    assert.equal(crossOriginWrite.status, 403);
+
     const invalidJson = await fetch(base + "/api/knowledge/archive-ingest", {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: ownerCookie },
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: "{"
     });
     assert.equal(invalidJson.status, 400);
