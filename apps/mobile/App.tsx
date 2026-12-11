@@ -174,7 +174,6 @@ function AppShell() {
       <Tab.Screen name="Earth" component={EarthScreen} />
       <Tab.Screen name="News" component={NewsScreen} />
       <Tab.Screen name="Events" component={EventsScreen} />
-      <Tab.Screen name="Graph" component={GraphScreen} />
     </Tab.Navigator>
   </NavigationContainer>;
 }
