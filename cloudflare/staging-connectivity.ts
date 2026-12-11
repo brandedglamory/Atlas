@@ -77,10 +77,15 @@ export default {
           AND pg_has_role(current_user, r.oid, 'MEMBER')
         ORDER BY r.rolname
       `;
+      // Neon documents that postgres and template1 are cloud_admin-owned
+      // system databases where PUBLIC CONNECT cannot be revoked. A session
+      // there grants no access to another database; exclude them from the
+      // application-database isolation assertion.
       const databaseRows = await sql`
         SELECT datname
         FROM pg_database
         WHERE NOT datistemplate
+          AND datname <> 'postgres'
           AND has_database_privilege(current_user, datname, 'CONNECT')
         ORDER BY datname
       `;
