@@ -26,7 +26,7 @@ describe("ATLAS Cloudflare staging gateway", () => {
     assert.equal(upgrade.status, 426);
   });
 
-  test("only the fixed approved HTTPS Railway origin is accepted", async () => {
+  test("only the fixed approved HTTPS origin is accepted", async () => {
     for (const origin of [
       "http://atlas-command-centre-production-1a1a37f6.up.railway.app",
       "https://attacker.example",
@@ -97,13 +97,18 @@ describe("ATLAS Cloudflare staging gateway", () => {
     assert.equal(called, false);
   });
 
-  test("Wrangler config remains private and pinned to the approved origin", async () => {
+  test("Wrangler config remains private, pinned and fully observable", async () => {
     const config = JSON.parse(await readFile(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
     assert.equal(config.name, "atlas-edge-staging");
     assert.equal(config.workers_dev, false);
     assert.equal(config.vars.ATLAS_ORIGIN, ORIGIN);
     assert.equal(config.routes, undefined);
     assert.equal(config.custom_domains, undefined);
+    assert.equal(config.observability.enabled, true);
+    assert.equal(config.observability.logs.enabled, true);
+    assert.equal(config.observability.logs.head_sampling_rate, 1);
+    assert.equal(config.observability.traces.enabled, true);
+    assert.equal(config.observability.traces.head_sampling_rate, 0.1);
   });
 
   test("streamed request bodies are capped at 2 MiB", async () => {
