@@ -15,7 +15,7 @@ test("manual agent execution uses a conditional atomic claim", () => {
 
 test("worker claims jobs with a start timestamp and expires stale leases", () => {
   assert.match(worker, /started_at=now\(\)/);
-  assert.match(worker, /started_at<now\(\)-interval '30 minutes'/);
+  assert.match(worker, /COALESCE\(started_at,created_at\)<now\(\)-interval '30 minutes'/);
   assert.match(worker, /agent_job\.expired/);
 });
 
