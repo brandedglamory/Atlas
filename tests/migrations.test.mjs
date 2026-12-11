@@ -33,18 +33,19 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [1, "initial_atlas_schema"],
     [2, "monitoring_source_telemetry"],
     [3, "email_verification"],
-    [4, "retention_query_indexes"]
+    [4, "retention_query_indexes"],
+    [5, "agent_job_leases"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 39);
+  assert.equal(ddl.length, 41);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 4);
+  assert.equal(db.applied.size, 5);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -53,10 +54,12 @@ test("versioned SQL files document the executable migration statements", async (
   const monitoring = await readFile(new URL("../migrations/0002_monitoring_source_checks.sql", import.meta.url), "utf8");
   const email = await readFile(new URL("../migrations/0003_email_verification.sql", import.meta.url), "utf8");
   const retention = await readFile(new URL("../migrations/0004_retention_indexes.sql", import.meta.url), "utf8");
+  const leases = await readFile(new URL("../migrations/0005_agent_job_leases.sql", import.meta.url), "utf8");
   assert.match(module, /version: 1, name: "initial_atlas_schema"/);
   assert.match(module, /version: 2, name: "monitoring_source_telemetry"/);
   assert.match(module, /version: 3, name: "email_verification"/);
   assert.match(module, /version: 4, name: "retention_query_indexes"/);
+  assert.match(module, /version: 5, name: "agent_job_leases"/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
@@ -67,6 +70,8 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(retention, /agent_jobs_created_idx/);
   assert.match(retention, /knowledge_nodes_observed_idx/);
   assert.match(retention, /knowledge_edges_observed_idx/);
+  assert.match(leases, /ADD COLUMN IF NOT EXISTS started_at timestamptz/);
+  assert.match(leases, /agent_jobs_running_started_idx/);
 });
 
 test("embedded executable migrations match the reviewed SQL files", async () => {
@@ -75,7 +80,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "initial_schema",
       "monitoring_source_checks",
       "email_verification",
-      "retention_indexes"
+      "retention_indexes",
+      "agent_job_leases"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = sql.replace(/^\s*--.*$/gm, "")
       .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
