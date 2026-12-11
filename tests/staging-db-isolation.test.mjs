@@ -7,6 +7,7 @@ const identity = { currentUser: "atlas_staging_app", currentDatabase: "atlas_sta
 test("passes only when there are no inherited roles and one connectable app database", () => {
   const result = evaluateStagingIsolation({
     identity,
+    roleAttributes: { rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolbypassrls: false },
     memberships: ["atlas_staging_app"],
     connectableDatabases: ["atlas_staging"],
   });
@@ -53,4 +54,15 @@ test("fails closed when identity or database visibility is missing", () => {
   });
   assert.equal(result.passed, false);
   assert.equal(result.checks.identityAvailable, false);
+});
+
+test("fails when the login has elevated PostgreSQL role attributes", () => {
+  const result = evaluateStagingIsolation({
+    identity,
+    roleAttributes: { rolsuper: false, rolcreaterole: true, rolcreatedb: false, rolbypassrls: false },
+    memberships: [],
+    connectableDatabases: ["atlas_staging"],
+  });
+  assert.equal(result.passed, false);
+  assert.equal(result.checks.leastPrivilegeRoleAttributes, false);
 });
