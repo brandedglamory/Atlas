@@ -54,8 +54,9 @@ for(const f of (kgQuakes?.features||[]).slice(0,500)){const id="usgs:"+f.id,plac
 for(const ev of (kgEonet?.events||[]).slice(0,150)){const id="eonet:"+ev.id,geom=ev.geometry?.[0]||{},props={categories:(ev.categories||[]).map(c=>c.title),date:geom.date||null,coordinates:geom.coordinates||null,source:ev.sources?.[0]?.url||null};await putNode(id,"natural-event",ev.title||"Natural event",props,eonetUrl);await putEdge("source:nasa-eonet",id,"reported-by",eonetUrl);intelligenceNodeUpsertAttempts++;intelligenceEdgeUpsertAttempts++}
 await sql.unsafe("DELETE FROM knowledge_edges WHERE id IN (SELECT id FROM knowledge_edges WHERE observed_at<now()-interval '90 days' ORDER BY observed_at LIMIT 500)");
 await sql.unsafe("DELETE FROM knowledge_nodes WHERE id IN (SELECT id FROM knowledge_nodes WHERE type<>'source' AND observed_at<now()-interval '90 days' ORDER BY observed_at LIMIT 500)");
-const queuedJobs=await sql.unsafe("WITH picked AS (SELECT id FROM agent_jobs WHERE status='queued' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 5) UPDATE agent_jobs j SET status='running' FROM picked WHERE j.id=picked.id RETURNING j.id,j.user_id,j.agent,j.prompt");
-let agentJobsCompleted=0,agentJobsFailed=0;
+const expiredJobs=await sql.unsafe("UPDATE agent_jobs SET status='failed',result=$1::jsonb,completed_at=now() WHERE status='running' AND COALESCE(started_at,created_at)<now()-interval '30 minutes' RETURNING id,user_id,agent",[JSON.stringify({error:"Worker lease expired after 30 minutes. Task marked failed; submit again if needed."})]);for(const job of expiredJobs){await sql.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.expired','agent_job',$2,$3::jsonb)",[job.user_id,job.id,JSON.stringify({agent:job.agent,reason:"worker_lease_expired"})])}
+const queuedJobs=await sql.unsafe("WITH picked AS (SELECT id FROM agent_jobs WHERE status='queued' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 5) UPDATE agent_jobs j SET status='running',started_at=now() FROM picked WHERE j.id=picked.id RETURNING j.id,j.user_id,j.agent,j.prompt");
+let agentJobsCompleted=0,agentJobsFailed=expiredJobs.length;
 if(queuedJobs.length){
  const quakeData=kgQuakes,naturalData=kgEonet;
  for(const job of queuedJobs){try{
