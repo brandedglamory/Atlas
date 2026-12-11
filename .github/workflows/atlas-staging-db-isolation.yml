@@ -1,0 +1,59 @@
+name: ATLAS staging database isolation verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-db-isolation-verification
+  cancel-in-progress: false
+
+jobs:
+  verify-staging-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: test
+    steps:
+      - name: Require staging probe token
+        env:
+          ATLAS_STAGING_CHECK_TOKEN: ${{ secrets.ATLAS_STAGING_CHECK_TOKEN }}
+        run: test -n "$ATLAS_STAGING_CHECK_TOKEN"
+
+      - name: Call authenticated staging isolation probe
+        env:
+          ATLAS_STAGING_CHECK_TOKEN: ${{ secrets.ATLAS_STAGING_CHECK_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          http_code="$(curl --silent --show-error \
+            --output "$response_file" \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer ${ATLAS_STAGING_CHECK_TOKEN}" \
+            --header "Accept: application/json" \
+            https://atlas-staging.brandedglamory-atlas.workers.dev/_internal/staging/db-isolation)"
+          if [ "$http_code" != "200" ]; then
+            echo "Staging isolation endpoint returned HTTP $http_code" >&2
+            jq '{status, environment, error, checks, identity}' "$response_file" || true
+            exit 1
+          fi
+          jq '{status, environment, checkedAt, identity, checks, roleAttributes, inheritedRoles, connectableDatabases, currentDatabase, writeTestPerformed}' "$response_file"
+          jq -e '
+            .status == "PASS" and
+            .environment == "staging" and
+            .identity.currentUser == "atlas_worker" and
+            .identity.currentDatabase == "atlas_staging" and
+            .roleAttributes.rolsuper == false and
+            .roleAttributes.rolcreaterole == false and
+            .roleAttributes.rolcreatedb == false and
+            .roleAttributes.rolbypassrls == false and
+            (.inheritedRoles | length) == 0 and
+            (.connectableDatabases == ["atlas_staging"]) and
+            .currentDatabase == "atlas_staging" and
+            .writeTestPerformed == false and
+            ([.checks[]] | all)
+          ' "$response_file" >/dev/null
+          echo "ATLAS staging database isolation: PASS"
