@@ -196,6 +196,50 @@ async function ingest(env: Env, requestId: string) {
           await putEdge("source:nasa-eonet", "eonet:" + event.id, "reported-by", EONET_URL);
         }
       }
+
+      // Persist provider outcomes and a run-level audit event in the same
+      // transaction as graph writes so the audit trail cannot claim a
+      // successful ingestion if the graph transaction rolls back.
+      const providerChecks = [
+        {
+          key: "usgs",
+          ok: Boolean(usgs),
+          detail: usgs
+            ? JSON.stringify({ accepted: usgs.records.length, rejected: usgs.rejected })
+            : String(usgsResult.status === "rejected" ? usgsResult.reason : "unavailable").slice(0, 500)
+        },
+        {
+          key: "nasa-eonet",
+          ok: Boolean(eonet),
+          detail: eonet
+            ? JSON.stringify({ accepted: eonet.records.length, rejected: eonet.rejected })
+            : String(eonetResult.status === "rejected" ? eonetResult.reason : "unavailable").slice(0, 500)
+        }
+      ];
+      for (const check of providerChecks) {
+        await tx`
+          INSERT INTO source_checks (source_key, ok, detail)
+          VALUES (${check.key}, ${check.ok}, ${check.detail})
+        `;
+      }
+      await tx`
+        INSERT INTO audit_events (action, entity_type, entity_id, details)
+        VALUES (
+          'staging_knowledge_ingest.completed',
+          'knowledge_graph',
+          ${requestId},
+          ${JSON.stringify({
+            requestId,
+            environment: "staging",
+            database: "atlas_staging",
+            providers: {
+              usgs: { status: usgs ? "ingested" : "unavailable", accepted: usgs?.records.length ?? 0, rejected: usgs?.rejected ?? 0 },
+              nasaEonet: { status: eonet ? "ingested" : "unavailable", accepted: eonet?.records.length ?? 0, rejected: eonet?.rejected ?? 0 }
+            },
+            upsertAttempts: { nodes, edges }
+          })}::jsonb
+        )
+      `;
       return { nodes, edges };
     });
 
