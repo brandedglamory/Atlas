@@ -125,7 +125,7 @@ function EarthScreen() {
   const r = useLiveResource<SourceEnvelope<Earthquake>>("/api/intelligence/earthquakes");
   return <Screen><Header eyebrow="EARTH OBSERVATORY / USGS" title="Seismic activity" subtitle="Recent earthquake records from the USGS public feed." />
     {r.error || r.loading || !r.data ? <EmptyState title="No records returned" detail="The provider returned no displayable records." loading={r.loading} error={r.error} retry={r.refresh} /> :
-    <FlatList data={graph.items} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
+    <FlatList data={r.data.items ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
       refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
       ListHeaderComponent={<Text style={styles.muted}>SOURCE: {r.data.provider || r.data.source} · FETCHED: {r.data.fetchedAt ? new Date(r.data.fetchedAt).toLocaleTimeString() : "unknown"}</Text>}
       renderItem={({ item }) => <Pressable onPress={() => item.url ? void openSource(item.url) : undefined} accessibilityRole={item.url ? "link" : "text"} accessibilityLabel={`Open USGS record: ${item.title}`}><Panel><View style={styles.itemTop}><Text style={styles.cardTitle}>M {item.magnitude ?? "—"}</Text><Text style={styles.muted}>{item.time ? new Date(item.time).toLocaleString() : "Time unavailable"}</Text></View><Text style={styles.bodyStrong}>{item.place || item.title}</Text><Text style={styles.muted}>{item.title} · Open source record ↗</Text></Panel></Pressable>} />}
