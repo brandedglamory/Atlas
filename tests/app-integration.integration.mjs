@@ -52,7 +52,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   }
 
   async function post(path, body, headers = { "content-type": "application/json" }) {
-    return fetch(base + path, { method: "POST", headers, body });
+    return fetch(base + path, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
   }
   function tokenFromLatestEmail(index) {
     const text = emails[index]?.text || "";
