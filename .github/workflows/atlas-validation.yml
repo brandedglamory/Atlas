@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "workers/**"
+      - "jarvis/**"
       - "src/**"
       - "tests/**"
       - "migrations/**"
@@ -39,6 +40,8 @@ jobs:
         run: bun build src/index.ts --target=bun --external postgres --outdir /tmp/atlas-app-build
       - name: Compile monitor worker without deploying
         run: bun build workers/atlas-monitor-worker.ts --target=bun --external postgres --external @aws-sdk/client-s3 --outdir /tmp/atlas-worker-build
+      - name: Compile J.A.R.V.I.S. without deploying
+        run: bun build jarvis/index.ts --target=bun --outdir /tmp/jarvis-build
       - name: Test Cloudflare edge gateway
         run: bun test cloudflare/worker.test.mjs
       - name: Compile Cloudflare edge gateway without deploying
