@@ -1,0 +1,74 @@
+name: ATLAS isolated staging ingestion deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Confirm deployment of the authenticated staging-only ingestion Worker"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirm_deploy == true }}
+    runs-on: ubuntu-latest
+    environment: test
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Validate ingestion tests
+        run: bun test cloudflare/atlas-staging-ingest.test.mjs
+      - name: Validate deployment bundle without deploying
+        run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-staging-ingest.jsonc --dry-run --outdir /tmp/atlas-staging-ingest-build
+      - name: Validate required credentials without printing them
+        shell: bash
+        env:
+          ATLAS_INGEST_TOKEN: ${{ secrets.ATLAS_INGEST_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN in environment test."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID variable in environment test."; exit 1; }
+          test -n "$ATLAS_INGEST_TOKEN" || { echo "Missing ATLAS_INGEST_TOKEN secret in environment test."; exit 1; }
+          test "${#ATLAS_INGEST_TOKEN}" -ge 32 || { echo "ATLAS_INGEST_TOKEN must be at least 32 characters."; exit 1; }
+      - name: Deploy isolated staging ingestion Worker
+        run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-staging-ingest.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Configure ingestion token as Worker secret
+        shell: bash
+        env:
+          ATLAS_INGEST_TOKEN: ${{ secrets.ATLAS_INGEST_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          printf '%s' "$ATLAS_INGEST_TOKEN" | bunx wrangler@4 secret put ATLAS_INGEST_TOKEN --config cloudflare/wrangler.atlas-staging-ingest.jsonc
+      - name: Verify public liveness and authentication guard
+        shell: bash
+        run: |
+          url="https://atlas-staging-ingest.brandedglamory-atlas.workers.dev"
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --connect-timeout 5 --max-time 15 "$url/healthz"; then
+              break
+            fi
+            if [ "$attempt" -eq 12 ]; then
+              echo "Staging ingestion Worker liveness did not pass after 60 seconds."
+              exit 1
+            fi
+            echo "Waiting for edge propagation (attempt $attempt/12)."
+            sleep 5
+          done
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$url/run")"
+          test "$status" = "405" || { echo "Expected GET /run to return 405; received $status."; exit 1; }
