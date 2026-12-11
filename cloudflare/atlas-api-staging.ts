@@ -86,6 +86,60 @@ async function databaseHealth(env: Env) {
   }
 }
 
+async function databaseGraph(env: Env, limit: number) {
+  if (env.ATLAS_ENV !== "staging" || !env.HYPERDRIVE?.connectionString) {
+    return json({ status: "unavailable", component: "knowledge_graph", environment: "staging" }, 503);
+  }
+  const sql = postgres(env.HYPERDRIVE.connectionString, {
+    max: 1,
+    idle_timeout: 20,
+    connect_timeout: 8,
+    fetch_types: false,
+    connection: { application_name: "ATLAS staging knowledge graph" }
+  });
+  try {
+    const identityRows = await sql`
+      SELECT current_user AS role_name,
+             current_database() AS database_name,
+             COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
+    `;
+    const identity = identityRows[0];
+    if (identity?.role_name !== "atlas_worker" ||
+        identity?.database_name !== "atlas_staging" ||
+        identity?.schema_version !== 5) {
+      return json({ status: "unavailable", component: "knowledge_graph", reason: "staging_identity_or_schema_check_failed" }, 503);
+    }
+    const nodes = await sql`
+      SELECT id, type, label, source_url AS "sourceUrl", observed_at AS "observedAt"
+      FROM knowledge_nodes
+      ORDER BY observed_at DESC, id ASC
+      LIMIT ${limit}
+    `;
+    const edges = await sql`
+      SELECT id::text AS id, from_id AS "fromId", to_id AS "toId",
+             relation, source_url AS "sourceUrl", observed_at AS "observedAt"
+      FROM knowledge_edges
+      WHERE from_id IN (SELECT id FROM knowledge_nodes ORDER BY observed_at DESC, id ASC LIMIT ${limit})
+        AND to_id IN (SELECT id FROM knowledge_nodes ORDER BY observed_at DESC, id ASC LIMIT ${limit})
+      ORDER BY observed_at DESC, id DESC
+      LIMIT ${limit * 3}
+    `;
+    return json({
+      status: "operational",
+      provider: "ATLAS Knowledge Graph",
+      source: "ATLAS staging PostgreSQL",
+      fetchedAt: new Date().toISOString(),
+      limit,
+      items: nodes,
+      edges
+    });
+  } catch {
+    return json({ status: "unavailable", component: "knowledge_graph", reason: "staging_query_failed" }, 503);
+  } finally {
+    await sql.end({ timeout: 1 }).catch(() => {});
+  }
+}
+
 interface Env {
   ATLAS_ENV?: string;
   HYPERDRIVE?: { connectionString: string };
@@ -100,6 +154,14 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       return json({ status: "ok", service: "ATLAS staging API", environment: "staging" });
     }
     if (url.pathname === "/api/system/health") return databaseHealth(env);
+    if (url.pathname === "/api/knowledge/graph") {
+      const rawLimit = url.searchParams.get("limit");
+      const limit = rawLimit === null ? 50 : /^\\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        return json({ error: "limit must be an integer from 1 to 100" }, 400);
+      }
+      return databaseGraph(env, limit);
+    }
     if (env.ATLAS_ENV !== "staging") {
       return json({ error: "Staging environment is not configured" }, 503);
     }
