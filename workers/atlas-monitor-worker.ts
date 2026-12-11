@@ -2,6 +2,7 @@ import postgres from "postgres";
 import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { readBoundedText } from "./bounded-response.mjs";
+import { countBackupFailure } from "./backup-outcome.mjs";
 if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const usgsUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_USGS_URL?Bun.env.ATLAS_TEST_USGS_URL:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
@@ -83,7 +84,7 @@ for(const w of watchlists){try{let records=[];
 await sql.unsafe("DELETE FROM watchlist_alerts WHERE detected_at<now()-interval '90 days'");
 let ok=0,failed=(usgsCheck.ok?0:1)+(eonetCheck.ok?0:1)+watchlistFailures+agentJobsFailed;
 for(const m of monitors){try{const target=await validateMonitorTarget(m.url),t=Date.now(),r=await requestPinned(target,{timeoutMs:8000,maxResponseBytes:1024*1024,headers:{"User-Agent":"ATLAS-Authorized-Endpoint-Monitor/1.0","Accept":"*/*"}}),latency=Date.now()-t,healthy=r.statusCode>=200&&r.statusCode<300;await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,status_code,ok,latency_ms,detail) VALUES($1,$2,$3,$4,$5)",[m.id,r.statusCode,healthy,latency,healthy?"HTTP "+r.statusCode:"Unexpected HTTP "+r.statusCode]);if(healthy)ok++;else failed++}catch(e){await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,false,$2)",[m.id,String(e).slice(0,300)]);failed++}}
-let backupResult={status:"skipped",reason:Bun.env.ATLAS_TEST_MODE==="true"?"Test mode":"Backup bucket credentials are not configured"};
+let backupResult=Bun.env.ATLAS_TEST_MODE==="true"?{status:"skipped",reason:"Test mode"}:{status:"failed",error:"Backup bucket credentials are not configured"};
 if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun.env.S3_ACCESS_KEY_ID&&Bun.env.S3_SECRET_ACCESS_KEY){
  try{
   const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectsV2Command,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
@@ -104,6 +105,10 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun
    await client.destroy();
   }else backupResult={status:"skipped",reason:"Daily backup is not due"};
  }catch(err){backupResult={status:"failed",error:String(err)};await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),String(err)])}
+}
+failed=countBackupFailure(failed,backupResult);
+if(backupResult.status==="failed"&&backupResult.error==="Backup bucket credentials are not configured"){
+ await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["unconfigured-"+Date.now(),backupResult.error]);
 }
 const appBase=Bun.env.RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL;
 const candidates=[appBase,"http://atlas-command-centre.railway.internal:8080","https://atlas-command-centre-production-1a1a37f6.up.railway.app"].filter(Boolean);
