@@ -100,7 +100,7 @@ function OverviewScreen() {
       <Header eyebrow="GLOBAL INTELLIGENCE / COMMAND" title="ATLAS" subtitle="Observe the world through attributable, live public evidence." />
       <Panel>
         <View style={styles.statusRow}><View style={[styles.statusDot, { backgroundColor: connected === 3 ? C.green : C.amber }]} /><Text style={styles.cardTitle}>SYSTEM CONNECTION</Text><Text style={styles.statusValue}>{connected}/3</Text></View>
-        <Text style={styles.muted}>{health.data?.status === "ok" ? "API responding" : health.error || "Checking API health"} · {quakes.data?.provider || "USGS feed pending"} · {events.data?.source ? "NASA EONET responding" : "NASA feed pending"}</Text>
+        <Text style={styles.muted}>{health.data?.status === "operational" ? "API responding" : health.error || "Checking API health"} · {quakes.data?.provider || "USGS feed pending"} · {events.data?.source ? "NASA EONET responding" : "NASA feed pending"}</Text>
       </Panel>
       <View style={styles.metricGrid}>
         <View style={styles.metric}><Text style={styles.metricValue}>{quakes.data?.items?.length ?? "—"}</Text><Text style={styles.metricLabel}>EARTHQUAKE RECORDS</Text></View>
@@ -122,7 +122,7 @@ function SourceLine({ name, fetchedAt, error }: { name: string; fetchedAt?: stri
 }
 
 function EarthScreen() {
-  const r = useLiveResource<SourceEnvelope<Earthquake>>("/api/earthquakes");
+  const r = useLiveResource<SourceEnvelope<Earthquake>>("/api/intelligence/earthquakes");
   return <Screen><Header eyebrow="EARTH OBSERVATORY / USGS" title="Seismic activity" subtitle="Recent earthquake records from the USGS public feed." />
     {r.error || r.loading || !r.data ? <EmptyState title="No records returned" detail="The provider returned no displayable records." loading={r.loading} error={r.error} retry={r.refresh} /> :
     <FlatList data={r.data.items ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
@@ -144,7 +144,7 @@ function NewsScreen() {
 }
 
 function EventsScreen() {
-  const r = useLiveResource<SourceEnvelope<NaturalEvent>>("/api/earth/events");
+  const r = useLiveResource<SourceEnvelope<NaturalEvent>>("/api/intelligence/natural-events");
   return <Screen><Header eyebrow="EARTH OBSERVATORY / NASA EONET" title="Natural events" subtitle="Open events published by NASA's Earth Observatory system." />
     {r.error || r.loading || !r.data ? <EmptyState title="No events available" detail="The NASA feed has not returned records." loading={r.loading} error={r.error} retry={r.refresh} /> :
     <FlatList data={r.data.items ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
