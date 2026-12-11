@@ -25,7 +25,7 @@ async function getJson(url: string, source: string): Promise<any> {
     try {
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
-        signal: AbortSignal.timeout(10000)
+        signal: AbortSignal.timeout(6000)
       });
       if (response.ok) return response.json();
       const error = new Error(source + "_HTTP_" + response.status);
