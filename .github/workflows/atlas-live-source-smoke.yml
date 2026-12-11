@@ -32,7 +32,7 @@ jobs:
               exit 1
             fi
             if ! jq -e "$expected" "$body" >/dev/null; then
-              echo "::error title=$label contract failure::Response did not satisfy the expected provider and provenance contract"
+              echo "::error title=$label contract failure::Response did not satisfy the expected staging identity and readiness contract"
               exit 1
             fi
             echo "PASS: $label"
@@ -41,13 +41,15 @@ jobs:
           fetch_json "Worker liveness" "/healthz" '.status == "ok" and .environment == "staging"'
           fetch_json "Isolated database readiness" "/api/system/health" '.status == "operational" and .environment == "staging" and .database == "connected" and .schemaVersion == 5'
 
-      - name: Verify live intelligence provider contracts
+      - name: Verify all live intelligence providers independently
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           base="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
+          failures=0
+          passes=0
 
           check_provider() {
             local label="$1"
@@ -55,19 +57,37 @@ jobs:
             local expected="$3"
             local body="$work/response.json"
             local status
-            status="$(curl --silent --show-error --connect-timeout 8 --max-time 30 --output "$body" --write-out '%{http_code}' "$base$path")"
+            if status="$(curl --silent --show-error --connect-timeout 8 --max-time 30 --output "$body" --write-out '%{http_code}' "$base$path")"; then
+              :
+            else
+              status="000"
+            fi
+
             if [[ "$status" != "200" ]]; then
-              echo "::error title=$label unavailable::HTTP $status. This may indicate an upstream provider outage or staging API failure."
-              exit 1
+              local reason
+              reason="$(jq -r '.reason // .error // "no structured error body"' "$body" 2>/dev/null || echo "no structured error body")"
+              echo "::error title=$label unavailable::HTTP $status; staging API reason: $reason"
+              failures=$((failures + 1))
+              return 0
             fi
-            if ! jq -e "$expected" "$body" >/dev/null; then
+
+            if ! jq -e "$expected" "$body" >/dev/null 2>&1; then
               echo "::error title=$label contract failure::Provider attribution, retrieval timestamp, or response shape was missing."
-              exit 1
+              failures=$((failures + 1))
+              return 0
             fi
+
             echo "PASS: $label live response and provenance"
+            passes=$((passes + 1))
+            return 0
           }
 
           check_provider "USGS earthquakes" "/api/intelligence/earthquakes" '.provider == "USGS" and (.source | startswith("https://earthquake.usgs.gov/")) and (.fetchedAt | type == "string" and length > 10) and (.items | type == "array")'
           check_provider "NASA EONET natural events" "/api/intelligence/natural-events" '.provider == "NASA EONET" and (.source | startswith("https://eonet.gsfc.nasa.gov/")) and (.fetchedAt | type == "string" and length > 10) and (.items | type == "array")'
           check_provider "Open-Meteo weather" "/api/intelligence/weather?lat=-33.9&lon=18.4" '.provider == "Open-Meteo" and (.source | startswith("https://api.open-meteo.com/")) and (.fetchedAt | type == "string" and length > 10) and (.current | type == "object") and (.daily | type == "object")'
           check_provider "GDELT news" "/api/intelligence/news?q=world" '.provider == "GDELT" and (.source | startswith("https://api.gdeltproject.org/")) and (.fetchedAt | type == "string" and length > 10) and (.items | type == "array")'
+
+          echo "Live provider summary: $passes passed, $failures failed."
+          if [[ "$failures" -gt 0 ]]; then
+            exit 1
+          fi
