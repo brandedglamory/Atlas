@@ -52,12 +52,60 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((await response.json()).status, "unavailable");
   });
 
+  test("NASA EONET events preserve categories, geometry and source provenance", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      events: [{
+        id: "EONET_123",
+        title: "Observed wildfire",
+        description: "Provider description",
+        categories: [{ title: "Wildfires" }],
+        geometry: [{ date: "2026-12-11T00:00:00Z", type: "Point", coordinates: [18.4, -33.9] }],
+        sources: [{ id: "EO", url: "https://example.org/event" }],
+        closed: null
+      }]
+    }), { status: 200, headers: { "content-type": "application/json" } });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.provider, "NASA EONET");
+    assert.match(body.source, /eonet\.gsfc\.nasa\.gov/);
+    assert.equal(body.items[0].id, "EONET_123");
+    assert.deepEqual(body.items[0].categories, ["Wildfires"]);
+    assert.equal(body.items[0].geometry[0].coordinates[0], 18.4);
+    assert.equal(body.items[0].sources[0].url, "https://example.org/event");
+  });
+
   test("weather rejects invalid coordinates before making an upstream request", async () => {
     let called = false;
     globalThis.fetch = async () => { called = true; return new Response("{}"); };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/weather?lat=999&lon=1"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 400);
     assert.equal(called, false);
+  });
+
+  test("Open-Meteo response includes requested coordinates, units and forecast provenance", async () => {
+    globalThis.fetch = async (url) => {
+      const parsed = new URL(String(url));
+      assert.equal(parsed.searchParams.get("latitude"), "-33.9");
+      assert.equal(parsed.searchParams.get("longitude"), "18.4");
+      return new Response(JSON.stringify({
+        timezone: "Africa/Johannesburg",
+        current: { temperature_2m: 24.1, weather_code: 1 },
+        current_units: { temperature_2m: "°C" },
+        daily: { time: ["2026-12-11"], temperature_2m_max: [27.0] },
+        daily_units: { temperature_2m_max: "°C" }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/weather?lat=-33.9&lon=18.4"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.provider, "Open-Meteo");
+    assert.equal(body.latitude, -33.9);
+    assert.equal(body.longitude, 18.4);
+    assert.equal(body.timezone, "Africa/Johannesburg");
+    assert.equal(body.currentUnits.temperature_2m, "°C");
+    assert.deepEqual(body.daily.time, ["2026-12-11"]);
+    assert.match(body.source, /open-meteo\.com/);
   });
 
   test("news results preserve provider and article provenance", async () => {
