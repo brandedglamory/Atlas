@@ -51,7 +51,14 @@ jobs:
       - name: Compile Cloudflare edge gateway without deploying
         run: bun build cloudflare/worker.ts --target=browser --outdir /tmp/atlas-edge-build
       - name: Compile staging Hyperdrive probe without deploying
-        run: bun build cloudflare/staging-connectivity.ts --target=browser --external postgres --outdir /tmp/atlas-staging-probe-build
+        run: bun build cloudflare/staging-connectivity.ts --target=browser --outdir /tmp/atlas-staging-probe-build
+      - name: Upload staging probe bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-staging-connectivity-bundle
+          path: /tmp/atlas-staging-probe-build/
+          if-no-files-found: error
+          retention-days: 3
 
   app-integration:
     needs: ingestion-validation
