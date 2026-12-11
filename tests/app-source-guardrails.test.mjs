@@ -54,7 +54,8 @@ test("all JSON request parsing uses the bounded reader", async () => {
 
 test("startup uses the versioned migration runner instead of inline DDL", async () => {
   assert.match(source, /import \{ assertMigrationsCurrent, runMigrations \} from "\.\/migrations\.mjs"/);
-  assert.match(source, /if \(Bun\.env\.ATLAS_RUN_MIGRATIONS === "false"\) await assertMigrationsCurrent\(sql\)/);\n  assert.match(source, /else await runMigrations\(sql\)/);
+  assert.match(source, /if \(Bun\.env\.ATLAS_RUN_MIGRATIONS === "false"\) await assertMigrationsCurrent\(sql\)/);
+  assert.match(source, /else await runMigrations\(sql\)/);
   assert.doesNotMatch(source, /for\(const q of \[/);
   const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
   assert.match(migrations, /pg_advisory_xact_lock\(7182242\)/);
