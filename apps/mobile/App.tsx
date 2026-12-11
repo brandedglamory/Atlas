@@ -9,7 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import {
-  apiConfigured, apiGet, ApiError, Earthquake, GraphNode, NaturalEvent, NewsItem,
+  apiGet, ApiError, Earthquake, NaturalEvent, NewsItem,
   SourceEnvelope,
 } from "./src/api";
 
@@ -86,10 +86,10 @@ function EmptyState({ title, detail, loading, error, retry }: {
 }
 
 function OverviewScreen() {
-  const health = useLiveResource<{ status: string; service: string; time: string }>("/healthz");
-  const quakes = useLiveResource<SourceEnvelope<Earthquake>>("/api/earthquakes");
-  const events = useLiveResource<SourceEnvelope<NaturalEvent>>("/api/earth/events");
-  const connected = [health.data?.status === "ok", Boolean(quakes.data), Boolean(events.data)].filter(Boolean).length;
+  const health = useLiveResource<{ status: string; service: string; checkedAt: string }>("/api/system/health");
+  const quakes = useLiveResource<SourceEnvelope<Earthquake>>("/api/intelligence/earthquakes");
+  const events = useLiveResource<SourceEnvelope<NaturalEvent>>("/api/intelligence/natural-events");
+  const connected = [health.data?.status === "operational", Boolean(quakes.data), Boolean(events.data)].filter(Boolean).length;
 
   return <Screen><FlatList
     data={[{ key: "overview" }]}
@@ -110,7 +110,7 @@ function OverviewScreen() {
       <Panel><Text style={styles.cardTitle}>SOURCE FRESHNESS</Text>
         <SourceLine name="USGS earthquakes" fetchedAt={quakes.data?.fetchedAt} error={quakes.error} />
         <SourceLine name="NASA EONET" fetchedAt={events.data?.fetchedAt} error={events.error} />
-        <SourceLine name="ATLAS API" fetchedAt={health.data?.time} error={health.error} />
+        <SourceLine name="ATLAS API" fetchedAt={health.data?.checkedAt} error={health.error} />
       </Panel>
       <Text style={styles.footnote}>Informational research interface. Not an emergency alert system or a substitute for official instructions.</Text>
     </>}
@@ -133,7 +133,7 @@ function EarthScreen() {
 }
 
 function NewsScreen() {
-  const r = useLiveResource<SourceEnvelope<NewsItem>>("/api/news?q=world");
+  const r = useLiveResource<SourceEnvelope<NewsItem>>("/api/intelligence/news?q=world");
   return <Screen><Header eyebrow="GLOBAL INTELLIGENCE / NEWS" title="World briefing" subtitle="Headlines retrieved from attributed public news providers." />
     {r.error || r.loading || !r.data ? <EmptyState title="No headlines available" detail="ATLAS does not create placeholder headlines." loading={r.loading} error={r.error} retry={r.refresh} /> :
     <FlatList data={r.data.items ?? []} keyExtractor={(x, i) => x.url || String(i)} contentContainerStyle={styles.listContent}
@@ -149,18 +149,7 @@ function EventsScreen() {
     {r.error || r.loading || !r.data ? <EmptyState title="No events available" detail="The NASA feed has not returned records." loading={r.loading} error={r.error} retry={r.refresh} /> :
     <FlatList data={r.data.items ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
       refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
-      renderItem={({ item }) => <Pressable onPress={() => item.source ? void openSource(item.source) : undefined} accessibilityRole={item.source ? "link" : "text"}><Panel><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.muted}>{item.categories?.join(" · ") || "Category not supplied"} · {item.date || "Date unavailable"}</Text>{item.description ? <Text style={styles.body}>{item.description}</Text> : null}{item.source ? <Text style={styles.muted}>Open NASA source ↗</Text> : null}</Panel></Pressable>} />}
-  </Screen>;
-}
-
-function GraphScreen() {
-  const r = useLiveResource<SourceEnvelope<GraphNode>>("/api/knowledge/graph?limit=100");
-  return <Screen><Header eyebrow="SYSTEMS INTELLIGENCE / PROVENANCE" title="Knowledge graph" subtitle="Inspect stored source-linked records. Edges are not proof of causation." />
-    {r.error || r.loading || !r.data ? <EmptyState title="Graph unavailable" detail="No graph records are being displayed." loading={r.loading} error={r.error} retry={r.refresh} /> :
-    <FlatList data={r.data.nodes ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
-      refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
-      ListHeaderComponent={<Text style={styles.muted}>{r.data.nodes?.length ?? 0} nodes · {r.data.edges?.length ?? 0} edges · {r.data.source || "ATLAS"}</Text>}
-      renderItem={({ item }) => <Panel><Text style={styles.cardTitle}>{item.label}</Text><Text style={styles.muted}>{item.type} · {item.observed_at || "Observation time not supplied"}</Text></Panel>} />}
+      renderItem={({ item }) => <Pressable onPress={() => item.sources?.[0]?.url ? void openSource(item.sources[0].url) : undefined} accessibilityRole={item.sources?.[0]?.url ? "link" : "text"}><Panel><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.muted}>{item.categories?.join(" · ") || "Category not supplied"} · {item.geometry?.[0]?.date || "Date unavailable"}</Text>{item.description ? <Text style={styles.body}>{item.description}</Text> : null}{item.sources?.[0]?.url ? <Text style={styles.muted}>Open NASA source ↗</Text> : null}</Panel></Pressable>} />}
   </Screen>;
 }
 
@@ -176,7 +165,7 @@ function AppShell() {
       tabBarIcon: ({ color, size }) => {
         const names: Record<string, keyof typeof Ionicons.glyphMap> = {
           Overview: "grid-outline", Earth: "globe-outline", News: "newspaper-outline",
-          Events: "pulse-outline", Graph: "git-network-outline",
+          Events: "pulse-outline",
         };
         return <Ionicons name={names[route.name] || "ellipse-outline"} size={width >= 700 ? size + 2 : size} color={color} />;
       },
