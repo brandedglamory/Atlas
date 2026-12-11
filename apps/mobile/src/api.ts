@@ -8,7 +8,7 @@ export type SourceEnvelope<T> = {
   warning?: string;
 };
 
-const API_ROOT = (process.env.EXPO_PUBLIC_ATLAS_API_URL ?? "").replace(/\/$/, "");
+const API_ROOT = (process.env.EXPO_PUBLIC_ATLAS_API_URL ?? "https://atlas-api-staging.brandedglamory-atlas.workers.dev").replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(message: string, readonly status?: number) {
