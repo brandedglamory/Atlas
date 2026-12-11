@@ -23,6 +23,13 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 - Mobile is read-only; native authentication, device builds, accessibility and security review remain open.
 - External provider credentials/sender verification, backup restore evidence, South African legal and POPIA review remain release gates.
 
+## Latest repository validation evidence
+
+- GitHub Actions validation run [#326](https://github.com/brandedglamory/Atlas/actions/runs/48785622905) completed successfully on 2026-12-11 for the post-PR #23 main commit. The `mobile-validation`, `ingestion-validation`, and `app-integration` jobs all succeeded.
+- The ingestion job passed deterministic ingestion tests, compiled the ATLAS application, monitor worker and J.A.R.V.I.S. source, tested the Cloudflare edge gateway and staging isolation evaluator, and completed a Wrangler dry-run bundle build for the staging probe.
+- The app integration job ran the application against disposable PostgreSQL and a local email stub. The mobile job verified Expo dependency compatibility and TypeScript.
+- This is source/CI validation only. It does not deploy the ATLAS application, apply migrations to the isolated Neon staging database, create R2 buckets, or replace the separate authenticated Hyperdrive isolation evidence required by Gate 1.
+
 ## R2 storage design (phase one)
 
 - Create only private buckets: `atlas-archives`, `atlas-ingestion`, and `atlas-backups`.
