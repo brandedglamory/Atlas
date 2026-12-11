@@ -1,0 +1,34 @@
+name: ATLAS staging database migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-database-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: test
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Require dedicated staging migration credential
+        env:
+          ATLAS_STAGING_MIGRATION_DATABASE_URL: ${{ secrets.ATLAS_STAGING_MIGRATION_DATABASE_URL }}
+        run: test -n "$ATLAS_STAGING_MIGRATION_DATABASE_URL"
+      - name: Apply versioned migrations and verify runtime grants
+        env:
+          ATLAS_STAGING_MIGRATION_DATABASE_URL: ${{ secrets.ATLAS_STAGING_MIGRATION_DATABASE_URL }}
+        run: bun run scripts/migrate-staging.mjs
