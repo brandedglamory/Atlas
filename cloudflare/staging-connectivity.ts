@@ -1,0 +1,133 @@
+import postgres from "postgres";
+import { evaluateStagingIsolation } from "./staging-db-isolation.mjs";
+
+interface Env {
+  ATLAS_ENV?: string;
+  ATLAS_STAGING_CHECK_TOKEN?: string;
+  HYPERDRIVE?: { connectionString: string };
+}
+
+function json(data: unknown, status = 200): Response {
+  return Response.json(data, {
+    status,
+    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
+  });
+}
+
+async function sha256(value: string): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+}
+
+async function constantTimeEqual(left: string, right: string): Promise<boolean> {
+  const [a, b] = await Promise.all([sha256(left), sha256(right)]);
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (request.method === "GET" && url.pathname === "/healthz") {
+      return json({ status: "ok", service: "ATLAS staging connectivity probe", environment: "staging" });
+    }
+
+    if (url.pathname !== "/_internal/staging/db-isolation" || request.method !== "GET") {
+      return json({ error: "Not found" }, 404);
+    }
+
+    if (env.ATLAS_ENV !== "staging") {
+      return json({ error: "Staging-only endpoint is not enabled" }, 503);
+    }
+
+    const expectedToken = env.ATLAS_STAGING_CHECK_TOKEN;
+    const suppliedToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!expectedToken || !suppliedToken || !(await constantTimeEqual(suppliedToken, expectedToken))) {
+      return json({ error: "Unauthorized" }, 401);
+    }
+
+    if (!env.HYPERDRIVE?.connectionString) {
+      return json({ error: "Hyperdrive binding is not configured" }, 503);
+    }
+
+    const sql = postgres(env.HYPERDRIVE.connectionString, {
+      max: 5,
+      fetch_types: false,
+      connection: { application_name: "ATLAS staging isolation probe" },
+    });
+
+    try {
+      const identityRows = await sql`
+        SELECT
+          current_user AS active_role,
+          current_database() AS active_database,
+          version() AS server_version,
+          inet_server_addr()::text AS server_address
+      `;
+      const roleRows = await sql`
+        SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
+        FROM pg_roles
+        WHERE rolname = current_user
+      `;
+      const membershipRows = await sql`
+        SELECT r.rolname
+        FROM pg_roles r
+        WHERE r.rolname <> current_user
+          AND pg_has_role(current_user, r.oid, 'MEMBER')
+        ORDER BY r.rolname
+      `;
+      // Neon documents that postgres and template1 are cloud_admin-owned
+      // system databases where PUBLIC CONNECT cannot be revoked. A session
+      // there grants no access to another database; exclude them from the
+      // application-database isolation assertion.
+      const databaseRows = await sql`
+        SELECT datname
+        FROM pg_database
+        WHERE NOT datistemplate
+          AND datname <> 'postgres'
+          AND has_database_privilege(current_user, datname, 'CONNECT')
+        ORDER BY datname
+      `;
+
+      const row = identityRows[0];
+      const identity = {
+        currentUser: row.active_role,
+        currentDatabase: row.active_database,
+        serverVersion: row.server_version,
+        serverAddress: row.server_address,
+      };
+      const verdict = evaluateStagingIsolation({
+        identity,
+        roleAttributes: roleRows[0] || null,
+        memberships: membershipRows.map((item) => item.rolname),
+        connectableDatabases: databaseRows.map((item) => item.datname),
+      });
+
+      return json({
+        status: verdict.passed ? "PASS" : "FAIL",
+        environment: "staging",
+        checkedAt: new Date().toISOString(),
+        identity,
+        checks: verdict.checks,
+        roleAttributes: roleRows[0] || null,
+        inheritedRoles: verdict.inheritedRoles,
+        connectableDatabases: verdict.connectableDatabases,
+        currentDatabase: verdict.currentDatabase,
+        writeTestPerformed: false,
+      }, verdict.passed ? 200 : 409);
+    } catch (error) {
+      console.error("ATLAS_STAGING_DB_CHECK_FAILED", JSON.stringify({
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      }));
+      return json({
+        status: "ERROR",
+        environment: "staging",
+        error: "Database isolation check could not be completed",
+        writeTestPerformed: false,
+      }, 502);
+    } finally {
+      await sql.end({ timeout: 1 }).catch(() => undefined);
+    }
+  },
+};
