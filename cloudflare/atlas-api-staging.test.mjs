@@ -21,7 +21,7 @@ describe("ATLAS free-tier staging API", () => {
   });
 
   test("HEAD returns health status and headers without a response body", async () => {
-    const response = await atlas.fetch(new Request("https://atlas.test/healthz", { method: "HEAD }), { ATLAS_ENV: "staging" });
+    const response = await atlas.fetch(new Request("https://atlas.test/healthz", { method: "HEAD" }), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(await response.text(), "");
