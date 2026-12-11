@@ -23,7 +23,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     cwd: process.cwd(),
     env: {
       ...process.env,
-      DATABASE_URL: "postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test?sslmode=disable",
+      DATABASE_URL: "postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test",
+      ATLAS_TEST_MODE: "true",
       PORT: "8080",
       ATLAS_BOOTSTRAP_SECRET: "integration-bootstrap-secret",
       RESEND_API_KEY: "local-test-key",
@@ -51,7 +52,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   }
 
   async function post(path, body, headers = { "content-type": "application/json" }) {
-    return fetch(base + path, { method: "POST", headers, body });
+    return fetch(base + path, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
   }
   function tokenFromLatestEmail(index) {
     const text = emails[index]?.text || "";
@@ -74,7 +75,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       displayName: "ATLAS Owner",
       bootstrapSecret: "integration-bootstrap-secret"
     });
-    assert.equal(register.status, 202);
+    assert.equal(register.status, 202, await register.clone().text());
     assert.equal(register.headers.get("set-cookie"), null);
     assert.equal(emails.length, 1);
 
