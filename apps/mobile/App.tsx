@@ -10,7 +10,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { StatusBar } from "expo-status-bar";
 import {
   apiGet, ApiError, Earthquake, NaturalEvent, NewsItem,
-  SourceEnvelope,
+  SourceEnvelope, KnowledgeGraphResponse,
 } from "./src/api";
 
 const C = {
@@ -153,6 +153,26 @@ function EventsScreen() {
   </Screen>;
 }
 
+function KnowledgeScreen() {
+  const r = useLiveResource<KnowledgeGraphResponse>("/api/knowledge/graph?limit=60");
+  const graph = r.data;
+  return <Screen><Header eyebrow="SYSTEMS INTELLIGENCE / KNOWLEDGE" title="Knowledge graph" subtitle="Persisted entities and source-linked relationships from the ATLAS staging database." />
+    {r.error || r.loading || !graph ? <EmptyState title="No graph data available" detail="No persisted knowledge records have been returned." loading={r.loading} error={r.error} retry={r.refresh} /> :
+      <FlatList data={graph.items ?? []} keyExtractor={item => item.id} contentContainerStyle={styles.listContent}
+        refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
+        ListHeaderComponent={<Text style={styles.muted}>SOURCE: {graph.source} · {graph.items.length} NODES · {graph.edges.length} RELATIONSHIPS · FETCHED: {new Date(graph.fetchedAt).toLocaleTimeString()}</Text>}
+        ListEmptyComponent={<EmptyState title="Knowledge graph is empty" detail="The database returned no persisted nodes. ATLAS will not fill this view with demo records." loading={false} error="" retry={r.refresh} />}
+        renderItem={({ item }) => {
+          const relationships = graph.edges.filter(edge => edge.fromId === item.id || edge.toId === item.id);
+          return <Panel><Text style={styles.cardTitle}>{item.type.toUpperCase()}</Text><Text style={styles.bodyStrong}>{item.label}</Text>
+            <Text style={styles.muted}>Observed: {new Date(item.observedAt).toLocaleString()}</Text>
+            {relationships.map(edge => <Text key={edge.id} style={styles.body}>{edge.fromId === item.id ? "→" : "←"} {edge.relation} · {edge.fromId === item.id ? edge.toId : edge.fromId}</Text>)}
+            {item.sourceUrl ? <Pressable onPress={() => void openSource(item.sourceUrl!)}><Text style={styles.muted}>Open source evidence ↗</Text></Pressable> : <Text style={styles.muted}>Source URL not recorded</Text>}
+          </Panel>;
+        }} />}
+  </Screen>;
+}
+
 function AppShell() {
   const { width } = useWindowDimensions();
   return <NavigationContainer>
@@ -165,7 +185,7 @@ function AppShell() {
       tabBarIcon: ({ color, size }) => {
         const names: Record<string, keyof typeof Ionicons.glyphMap> = {
           Overview: "grid-outline", Earth: "globe-outline", News: "newspaper-outline",
-          Events: "pulse-outline",
+          Events: "pulse-outline", Knowledge: "git-network-outline",
         };
         return <Ionicons name={names[route.name] || "ellipse-outline"} size={width >= 700 ? size + 2 : size} color={color} />;
       },
@@ -173,7 +193,7 @@ function AppShell() {
       <Tab.Screen name="Overview" component={OverviewScreen} />
       <Tab.Screen name="Earth" component={EarthScreen} />
       <Tab.Screen name="News" component={NewsScreen} />
-      <Tab.Screen name="Events" component={EventsScreen} />
+      <Tab.Screen name="Events" component={EventsScreen} />\n      <Tab.Screen name="Knowledge" component={KnowledgeScreen} />
     </Tab.Navigator>
   </NavigationContainer>;
 }

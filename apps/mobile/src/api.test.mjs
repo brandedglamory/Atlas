@@ -57,3 +57,20 @@ test("mobile API client enforces the staging-only read contract", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+
+test("knowledge graph path is approved and retains its bounded query", async () => {
+  const originalFetch = globalThis.fetch;
+  let requested = "";
+  globalThis.fetch = async (input) => {
+    requested = String(input);
+    return new Response(JSON.stringify({ items: [], edges: [] }), { status: 200 });
+  };
+  try {
+    await apiGet("/api/knowledge/graph?limit=25");
+    expect(requested).toContain("/api/knowledge/graph?limit=25");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

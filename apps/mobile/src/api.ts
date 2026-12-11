@@ -25,7 +25,7 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   const allowedPaths = new Set([
     "/healthz", "/api/system/health", "/api/intelligence/earthquakes",
     "/api/intelligence/natural-events", "/api/intelligence/news",
-    "/api/intelligence/weather",
+    "/api/intelligence/weather", "/api/knowledge/graph",
   ]);
   if (!path.startsWith("/") || parsed.origin !== API_ROOT || !allowedPaths.has(parsed.pathname)) {
     throw new ApiError("Only approved ATLAS staging API paths can be requested.");
@@ -66,4 +66,31 @@ export type NaturalEvent = {
   geometry?: Array<{ date?: string; type?: string; coordinates?: number[] }>;
   sources?: Array<{ id?: string; url?: string }>;
   closed?: string | null;
+};
+
+export type KnowledgeNode = {
+  id: string;
+  type: string;
+  label: string;
+  sourceUrl?: string | null;
+  observedAt: string;
+};
+
+export type KnowledgeEdge = {
+  id: string;
+  fromId: string;
+  toId: string;
+  relation: string;
+  sourceUrl?: string | null;
+  observedAt: string;
+};
+
+export type KnowledgeGraphResponse = {
+  status: "operational";
+  provider: string;
+  source: string;
+  fetchedAt: string;
+  limit: number;
+  items: KnowledgeNode[];
+  edges: KnowledgeEdge[];
 };

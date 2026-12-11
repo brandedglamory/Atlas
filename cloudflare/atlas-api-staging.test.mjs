@@ -166,6 +166,18 @@ describe("ATLAS free-tier staging API", () => {
     assert.notEqual(firstId, secondId);
   });
 
+  test("knowledge graph rejects out-of-range limits before database access", async () => {
+    const response = await atlas.fetch(new Request("https://atlas.test/api/knowledge/graph?limit=101"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "limit must be an integer from 1 to 100" });
+  });
+
+  test("knowledge graph fails closed when the staging database binding is absent", async () => {
+    const response = await atlas.fetch(new Request("https://atlas.test/api/knowledge/graph?limit=25"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).component, "knowledge_graph");
+  });
+
   test("unknown routes return 404", async () => {
     const response = await atlas.fetch(new Request("https://atlas.test/not-a-route"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
