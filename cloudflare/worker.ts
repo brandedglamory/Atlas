@@ -1,10 +1,11 @@
 /**
- * ATLAS edge gateway — staging only.
+ * ATLAS edge gateway — isolated staging only.
  *
- * Proxies to one fixed Railway origin. It does not cache, authenticate users,
- * inspect request bodies, or accept a caller-supplied upstream URL.
+ * The upstream is supplied at deploy time and must exactly match an explicit
+ * staging hostname. The production Railway hostname is always rejected.
  */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const PRODUCTION_ORIGIN_HOST = "atlas-command-centre-production-1a1a37f6.up.railway.app";
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 const HOP_BY_HOP = [
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -18,18 +19,28 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
-function validateOrigin(raw) {
+function validateOrigin(raw, env) {
+  if (env.ATLAS_ENV !== "staging") {
+    throw new Error("ATLAS gateway must run in staging mode");
+  }
+
+  const expectedHost = String(env.ATLAS_STAGING_ORIGIN_HOST || "").toLowerCase();
+  if (!expectedHost || expectedHost === PRODUCTION_ORIGIN_HOST) {
+    throw new Error("An explicit non-production staging hostname is required");
+  }
+
   const origin = new URL(raw);
   if (
     origin.protocol !== "https:" ||
-    origin.hostname !== "atlas-command-centre-production-1a1a37f6.up.railway.app" ||
+    origin.hostname !== expectedHost ||
+    origin.hostname === PRODUCTION_ORIGIN_HOST ||
     origin.port ||
     origin.username ||
     origin.password ||
     origin.pathname !== "/" ||
     origin.search ||
     origin.hash
-  ) throw new Error("ATLAS_ORIGIN is not the approved HTTPS origin");
+  ) throw new Error("ATLAS_ORIGIN does not match the approved staging hostname");
   return origin;
 }
 
@@ -94,7 +105,7 @@ export default {
 
     let origin;
     try {
-      origin = validateOrigin(env.ATLAS_ORIGIN);
+      origin = validateOrigin(env.ATLAS_ORIGIN, env);
     } catch {
       return json({ error: "Edge upstream is not configured safely", requestId }, 503);
     }
@@ -120,8 +131,6 @@ export default {
         body,
         redirect: "manual"
       }), {
-        // Explicitly bypass Cloudflare's fetch cache for every route, including
-        // public endpoints, so session-bearing requests can never be cached.
         cf: { cacheTtl: 0, cacheEverything: false }
       });
 
@@ -140,8 +149,6 @@ export default {
 
       const finalHeaders = addSecurityHeaders(responseHeaders, requestId);
       finalHeaders.set("cache-control", "no-store");
-      // Intentionally no Cache API and no cache override: authenticated and public
-      // routes are both passed through without edge caching.
       console.log(JSON.stringify({
         event: "atlas_edge_proxy",
         requestId,

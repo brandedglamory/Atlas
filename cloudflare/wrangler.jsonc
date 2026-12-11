@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-11",
   "workers_dev": false,
   "vars": {
-    "ATLAS_ORIGIN": "https://atlas-command-centre-production-1a1a37f6.up.railway.app"
+    "ATLAS_ENV": "staging"
   },
   "observability": {
     "enabled": true,

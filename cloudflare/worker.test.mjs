@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import edge from "./worker.ts";
 
-const ORIGIN = "https://atlas-command-centre-production-1a1a37f6.up.railway.app";
+const PRODUCTION_ORIGIN = "https://atlas-command-centre-production-1a1a37f6.up.railway.app";
+const STAGING_ORIGIN = "https://atlas-isolated-staging.up.railway.app";
+const STAGING_ENV = {
+  ATLAS_ENV: "staging",
+  ATLAS_ORIGIN: STAGING_ORIGIN,
+  ATLAS_STAGING_ORIGIN_HOST: "atlas-isolated-staging.up.railway.app"
+};
 
 describe("ATLAS Cloudflare staging gateway", () => {
   let originalFetch;
@@ -21,26 +27,44 @@ describe("ATLAS Cloudflare staging gateway", () => {
   });
 
   test("unsupported methods and protocol upgrades are rejected", async () => {
-    const method = await edge.fetch({ url: "https://edge.example/api/test", method: "TRACE", headers: new Headers(), body: null }, { ATLAS_ORIGIN: ORIGIN });
+    const method = await edge.fetch({ url: "https://edge.example/api/test", method: "TRACE", headers: new Headers(), body: null }, STAGING_ENV);
     assert.equal(method.status, 405);
-    const upgrade = await edge.fetch(new Request("https://edge.example/api/test", { headers: { upgrade: "websocket" } }), { ATLAS_ORIGIN: ORIGIN });
+    const upgrade = await edge.fetch(new Request("https://edge.example/api/test", { headers: { upgrade: "websocket" } }), STAGING_ENV);
     assert.equal(upgrade.status, 426);
   });
 
-  test("only the fixed approved HTTPS origin is accepted", async () => {
-    for (const origin of [
-      "http://atlas-command-centre-production-1a1a37f6.up.railway.app",
-      "https://attacker.example",
-      "https://user:pass@atlas-command-centre-production-1a1a37f6.up.railway.app",
-      "https://atlas-command-centre-production-1a1a37f6.up.railway.app:8443",
-      "https://atlas-command-centre-production-1a1a37f6.up.railway.app/other"
-    ]) {
-      const response = await edge.fetch(new Request("https://edge.example/api/test"), { ATLAS_ORIGIN: origin });
-      assert.equal(response.status, 503, origin);
-    }
+  test("production origin is always rejected, even if explicitly configured", async () => {
+    let called = false;
+    globalThis.fetch = async () => { called = true; return new Response("unexpected"); };
+    const response = await edge.fetch(new Request("https://edge.example/api/test"), {
+      ATLAS_ENV: "staging",
+      ATLAS_ORIGIN: PRODUCTION_ORIGIN,
+      ATLAS_STAGING_ORIGIN_HOST: "atlas-command-centre-production-1a1a37f6.up.railway.app"
+    });
+    assert.equal(response.status, 503);
+    assert.equal(called, false);
   });
 
-  test("proxy pins upstream, preserves session cookies and strips hop-by-hop headers", async () => {
+  test("missing or mismatched staging configuration fails closed", async () => {
+    let called = false;
+    globalThis.fetch = async () => { called = true; return new Response("unexpected"); };
+    const configurations = [
+      { ATLAS_ORIGIN: STAGING_ORIGIN, ATLAS_STAGING_ORIGIN_HOST: "atlas-isolated-staging.up.railway.app" },
+      { ...STAGING_ENV, ATLAS_ENV: "production" },
+      { ...STAGING_ENV, ATLAS_STAGING_ORIGIN_HOST: "different-staging.up.railway.app" },
+      { ...STAGING_ENV, ATLAS_ORIGIN: "http://atlas-isolated-staging.up.railway.app" },
+      { ...STAGING_ENV, ATLAS_ORIGIN: "https://user:pass@atlas-isolated-staging.up.railway.app" },
+      { ...STAGING_ENV, ATLAS_ORIGIN: "https://atlas-isolated-staging.up.railway.app:8443" },
+      { ...STAGING_ENV, ATLAS_ORIGIN: "https://atlas-isolated-staging.up.railway.app/path" }
+    ];
+    for (const env of configurations) {
+      const response = await edge.fetch(new Request("https://edge.example/api/test"), env);
+      assert.equal(response.status, 503);
+    }
+    assert.equal(called, false);
+  });
+
+  test("proxy uses only the explicitly configured staging origin", async () => {
     let captured;
     const logs = [];
     console.log = value => logs.push(String(value));
@@ -55,10 +79,10 @@ describe("ATLAS Cloudflare staging gateway", () => {
         "x-remove": "remove-me",
         authorization: "Bearer test-secret"
       }
-    }), { ATLAS_ORIGIN: ORIGIN });
+    }), STAGING_ENV);
     assert.equal(response.status, 200);
     assert.equal(await response.text(), "ok");
-    assert.equal(captured.url, ORIGIN + "/api/auth/me?private=1");
+    assert.equal(captured.url, STAGING_ORIGIN + "/api/auth/me?private=1");
     assert.equal(captured.headers.get("cookie"), "atlas_session=secret");
     assert.equal(captured.headers.get("authorization"), "Bearer test-secret");
     assert.equal(captured.headers.has("connection"), false);
@@ -78,9 +102,9 @@ describe("ATLAS Cloudflare staging gateway", () => {
   test("same-origin redirects are rewritten to the edge hostname", async () => {
     globalThis.fetch = async () => new Response(null, {
       status: 302,
-      headers: { location: ORIGIN + "/login?next=%2Fdashboard" }
+      headers: { location: STAGING_ORIGIN + "/login?next=%2Fdashboard" }
     });
-    const response = await edge.fetch(new Request("https://edge.example/private"), { ATLAS_ORIGIN: ORIGIN });
+    const response = await edge.fetch(new Request("https://edge.example/private"), STAGING_ENV);
     assert.equal(response.status, 302);
     assert.equal(response.headers.get("location"), "https://edge.example/login?next=%2Fdashboard");
   });
@@ -93,16 +117,18 @@ describe("ATLAS Cloudflare staging gateway", () => {
       method: "POST",
       headers: new Headers({ "content-length": String(2 * 1024 * 1024 + 1) }),
       body: null
-    }, { ATLAS_ORIGIN: ORIGIN });
+    }, STAGING_ENV);
     assert.equal(response.status, 413);
     assert.equal(called, false);
   });
 
-  test("Wrangler config remains private, pinned and fully observable", async () => {
+  test("Wrangler config remains private and contains no production upstream", async () => {
     const config = JSON.parse(await readFile(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
     assert.equal(config.name, "atlas-edge-staging");
     assert.equal(config.workers_dev, false);
-    assert.equal(config.vars.ATLAS_ORIGIN, ORIGIN);
+    assert.equal(config.vars.ATLAS_ENV, "staging");
+    assert.equal(config.vars.ATLAS_ORIGIN, undefined);
+    assert.equal(JSON.stringify(config).includes("atlas-command-centre-production-1a1a37f6.up.railway.app"), false);
     assert.equal(config.routes, undefined);
     assert.equal(config.custom_domains, undefined);
     assert.equal(config.observability.enabled, true);
@@ -128,7 +154,7 @@ describe("ATLAS Cloudflare staging gateway", () => {
       body,
       duplex: "half"
     });
-    const response = await edge.fetch(request, { ATLAS_ORIGIN: ORIGIN });
+    const response = await edge.fetch(request, STAGING_ENV);
     assert.equal(response.status, 413);
   });
 
@@ -136,7 +162,7 @@ describe("ATLAS Cloudflare staging gateway", () => {
     const logs = [];
     console.error = value => logs.push(String(value));
     globalThis.fetch = async () => { throw new Error("upstream credential=secret"); };
-    const response = await edge.fetch(new Request("https://edge.example/api/private?token=secret"), { ATLAS_ORIGIN: ORIGIN });
+    const response = await edge.fetch(new Request("https://edge.example/api/private?token=secret"), STAGING_ENV);
     assert.equal(response.status, 502);
     assert.equal((await response.json()).error, "ATLAS upstream is unavailable");
     assert.equal(logs.join("").includes("secret"), false);
