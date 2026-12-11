@@ -217,9 +217,11 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const response = await handleRequest(request, env);
+    const headers = new Headers(response.headers);
+    headers.set("x-request-id", crypto.randomUUID());
     if (request.method === "HEAD") {
-      return new Response(null, { status: response.status, headers: response.headers });
+      return new Response(null, { status: response.status, headers });
     }
-    return response;
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
 };

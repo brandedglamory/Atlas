@@ -156,6 +156,16 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((await response.json()).status, "unavailable");
   });
 
+  test("every response includes a unique request correlation ID", async () => {
+    const first = await atlas.fetch(new Request("https://atlas.test/healthz"), { ATLAS_ENV: "staging" });
+    const second = await atlas.fetch(new Request("https://atlas.test/not-a-route"), { ATLAS_ENV: "staging" });
+    const firstId = first.headers.get("x-request-id");
+    const secondId = second.headers.get("x-request-id");
+    assert.match(firstId, /^[0-9a-f-]{36}$/i);
+    assert.match(secondId, /^[0-9a-f-]{36}$/i);
+    assert.notEqual(firstId, secondId);
+  });
+
   test("unknown routes return 404", async () => {
     const response = await atlas.fetch(new Request("https://atlas.test/not-a-route"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
