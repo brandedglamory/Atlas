@@ -8,8 +8,9 @@ const ORIGIN = "https://atlas-command-centre-production-1a1a37f6.up.railway.app"
 describe("ATLAS Cloudflare staging gateway", () => {
   let originalFetch;
   let originalLog;
-  beforeEach(() => { originalFetch = globalThis.fetch; originalLog = console.log; });
-  afterEach(() => { globalThis.fetch = originalFetch; console.log = originalLog; });
+  let originalError;
+  beforeEach(() => { originalFetch = globalThis.fetch; originalLog = console.log; originalError = console.error; });
+  afterEach(() => { globalThis.fetch = originalFetch; console.log = originalLog; console.error = originalError; });
 
   test("local edge health reports only edge process readiness", async () => {
     const response = await edge.fetch(new Request("https://edge.example/_edge/health"), {});
@@ -133,7 +134,7 @@ describe("ATLAS Cloudflare staging gateway", () => {
 
   test("upstream failures return a generic 502 and no sensitive log fields", async () => {
     const logs = [];
-    console.log = value => logs.push(String(value));
+    console.error = value => logs.push(String(value));
     globalThis.fetch = async () => { throw new Error("upstream credential=secret"); };
     const response = await edge.fetch(new Request("https://edge.example/api/private?token=secret"), { ATLAS_ORIGIN: ORIGIN });
     assert.equal(response.status, 502);
