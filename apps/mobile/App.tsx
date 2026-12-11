@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet,
+  ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, StyleSheet,
   Text, View, useWindowDimensions,
 } from "react-native";
-import { NavigationContainer, useFocusEffect } from "@react-navigation/native";
+import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,6 +19,16 @@ const C = {
   amber: "#F1C477", red: "#FF818A",
 };
 const Tab = createBottomTabNavigator();
+
+async function openSource(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return;
+    await Linking.openURL(parsed.toString());
+  } catch {
+    // Invalid or unavailable source links are intentionally not opened.
+  }
+}
 
 function useLiveResource<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
@@ -118,7 +128,7 @@ function EarthScreen() {
     <FlatList data={r.data.items ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
       refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
       ListHeaderComponent={<Text style={styles.muted}>SOURCE: {r.data.provider || r.data.source} · FETCHED: {r.data.fetchedAt ? new Date(r.data.fetchedAt).toLocaleTimeString() : "unknown"}</Text>}
-      renderItem={({ item }) => <Panel><View style={styles.itemTop}><Text style={styles.cardTitle}>M {item.magnitude ?? "—"}</Text><Text style={styles.muted}>{item.time ? new Date(item.time).toLocaleString() : "Time unavailable"}</Text></View><Text style={styles.bodyStrong}>{item.place || item.title}</Text><Text style={styles.muted}>{item.title}</Text></Panel>} />}
+      renderItem={({ item }) => <Pressable onPress={() => void openSource(item.url)} accessibilityRole="link" accessibilityLabel={`Open USGS record: ${item.title}`}><Panel><View style={styles.itemTop}><Text style={styles.cardTitle}>M {item.magnitude ?? "—"}</Text><Text style={styles.muted}>{item.time ? new Date(item.time).toLocaleString() : "Time unavailable"}</Text></View><Text style={styles.bodyStrong}>{item.place || item.title}</Text><Text style={styles.muted}>{item.title} · Open source record ↗</Text></Panel></Pressable>} />}
   </Screen>;
 }
 
@@ -129,7 +139,7 @@ function NewsScreen() {
     <FlatList data={r.data.items ?? []} keyExtractor={(x, i) => x.url || String(i)} contentContainerStyle={styles.listContent}
       refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
       ListHeaderComponent={<Text style={styles.muted}>PROVIDER: {r.data.provider || r.data.source} · {r.data.items?.length ?? 0} records</Text>}
-      renderItem={({ item }) => <Panel><Text style={styles.bodyStrong}>{item.title}</Text><Text style={styles.muted}>{item.domain || "Publisher not supplied"} · {item.published || "Publication time unavailable"}</Text></Panel>} />}
+      renderItem={({ item }) => <Pressable onPress={() => void openSource(item.url)} accessibilityRole="link" accessibilityLabel={`Open news source: ${item.title}`}><Panel><Text style={styles.bodyStrong}>{item.title}</Text><Text style={styles.muted}>{item.domain || "Publisher not supplied"} · {item.published || "Publication time unavailable"} · Open source ↗</Text></Panel></Pressable>} />}
   </Screen>;
 }
 
@@ -139,7 +149,7 @@ function EventsScreen() {
     {r.error || r.loading || !r.data ? <EmptyState title="No events available" detail="The NASA feed has not returned records." loading={r.loading} error={r.error} retry={r.refresh} /> :
     <FlatList data={r.data.items ?? []} keyExtractor={x => x.id} contentContainerStyle={styles.listContent}
       refreshControl={<RefreshControl refreshing={r.refreshing} onRefresh={r.refresh} tintColor={C.cyan} />}
-      renderItem={({ item }) => <Panel><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.muted}>{item.categories?.join(" · ") || "Category not supplied"} · {item.date || "Date unavailable"}</Text>{item.description ? <Text style={styles.body}>{item.description}</Text> : null}</Panel>} />}
+      renderItem={({ item }) => <Pressable onPress={() => item.source ? void openSource(item.source) : undefined} accessibilityRole={item.source ? "link" : "text"}><Panel><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.muted}>{item.categories?.join(" · ") || "Category not supplied"} · {item.date || "Date unavailable"}</Text>{item.description ? <Text style={styles.body}>{item.description}</Text> : null}{item.source ? <Text style={styles.muted}>Open NASA source ↗</Text> : null}</Panel></Pressable>} />}
   </Screen>;
 }
 
