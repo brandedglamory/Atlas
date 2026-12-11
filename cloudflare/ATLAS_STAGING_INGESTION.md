@@ -12,6 +12,7 @@ This is a separate Worker. It does not reuse the production monitor worker or it
 - Does not delete old graph data.
 - If one source is unavailable, the other may still be ingested and the response reports partial status. If both fail, no database writes are attempted.
 - A database transaction wraps each run; an identity or write failure rolls back the run.
+- Successful or partial runs append one `audit_events` record and one `source_checks` record per provider in the same transaction as graph upserts. The audit records include request ID, provider outcomes and accepted/rejected counts, but never the bearer token.
 - No production connection, data, secret or binding is referenced.
 
 ## Secret and deployment
