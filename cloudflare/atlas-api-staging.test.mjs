@@ -20,6 +20,19 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(response.status, 405);
   });
 
+  test("HEAD returns health status and headers without a response body", async () => {
+    const response = await atlas.fetch(new Request("https://atlas.test/healthz", { method: "HEAD" }), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(await response.text(), "");
+  });
+
+  test("HEAD preserves error status without returning an error body", async () => {
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/weather?lat=999&lon=1", { method: "HEAD" }), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 400);
+    assert.equal(await response.text(), "");
+  });
+
   test("USGS feed returns source-attributed live records and no fixture fallback", async () => {
     globalThis.fetch = async () => new Response(JSON.stringify({
       features: [{ id: "usgs-1", properties: { title: "M 2.1 - test location", mag: 2.1, time: 1790000000000, url: "https://earthquake.usgs.gov/test" }, geometry: { coordinates: [18.4, -33.9, 10] } }]

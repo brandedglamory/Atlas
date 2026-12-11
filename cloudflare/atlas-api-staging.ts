@@ -78,8 +78,7 @@ interface Env {
   HYPERDRIVE?: { connectionString: string };
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+async function handleRequest(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method !== "GET" && request.method !== "HEAD") {
       return json({ error: "Method not allowed" }, 405);
@@ -194,5 +193,14 @@ export default {
         String(error).includes("INVALID_SCHEMA") ? "upstream_invalid_response" : "upstream_unavailable";
       return json({ status: "unavailable", reason }, 503);
     }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const response = await handleRequest(request, env);
+    if (request.method === "HEAD") {
+      return new Response(null, { status: response.status, headers: response.headers });
+    }
+    return response;
   }
 };
