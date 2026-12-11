@@ -75,7 +75,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       displayName: "ATLAS Owner",
       bootstrapSecret: "integration-bootstrap-secret"
     });
-    assert.equal(register.status, 202);
+    assert.equal(register.status, 202, await register.clone().text());
     assert.equal(register.headers.get("set-cookie"), null);
     assert.equal(emails.length, 1);
 
