@@ -42,7 +42,8 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 - Grant the staging login only the required privileges on the staging database and required schema objects. Revoke broad `CONNECT` access from `PUBLIC` on any additional non-template application database in the staging project, then grant `CONNECT` only on the staging database.
 - Keep the staging project hostname, database, role and password independent from production. Do not import production role definitions or credentials.
 - The read-only Worker probe at `/_internal/staging/db-isolation` checks server identity, current role/database, inherited role memberships and all connectable non-template databases. It returns `PASS` only when there are no inherited roles and the current database is the only connectable application database. PostgreSQL system template databases are excluded from the database-count assertion.
-- The probe requires the Worker secret `ATLAS_STAGING_CHECK_TOKEN`; it never returns the database connection string. It performs no writes.
+- Before deploying the probe, set a high-entropy `ATLAS_STAGING_CHECK_TOKEN` using `npx wrangler secret put ATLAS_STAGING_CHECK_TOKEN --config cloudflare/wrangler.staging-connectivity.jsonc`; never commit or share its value. The probe never returns the database connection string and performs no writes.
+- Replace the Wrangler Hyperdrive ID placeholder only with the config ID for the separately provisioned staging project. Do not deploy while the placeholder remains.
 
 ## Gate 1 — isolated infrastructure
 
