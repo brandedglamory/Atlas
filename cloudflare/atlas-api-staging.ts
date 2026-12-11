@@ -156,7 +156,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     if (url.pathname === "/api/system/health") return databaseHealth(env);
     if (url.pathname === "/api/knowledge/graph") {
       const rawLimit = url.searchParams.get("limit");
-      const limit = rawLimit === null ? 50 : /^\\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
+      const limit = rawLimit === null ? 50 : /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
         return json({ error: "limit must be an integer from 1 to 100" }, 400);
       }
