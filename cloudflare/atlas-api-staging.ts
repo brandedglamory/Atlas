@@ -19,12 +19,25 @@ function json(data: unknown, status = 200): Response {
 }
 
 async function getJson(url: string, source: string): Promise<any> {
-  const response = await fetch(url, {
-    headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
-    signal: AbortSignal.timeout(10000)
-  });
-  if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
-  return response.json();
+  const delays = [250, 750];
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (response.ok) return response.json();
+      const error = new Error(source + "_HTTP_" + response.status);
+      if (response.status < 500 && response.status !== 429) throw error;
+      lastError = error;
+    } catch (error) {
+      if (error instanceof Error && /_HTTP_4(?!29)\d\d/.test(error.message)) throw error;
+      lastError = error;
+    }
+    if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+  }
+  throw lastError instanceof Error ? lastError : new Error(source + "_UNAVAILABLE");
 }
 
 function validCoordinates(lat: string | null, lon: string | null) {
@@ -189,9 +202,15 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       }
       return json({ error: "Not found" }, 404);
     } catch (error) {
-      const reason = String(error).includes("_HTTP_") ? "upstream_http_error" :
-        String(error).includes("INVALID_SCHEMA") ? "upstream_invalid_response" : "upstream_unavailable";
-      return json({ status: "unavailable", reason }, 503);
+      const message = error instanceof Error ? error.message : String(error);
+      const statusMatch = message.match(/_HTTP_(\d{3})/);
+      const reason = statusMatch ? "upstream_http_error" :
+        message.includes("INVALID_SCHEMA") ? "upstream_invalid_response" : "upstream_unavailable";
+      return json({
+        status: "unavailable",
+        reason,
+        ...(statusMatch ? { upstreamStatus: Number(statusMatch[1]) } : {})
+      }, 503);
     }
 }
 
