@@ -36,7 +36,18 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      - name: Verify public Worker health
+      - name: Verify public Worker liveness
+        shell: bash
         run: |
-          curl --fail --silent --show-error --connect-timeout 5 --max-time 15 https://atlas-api-staging.brandedglamory-atlas.workers.dev/healthz
-          curl --fail --silent --show-error --connect-timeout 5 --max-time 15 https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
+          url="https://atlas-api-staging.brandedglamory-atlas.workers.dev/healthz"
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --connect-timeout 5 --max-time 15 "$url"; then
+              exit 0
+            fi
+            echo "Liveness check attempt $attempt/12 did not pass; waiting 5 seconds for edge propagation."
+            sleep 5
+          done
+          echo "ATLAS staging API did not pass its public liveness check after 60 seconds."
+          exit 1
+      - name: Verify staging database readiness
+        run: curl --fail --silent --show-error --connect-timeout 5 --max-time 15 https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
