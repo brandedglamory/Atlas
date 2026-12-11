@@ -3,7 +3,7 @@ import { claimQueuedAgentJob } from "./agent-jobs.mjs";
 import { requestOriginAllowed } from "./request-origin.mjs";
 import postgres from "postgres";
 import { readJson } from "./request-body.mjs";
-import { runMigrations } from "./migrations.mjs";
+import { assertMigrationsCurrent, runMigrations } from "./migrations.mjs";
 import { validateMonitorTarget, requestPinned } from "../workers/ssrf-safe-fetch.mjs";
 import { sendVerificationEmail } from "../workers/email-verification.mjs";
 const sql=postgres(Bun.env.DATABASE_URL,{max:10,idle_timeout:20,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
@@ -15,7 +15,8 @@ const getUser=async req=>{const t=getCookie(req);if(!t)return null;const r=await
 const writeAudit=async(uid,action,type,id,details={})=>sql.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5::jsonb)",[uid,action,type,id,JSON.stringify(details)]);
 
 
-await runMigrations(sql);
+if (Bun.env.ATLAS_RUN_MIGRATIONS === "false") await assertMigrationsCurrent(sql);
+else await runMigrations(sql);
 
 // ATLAS production bundle: deterministic evidence agents and optional local model.
 const PORT = Number(Bun.env.PORT || 8080);
