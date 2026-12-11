@@ -41,6 +41,12 @@ The integration workflow verifies a clean PostgreSQL 16 installation and checks 
 
 The CI integration job runs the worker against local deterministic fixtures and a disposable database. It verifies both successful ingestion and degraded reporting after an HTTP 503. These fixtures are test-only and are not production intelligence.
 
+## J.A.R.V.I.S. command interface
+
+The J.A.R.V.I.S. Railway Function source is version-controlled in `jarvis/index.ts` and built in CI. It provides Internet Archive catalogue and Wayback lookups, live ATLAS evidence retrieval, optional OpenRouter reasoning, and an authenticated gateway to ATLAS APIs. Provider-controlled feed data is inserted with DOM `textContent`, browser write requests reject supplied cross-origin origins, proxy request bodies are bounded, and the AI endpoint applies a per-operator in-memory request limit. The limiter is a best-effort single-process control, not a substitute for provider-side spending limits or shared distributed throttling.
+
+The production Railway Function has not been updated by this repository change. Compare the GitHub candidate with the deployed source and validate it in isolated staging before switching the service to repository-managed builds.
+
 ## Security and release gates
 
 The review branch includes streamed JSON body limits, email verification, session gating, bounded retention, safer HTML rendering, HTTP(S)-only external links, and security response headers. Static and integration tests do not replace browser security testing, a production-equivalent Railway build, live backup/restore validation, external provider verification, or South African legal/POPIA review.
