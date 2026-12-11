@@ -17,7 +17,7 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 - The Railway production project has five live services and one 500 MB PostgreSQL volume. Its command-centre service has four staged changes; do not accept or deploy that patch as part of staging work.
 - The repository README identifies the candidate branch as review-hardened source, not the source currently running in production.
 - The J.A.R.V.I.S. and monitoring Railway Functions still use inline Bun Function images rather than repository-managed deployments.
-- Cloudflare gateway resources and a verified staging hostname are not yet evidenced as deployed.
+- The `atlas-staging` Cloudflare Worker placeholder and workers.dev hostname have been reported deployed by the operator; the ATLAS application and Hyperdrive binding are not deployed or verified. The current connected token returns HTTP 403 for Hyperdrive and R2 resource access.
 - Cloudflare R2 bucket listing is blocked by the connected API token's missing Workers R2 Storage permissions (HTTP 403). R2 activation is therefore unconfirmed, not assumed disabled.
 - The Cloudflare account currently has no active zones/domains. Do not create or expose an `atlas-public` bucket in phase one; public custom-domain delivery cannot be configured until a domain is active in this account.
 - Mobile is read-only; native authentication, device builds, accessibility and security review remain open.
@@ -35,10 +35,21 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 - Evaluate bucket locks/object retention for backup and archive immutability. Define retention periods and legal holds before enabling irreversible retention settings.
 - Revisit a public delivery bucket only after a domain is active in this Cloudflare account, a publication approval workflow exists, and public exposure has passed security review.
 
+## Neon staging PostgreSQL isolation design
+
+- Provision a separate Neon project for staging. Do not create a staging branch from the production project: Neon documents that child branches clone the parent branch's roles and databases.
+- Create the application login role using SQL in the staging project, not the Neon Console/API role-creation flow or default CLI role creation. Neon documents that those managed creation paths grant `neon_superuser` membership by default; SQL-created roles are not automatically granted that membership.
+- Grant the staging login only the required privileges on the staging database and required schema objects. Revoke broad `CONNECT` access from `PUBLIC` on any additional non-template application database in the staging project, then grant `CONNECT` only on the staging database.
+- Keep the staging project hostname, database, role and password independent from production. Do not import production role definitions or credentials.
+- The read-only Worker probe at `/_internal/staging/db-isolation` checks server identity, current role/database, inherited role memberships and all connectable non-template databases. It returns `PASS` only when there are no inherited roles and the current database is the only connectable application database. PostgreSQL system template databases are excluded from the database-count assertion.
+- Before deploying the probe, set a high-entropy `ATLAS_STAGING_CHECK_TOKEN` using `npx wrangler secret put ATLAS_STAGING_CHECK_TOKEN --config cloudflare/wrangler.staging-connectivity.jsonc`; never commit or share its value. The probe never returns the database connection string and performs no writes.
+- Replace the Wrangler Hyperdrive ID placeholder only with the config ID for the separately provisioned staging project. Do not deploy while the placeholder remains.
+
 ## Gate 1 — isolated infrastructure
 
 - [ ] Dedicated staging compute provisioned.
-- [ ] Dedicated staging PostgreSQL provisioned, with no production peering or credentials.
+- [ ] Dedicated staging PostgreSQL project provisioned, with an independently created least-privilege SQL login role and no production peering or credentials.
+- [ ] Authenticated read-only Hyperdrive isolation probe returns PASS for role membership and connectable database assertions.
 - [ ] Dedicated private staging object storage provisioned with least-privilege access.
 - [ ] Staging secrets stored in platform secret manager; no secrets in Git.
 - [ ] Staging origin and hostname verified over HTTPS.
