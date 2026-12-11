@@ -158,7 +158,7 @@ export default {
       });
     } catch (error) {
       const tooLarge = String(error).includes("2 MiB edge limit");
-      console.log(JSON.stringify({
+      console.error(JSON.stringify({
         event: "atlas_edge_error",
         requestId,
         method: request.method,
