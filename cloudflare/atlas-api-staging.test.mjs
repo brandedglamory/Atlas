@@ -45,6 +45,36 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(body.items[0].coordinates.latitude, -33.9);
   });
 
+  test("transient upstream 503 is retried and recovers without fixture data", async () => {
+    let attempts = 0;
+    globalThis.fetch = async () => {
+      attempts += 1;
+      if (attempts === 1) return new Response("temporarily unavailable", { status: 503 });
+      return new Response(JSON.stringify({ events: [] }), { status: 200 });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(attempts, 2);
+    assert.equal(body.provider, "NASA EONET");
+    assert.deepEqual(body.items, []);
+  });
+
+  test("persistent upstream 503 reports its status after bounded retries", async () => {
+    let attempts = 0;
+    globalThis.fetch = async () => {
+      attempts += 1;
+      return new Response("temporarily unavailable", { status: 503 });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(attempts, 3);
+    assert.equal(body.status, "unavailable");
+    assert.equal(body.reason, "upstream_http_error");
+    assert.equal(body.upstreamStatus, 503);
+  });
+
   test("upstream failures are reported as unavailable, never as empty success", async () => {
     globalThis.fetch = async () => new Response("unavailable", { status: 503 });
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
