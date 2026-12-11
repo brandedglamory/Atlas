@@ -31,7 +31,7 @@ Optional:
 
 ## Database migrations
 
-The application uses an advisory-lock-protected, transactional migration runner. Migration versions 1–4 cover the baseline schema, monitoring telemetry, email verification, and retention indexes. The runner records applied versions in `schema_migrations`.
+The application uses an advisory-lock-protected, transactional migration runner. Migration versions 1–5 cover the baseline schema, monitoring telemetry, email verification, retention indexes, and agent-job leases. The runner records applied versions in `schema_migrations`.\n\nFor isolated staging, apply schema changes through the manual GitHub Actions migration workflow using the dedicated `atlas_owner` migration credential. The application runtime must use the restricted `atlas_worker` credential with `ATLAS_RUN_MIGRATIONS=false`; startup then verifies that the migration ledger is current and fails closed if it is not. The migration workflow grants only the table/sequence DML privileges required by the application and sets matching default privileges for future objects. Never give the runtime role schema CREATE or migration-owner credentials.
 
 The integration workflow verifies a clean PostgreSQL 16 installation and checks the recorded migration versions. Do not connect this branch to a production database until a separate staging environment, restorable backup, migration review, and deployment plan are approved.
 
