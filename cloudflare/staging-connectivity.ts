@@ -60,8 +60,8 @@ export default {
     try {
       const identityRows = await sql`
         SELECT
-          current_user AS current_user,
-          current_database() AS current_database,
+          current_user AS active_role,
+          current_database() AS active_database,
           version() AS server_version,
           inet_server_addr()::text AS server_address
       `;
@@ -82,8 +82,8 @@ export default {
 
       const row = identityRows[0];
       const identity = {
-        currentUser: row.current_user,
-        currentDatabase: row.current_database,
+        currentUser: row.active_role,
+        currentDatabase: row.active_database,
         serverVersion: row.server_version,
         serverAddress: row.server_address,
       };
