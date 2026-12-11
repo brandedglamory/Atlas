@@ -1,14 +1,55 @@
 # ATLAS — Global Intelligence & Systems Command Platform
 
-This recovery branch contains the exact deployed ATLAS application source retrieved from Railway production on 2026-12-11.
+This branch combines the ATLAS source recovered read-only from Railway with review-only hardening and test changes. It is **not** the source currently running in production and is not approved for deployment.
 
-## Recovery notes
+## Runtime and reproducible install
+
 - Runtime: Bun 1.4.4
 - Entry point: `src/index.ts`
 - Database driver: `postgres`
-- Production service was not modified by this recovery operation.
-- This is a source-recovery snapshot, not a verified reproducible build. Validate dependencies, environment variables, database migrations, routes, authentication, and tests before connecting it to any deployment.
-- Never commit secrets or production environment values.
+- Dependency lock: `bun.lock`
+- Install: `bun install --frozen-lockfile`
+- Start: `bun run start`
+- Tests: `npm test` (Node.js 22); Cloudflare edge tests: `bun test cloudflare/worker.test.mjs`
+- CI compiles the application, monitoring worker and Cloudflare gateway with Bun 1.4.4; runs 48 Node tests and 9 Cloudflare Bun tests; and starts the app/worker against disposable PostgreSQL 16 with local USGS/EONET fixtures and an email stub.
 
-## Local start
-Install dependencies with Bun, set required environment variables (including `DATABASE_URL`), then run `bun run start`.
+## Application configuration
+
+Required for a live application:
+- `DATABASE_URL`: PostgreSQL connection string; production connections require TLS.
+- `RESEND_API_KEY`: Resend API credential used for verification email.
+- `ATLAS_FROM_EMAIL`: verified sender identity configured in Resend.
+- `ATLAS_PUBLIC_URL`: public HTTPS origin used to build verification links.
+- `ATLAS_BOOTSTRAP_SECRET`: one-time secret used to create the first administrator account.
+
+Optional:
+- `OLLAMA_BASE_URL` and `OLLAMA_MODEL` for the optional local model integration.
+- `ATLAS_CUSTOM_DOMAIN` for a verified custom hostname.
+- `RAILWAY_REPLICA_REGION` is supplied by Railway.
+
+`ATLAS_TEST_MODE=true` is reserved for isolated integration tests. It disables PostgreSQL TLS only for the disposable local test database and permits local fixture URLs. Never set it in production.
+
+## Database migrations
+
+The application uses an advisory-lock-protected, transactional migration runner. Migration versions 1–4 cover the baseline schema, monitoring telemetry, email verification, and retention indexes. The runner records applied versions in `schema_migrations`.
+
+The integration workflow verifies a clean PostgreSQL 16 installation and checks the recorded migration versions. Do not connect this branch to a production database until a separate staging environment, restorable backup, migration review, and deployment plan are approved.
+
+## Monitoring worker
+
+`workers/atlas-monitor-worker.ts` validates USGS GeoJSON and NASA EONET responses before writing intelligence records. It records provider checks and distinguishes an empty valid feed from unavailable, malformed, or rejected responses. User-configured HTTPS endpoint checks use DNS-pinned connections, strict address filtering, hostname TLS verification, no redirects, and a response-size limit.
+
+The CI integration job runs the worker against local deterministic fixtures and a disposable database. It verifies both successful ingestion and degraded reporting after an HTTP 503. These fixtures are test-only and are not production intelligence.
+
+## Security and release gates
+
+The review branch includes streamed JSON body limits, email verification, session gating, bounded retention, safer HTML rendering, HTTP(S)-only external links, and security response headers. Static and integration tests do not replace browser security testing, a production-equivalent Railway build, live backup/restore validation, external provider verification, or South African legal/POPIA review.
+
+The launch-readiness endpoint deliberately keeps incomplete controls blocked. Do not set readiness flags merely to clear the dashboard.
+
+## Production safety
+
+- No production deployment, merge, database migration, DNS change, Cloudflare resource creation, or traffic switch has been performed by this review.
+- Railway's current inline Bun Function image and start-command packaging still need to be reproduced in isolated staging.
+- The current staged Railway source patch is not approved to commit; inspect and replace it only after a verified release artifact exists.
+- Do not commit API keys, passwords, tokens, production database URLs, or backup credentials.

@@ -1,0 +1,62 @@
+export const migrations = [
+  { version: 1, name: "initial_atlas_schema", statements: [
+  "CREATE TABLE IF NOT EXISTS users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),email text NOT NULL UNIQUE,display_name text NOT NULL,password_hash text NOT NULL,role text NOT NULL DEFAULT 'analyst' CHECK(role IN ('admin','analyst','viewer')),disabled boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now())",
+  "CREATE TABLE IF NOT EXISTS sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash text NOT NULL UNIQUE,created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at)",
+  "CREATE TABLE IF NOT EXISTS audit_events(id bigserial PRIMARY KEY,user_id uuid REFERENCES users(id) ON DELETE SET NULL,action text NOT NULL,entity_type text,entity_id text,details jsonb NOT NULL DEFAULT '{}'::jsonb,created_at timestamptz NOT NULL DEFAULT now())",
+  "CREATE INDEX IF NOT EXISTS audit_created_idx ON audit_events(created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS watchlists(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,name text NOT NULL,query text NOT NULL,kind text NOT NULL CHECK(kind IN ('news','earthquake')),created_at timestamptz NOT NULL DEFAULT now())",
+  "CREATE INDEX IF NOT EXISTS watchlists_user_idx ON watchlists(user_id,created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS agent_jobs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,agent text NOT NULL CHECK(agent IN ('research','analysis','monitoring','knowledge')),prompt text NOT NULL,status text NOT NULL DEFAULT 'queued',result jsonb,created_at timestamptz NOT NULL DEFAULT now(),completed_at timestamptz)",
+  "CREATE INDEX IF NOT EXISTS agent_jobs_user_idx ON agent_jobs(user_id,created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS source_checks(id bigserial PRIMARY KEY,source_key text NOT NULL,ok boolean NOT NULL,checked_at timestamptz NOT NULL DEFAULT now(),latency_ms integer,detail text)",
+  "CREATE TABLE IF NOT EXISTS endpoint_monitors(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,name text NOT NULL,url text NOT NULL,created_at timestamptz NOT NULL DEFAULT now())",
+  "CREATE INDEX IF NOT EXISTS endpoint_monitors_user_idx ON endpoint_monitors(user_id,created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS endpoint_monitor_checks(id bigserial PRIMARY KEY,monitor_id uuid NOT NULL REFERENCES endpoint_monitors(id) ON DELETE CASCADE,checked_at timestamptz NOT NULL DEFAULT now(),status_code integer,ok boolean NOT NULL,latency_ms integer,detail text)",
+  "CREATE INDEX IF NOT EXISTS endpoint_monitor_checks_idx ON endpoint_monitor_checks(monitor_id,checked_at DESC)",
+  "CREATE TABLE IF NOT EXISTS auth_rate_limits(rate_key text PRIMARY KEY,window_start timestamptz NOT NULL,attempts integer NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS watchlist_alerts(id bigserial PRIMARY KEY,watchlist_id uuid NOT NULL REFERENCES watchlists(id) ON DELETE CASCADE,source_ref text NOT NULL,title text NOT NULL,url text,summary text,published_at timestamptz,detected_at timestamptz NOT NULL DEFAULT now(),UNIQUE(watchlist_id,source_ref))",
+  "CREATE INDEX IF NOT EXISTS watchlist_alerts_date_idx ON watchlist_alerts(watchlist_id,detected_at DESC)",
+  "ALTER TABLE agent_jobs DROP CONSTRAINT IF EXISTS agent_jobs_agent_check",
+  "ALTER TABLE agent_jobs ADD CONSTRAINT agent_jobs_agent_check CHECK(agent IN ('research','analysis','monitoring','knowledge','orchestrator'))",
+  "CREATE TABLE IF NOT EXISTS knowledge_nodes(id text PRIMARY KEY,type text NOT NULL,label text NOT NULL,properties jsonb NOT NULL DEFAULT '{}'::jsonb,source_url text,observed_at timestamptz NOT NULL DEFAULT now())",
+  "CREATE INDEX IF NOT EXISTS knowledge_nodes_type_idx ON knowledge_nodes(type,observed_at DESC)",
+  "CREATE TABLE IF NOT EXISTS knowledge_edges(id bigserial PRIMARY KEY,from_id text NOT NULL,to_id text NOT NULL,relation text NOT NULL,source_url text,observed_at timestamptz NOT NULL DEFAULT now(),UNIQUE(from_id,to_id,relation))",
+  "CREATE INDEX IF NOT EXISTS knowledge_edges_from_idx ON knowledge_edges(from_id)",
+  "CREATE INDEX IF NOT EXISTS knowledge_edges_to_idx ON knowledge_edges(to_id)"
+] },
+  { version: 2, name: "monitoring_source_telemetry", statements: [
+  "CREATE TABLE IF NOT EXISTS backup_runs (id bigserial PRIMARY KEY,object_key text NOT NULL UNIQUE,created_at timestamptz NOT NULL DEFAULT now(),bytes bigint NOT NULL,status text NOT NULL,detail text)",
+  "CREATE INDEX IF NOT EXISTS backup_runs_status_created_idx ON backup_runs(status,created_at DESC)",
+  "CREATE INDEX IF NOT EXISTS source_checks_source_checked_idx ON source_checks(source_key,checked_at DESC)",
+  "CREATE INDEX IF NOT EXISTS source_checks_checked_at_idx ON source_checks(checked_at DESC)"
+] },
+  { version: 3, name: "email_verification", statements: [
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false",
+  "UPDATE users SET email_verified = true WHERE email_verified = false AND created_at < now()",
+  "CREATE TABLE IF NOT EXISTS email_verification_tokens (id bigserial PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash text NOT NULL UNIQUE,created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS email_verification_tokens_user_idx ON email_verification_tokens(user_id,expires_at DESC)",
+  "CREATE INDEX IF NOT EXISTS email_verification_tokens_expiry_idx ON email_verification_tokens(expires_at)"
+] }
+,
+  { version: 4, name: "retention_query_indexes", statements: [
+  "CREATE INDEX IF NOT EXISTS auth_rate_limits_window_idx ON auth_rate_limits(window_start)",
+  "CREATE INDEX IF NOT EXISTS endpoint_monitor_checks_checked_idx ON endpoint_monitor_checks(checked_at)",
+  "CREATE INDEX IF NOT EXISTS watchlist_alerts_detected_idx ON watchlist_alerts(detected_at)",
+  "CREATE INDEX IF NOT EXISTS agent_jobs_created_idx ON agent_jobs(created_at)",
+  "CREATE INDEX IF NOT EXISTS knowledge_nodes_observed_idx ON knowledge_nodes(observed_at)",
+  "CREATE INDEX IF NOT EXISTS knowledge_edges_observed_idx ON knowledge_edges(observed_at)"
+] }];
+
+export async function runMigrations(sql) {
+  await sql.unsafe("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
+  await sql.begin(async tx => {
+    await tx.unsafe("SELECT pg_advisory_xact_lock(7182242)");
+    for (const migration of migrations) {
+      const existing = await tx.unsafe("SELECT version FROM schema_migrations WHERE version=$1", [migration.version]);
+      if (existing.length) continue;
+      for (const statement of migration.statements) await tx.unsafe(statement);
+      await tx.unsafe("INSERT INTO schema_migrations(version,name) VALUES($1,$2)", [migration.version, migration.name]);
+    }
+  });
+}
