@@ -94,7 +94,7 @@ export default {
       };
       const verdict = evaluateStagingIsolation({
         identity,
-        roleAttributes: roleRows[0] || {},
+        roleAttributes: roleRows[0] || null,
         memberships: membershipRows.map((item) => item.rolname),
         connectableDatabases: databaseRows.map((item) => item.datname),
       });
@@ -105,7 +105,7 @@ export default {
         checkedAt: new Date().toISOString(),
         identity,
         checks: verdict.checks,
-        roleAttributes: roleRows[0] || {},
+        roleAttributes: roleRows[0] || null,
         inheritedRoles: verdict.inheritedRoles,
         connectableDatabases: verdict.connectableDatabases,
         currentDatabase: verdict.currentDatabase,
