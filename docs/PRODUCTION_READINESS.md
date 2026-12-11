@@ -50,12 +50,12 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 ## Gate 1 — isolated infrastructure
 
 - [x] Dedicated Cloudflare staging Worker provisioned and deployed; Railway `ATLAS-staging` remains empty because of the previously observed free-plan resource limit.
-- [ ] Dedicated staging PostgreSQL project provisioned, with an independently created least-privilege SQL login role and no production peering or credentials.
+- [x] Dedicated staging PostgreSQL project provisioned, with an independently created least-privilege SQL login role and no production peering or credentials.
 - [ ] Authenticated read-only Hyperdrive isolation probe returns PASS for role membership and connectable application database assertions.
 - [ ] Dedicated private staging object storage provisioned with least-privilege access.
 - [ ] Staging secrets stored in platform secret manager; no secrets in Git.
-- [ ] Staging origin and hostname verified over HTTPS.
-- [ ] Production and staging resource IDs, origins, databases and credentials documented as distinct.
+- [x] Staging origin and hostname verified over HTTPS via the deployed Worker health check; authenticated database connectivity remains a separate open gate.
+- [x] Production and staging resource IDs, origins, databases and credentials documented as distinct.
 - [ ] Resource limits, billing and backup retention reviewed.
 
 Evidence: resource inventory, redacted configuration, TLS checks, and isolation test results.
