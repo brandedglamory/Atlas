@@ -1,0 +1,45 @@
+import { test, describe } from "bun:test";
+import assert from "node:assert/strict";
+import worker from "./atlas-staging-ingest.ts";
+
+describe("ATLAS isolated staging ingestion worker", () => {
+  test("health endpoint identifies staging without claiming database readiness", async () => {
+    const response = await worker.fetch(new Request("https://ingest.test/healthz"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      status: "ok", service: "ATLAS isolated staging ingestion", environment: "staging"
+    });
+    assert.ok(response.headers.get("x-request-id"));
+  });
+
+  test("ingestion endpoint rejects GET", async () => {
+    const response = await worker.fetch(new Request("https://ingest.test/run"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 405);
+  });
+
+  test("ingestion endpoint rejects missing bearer token before database access", async () => {
+    const response = await worker.fetch(new Request("https://ingest.test/run", { method: "POST" }), {
+      ATLAS_ENV: "staging", ATLAS_INGEST_TOKEN: "a".repeat(48)
+    });
+    assert.equal(response.status, 401);
+  });
+
+  test("ingestion endpoint rejects short configured tokens", async () => {
+    const response = await worker.fetch(new Request("https://ingest.test/run", {
+      method: "POST", headers: { authorization: "Bearer short" }
+    }), { ATLAS_ENV: "staging", ATLAS_INGEST_TOKEN: "short" });
+    assert.equal(response.status, 401);
+  });
+
+  test("worker refuses non-staging environment before source or database access", async () => {
+    const response = await worker.fetch(new Request("https://ingest.test/run", {
+      method: "POST", headers: { authorization: "Bearer " + "a".repeat(48) }
+    }), { ATLAS_ENV: "production", ATLAS_INGEST_TOKEN: "a".repeat(48) });
+    assert.equal(response.status, 503);
+  });
+
+  test("unknown routes return 404", async () => {
+    const response = await worker.fetch(new Request("https://ingest.test/unknown"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 404);
+  });
+});
