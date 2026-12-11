@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { migrations, runMigrations } from "../src/migrations.mjs";
+import { assertMigrationsCurrent, migrations, runMigrations } from "../src/migrations.mjs";
 
 function fakeDatabase() {
   const applied = new Map();
@@ -88,4 +88,24 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
     const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=,])\s*/g, "$1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
     assert.deepEqual(migration.statements.map(normalize), statements.map(normalize), `Migration ${migration.version} SQL drift`);
   }
+});
+
+
+test("least-privilege runtime verifies the migration version without attempting DDL", async () => {
+  const db = fakeDatabase();
+  await runMigrations(db);
+  const result = await assertMigrationsCurrent({
+    async unsafe(query) {
+      assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
+      return [{ version: 5 }];
+    }
+  });
+  assert.deepEqual(result, { appliedVersion: 5, expectedVersion: 5 });
+});
+
+test("least-privilege runtime fails closed when migrations are behind", async () => {
+  await assert.rejects(
+    assertMigrationsCurrent({ async unsafe() { return [{ version: 4 }]; } }),
+    /expected version 5, found 4/
+  );
 });
