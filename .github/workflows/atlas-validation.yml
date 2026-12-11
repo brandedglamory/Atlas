@@ -46,8 +46,12 @@ jobs:
         run: bun build jarvis/index.ts --target=bun --outdir /tmp/jarvis-build
       - name: Test Cloudflare edge gateway
         run: bun test cloudflare/worker.test.mjs
+      - name: Test staging database isolation verdict
+        run: node --test tests/staging-db-isolation.test.mjs
       - name: Compile Cloudflare edge gateway without deploying
         run: bun build cloudflare/worker.ts --target=browser --outdir /tmp/atlas-edge-build
+      - name: Compile staging Hyperdrive probe without deploying
+        run: bun build cloudflare/staging-connectivity.ts --target=browser --external postgres --outdir /tmp/atlas-staging-probe-build
 
   app-integration:
     needs: ingestion-validation
