@@ -29,6 +29,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Verify staging API tests
         run: bun test cloudflare/atlas-api-staging.test.mjs
+      - name: Dry-run staging API deployment
+        run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-api-staging.jsonc --dry-run --outdir /tmp/atlas-api-staging-build
       - name: Deploy isolated API Worker
         run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-api-staging.jsonc
         env:
