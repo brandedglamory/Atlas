@@ -140,27 +140,15 @@ async function ingest(env: Env, requestId: string) {
         throw new Error("staging_identity_schema_or_write_grant_check_failed");
       }
 
-      let nodes = 0;
-      let edges = 0;
+      const nodeRows = new Map<string, { id: string; type: string; label: string; properties: unknown; source_url: string }>();
+      const edgeRows = new Map<string, { from_id: string; to_id: string; relation: string; source_url: string }>();
       const putNode = async (id: string, type: string, label: string, properties: unknown, sourceUrl: string) => {
-        await tx`
-          INSERT INTO knowledge_nodes (id, type, label, properties, source_url)
-          VALUES (${id}, ${type}, ${label}, ${JSON.stringify(properties)}::jsonb, ${sourceUrl})
-          ON CONFLICT (id) DO UPDATE SET
-            type = EXCLUDED.type, label = EXCLUDED.label,
-            properties = EXCLUDED.properties, source_url = EXCLUDED.source_url,
-            observed_at = now()
-        `;
-        nodes++;
+        nodeRows.set(id, { id, type, label, properties, source_url: sourceUrl });
       };
       const putEdge = async (from: string, to: string, relation: string, sourceUrl: string) => {
-        await tx`
-          INSERT INTO knowledge_edges (from_id, to_id, relation, source_url)
-          VALUES (${from}, ${to}, ${relation}, ${sourceUrl})
-          ON CONFLICT (from_id, to_id, relation) DO UPDATE SET
-            source_url = EXCLUDED.source_url, observed_at = now()
-        `;
-        edges++;
+        edgeRows.set(from + "\\u0000" + to + "\\u0000" + relation, {
+          from_id: from, to_id: to, relation, source_url: sourceUrl
+        });
       };
 
       if (usgs) {
@@ -196,6 +184,35 @@ async function ingest(env: Env, requestId: string) {
           await putEdge("source:nasa-eonet", "eonet:" + event.id, "reported-by", EONET_URL);
         }
       }
+
+      // Batch all graph upserts into two parameterized SQL statements.
+      // This avoids hundreds of sequential round trips on the first ingestion.
+      const nodeBatch = [...nodeRows.values()];
+      const edgeBatch = [...edgeRows.values()];
+      if (nodeBatch.length) {
+        await tx`
+          INSERT INTO knowledge_nodes (id, type, label, properties, source_url)
+          SELECT x.id, x.type, x.label, x.properties, x.source_url
+          FROM jsonb_to_recordset(${JSON.stringify(nodeBatch)}::jsonb)
+            AS x(id text, type text, label text, properties jsonb, source_url text)
+          ON CONFLICT (id) DO UPDATE SET
+            type = EXCLUDED.type, label = EXCLUDED.label,
+            properties = EXCLUDED.properties, source_url = EXCLUDED.source_url,
+            observed_at = now()
+        `;
+      }
+      if (edgeBatch.length) {
+        await tx`
+          INSERT INTO knowledge_edges (from_id, to_id, relation, source_url)
+          SELECT x.from_id, x.to_id, x.relation, x.source_url
+          FROM jsonb_to_recordset(${JSON.stringify(edgeBatch)}::jsonb)
+            AS x(from_id text, to_id text, relation text, source_url text)
+          ON CONFLICT (from_id, to_id, relation) DO UPDATE SET
+            source_url = EXCLUDED.source_url, observed_at = now()
+        `;
+      }
+      const nodes = nodeBatch.length;
+      const edges = edgeBatch.length;
 
       // Persist provider outcomes and a run-level audit event in the same
       // transaction as graph writes so the audit trail cannot claim a
