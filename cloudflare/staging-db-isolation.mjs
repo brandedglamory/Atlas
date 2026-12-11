@@ -9,7 +9,9 @@ export function evaluateStagingIsolation({ identity, roleAttributes = {}, member
   const databases = [...new Set(connectableDatabases)].sort();
   const identityMatches = Boolean(identity.currentUser && identity.currentDatabase);
   const noInheritedRoles = inheritedRoles.length === 0;
-  const leastPrivilegeRole = !roleAttributes.rolsuper && !roleAttributes.rolcreaterole && !roleAttributes.rolcreatedb && !roleAttributes.rolbypassrls;
+  const roleFlags = ["rolsuper", "rolcreaterole", "rolcreatedb", "rolbypassrls"];
+  const leastPrivilegeRole = Boolean(roleAttributes)
+    && roleFlags.every((flag) => roleAttributes[flag] === false);
   const exactlyOneDatabase = databases.length === 1;
   const currentDatabaseOnly = exactlyOneDatabase && databases[0] === identity.currentDatabase;
 
