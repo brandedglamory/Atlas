@@ -105,14 +105,16 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
       last_success_at: "2026-12-14T00:00:00Z",
       artifact_ref: "ci://atlas/adapter-contract-test",
     },
-    reviewer_approval: {
+  };
+  const trustedApproval = {
+    reviewerApproval: {
       approved: true,
       reviewed_at: "2026-12-14T00:00:00Z",
       reviewer: "atlas-security-review",
     },
   };
 
-  const accepted = validateAdapterRegistration(registration, registry);
+  const accepted = validateAdapterRegistration(registration, registry, trustedApproval);
   assert.deepEqual(accepted, { valid: true, stagingEligible: true, errors: [] });
 
   const cases = [
@@ -123,22 +125,36 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
     ["execute capability", (value) => { value.capabilities[0].access = "execute"; }],
     ["missing human approval", (value) => { value.human_approval_required = false; }],
     ["failed contract test", (value) => { value.contract_test.status = "failed"; }],
-    ["unapproved reviewer gate", (value) => { value.reviewer_approval.approved = false; }],
     ["invalid health timestamp", (value) => { value.health.observed_at = "yesterday"; }],
   ];
 
   for (const [label, mutate] of cases) {
     const candidate = structuredClone(registration);
     mutate(candidate);
-    const result = validateAdapterRegistration(candidate, registry);
+    const result = validateAdapterRegistration(candidate, registry, trustedApproval);
     assert.equal(result.valid, false, label);
     assert.equal(result.stagingEligible, false, label);
     assert.ok(result.errors.length > 0, label);
   }
 
+  const forgedApproval = structuredClone(registration);
+  forgedApproval.reviewer_approval = {
+    approved: true,
+    reviewed_at: "2026-12-14T00:00:00Z",
+    reviewer: "attacker-controlled-payload",
+  };
+  const forgedResult = validateAdapterRegistration(forgedApproval, registry);
+  assert.equal(forgedResult.valid, false, "client-supplied approval cannot authorize staging");
+  assert.equal(forgedResult.stagingEligible, false);
+
+  const deniedApproval = validateAdapterRegistration(registration, registry, {
+    reviewerApproval: { approved: false, reviewed_at: "2026-12-14T00:00:00Z", reviewer: "admin" },
+  });
+  assert.equal(deniedApproval.valid, false, "unapproved trusted context must fail closed");
+
   const unavailable = structuredClone(registration);
   unavailable.health.state = "unavailable";
-  const unavailableResult = validateAdapterRegistration(unavailable, registry);
+  const unavailableResult = validateAdapterRegistration(unavailable, registry, trustedApproval);
   assert.equal(unavailableResult.valid, true);
   assert.equal(unavailableResult.stagingEligible, false);
 });
