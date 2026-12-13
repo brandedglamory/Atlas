@@ -145,9 +145,9 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
     reviewer: "attacker-controlled-payload",
   };
   const forgedResult = validateAdapterRegistration(forgedApproval, registry);
-  assert.equal(forgedResult.valid, true, "candidate metadata can be submitted for review");
+  assert.equal(forgedResult.valid, false, "client-supplied approval fields are not part of the registration contract");
   assert.equal(forgedResult.stagingEligible, false, "client-supplied approval cannot authorize staging");
-  assert.ok(forgedResult.approvalErrors.length > 0);
+  assert.ok(forgedResult.errors.some(error => error.includes("unsupported field")));
 
   const deniedApproval = validateAdapterRegistration(registration, registry, {
     reviewerApproval: { approved: false, reviewed_at: "2026-12-14T00:00:00Z", reviewer: "admin" },
