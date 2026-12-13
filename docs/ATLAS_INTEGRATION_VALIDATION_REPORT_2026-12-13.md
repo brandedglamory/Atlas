@@ -78,3 +78,14 @@ After adding the Vantage-ARS governance/log-exposure addendum to the registry, t
 - Follow-up [49170177350](https://github.com/brandedglamory/Atlas/actions/runs/49170177350): all three jobs passed.
 - Node suite: **100 passed, 0 failed**; database-isolation suite: **7 passed, 0 failed**; disposable PostgreSQL app integration: **2 passed, 0 failed**.
 
+
+## Fail-closed adapter contract validation
+
+The read-only adapter metadata validator and its negative-case tests were added on the isolated integration branch. The first CI attempt caught an over-escaped ISO timestamp regular expression; it was corrected before the passing run. Validation run [49178111708](https://github.com/brandedglamory/Atlas/actions/runs/49178111708) completed all three jobs successfully:
+- Node test suite: **101 passed, 0 failed**, including the adapter contract validator positive/negative cases.
+- Staging database-isolation suite: **7 passed, 0 failed**.
+- Disposable-PostgreSQL app integration: passed.
+- Mobile dependency compatibility, typecheck and API contract tests: passed.
+- Application/worker compilation and Cloudflare staging dry-run bundles: passed.
+
+The workflow did not deploy, migrate or contact upstream services. The validator is metadata-only and is not yet wired to a live adapter registration endpoint.
