@@ -62,7 +62,7 @@ test("ATLAS command console renders the authenticated reviewed integration regis
   assert.match(source, /Pinned source/);
   assert.match(source, /Review notes/);
   assert.match(source, /noopener noreferrer/);
-  assert.ok(source.includes('replace("</footer>","</footer>"+archivePanelHtml+integrationPanelHtml)'));
+  assert.ok(source.includes('replace("</footer>","</footer>"+archivePanelHtml+integrationPanelHtml+registrationPanelHtml)'));
 });
 
 
@@ -170,9 +170,11 @@ test("governed adapter registration UI parses and uses safe DOM sinks", async ()
   assert.match(source, /registrationPanelHtml/);
   assert.match(source, /atlasRegistrationRefresh/);
   assert.match(source, /atlasRegistrationSend/);
-  const match = source.match(/const registrationScript=(.*?);\\nconst enhancedHtml6=/s);
-  assert.ok(match, "registration script JSON string is present");
-  const script = JSON.parse(match[1]);
+  const marker = "const registrationScript=";
+  const start = source.indexOf(marker);
+  const end = source.indexOf(";\\nconst enhancedHtml6=", start);
+  assert.ok(start >= 0 && end > start, "registration script JSON string is present");
+  const script = JSON.parse(source.slice(start + marker.length, end));
   assert.doesNotThrow(() => new Function(script));
   assert.match(script, /\/api\/integrations\/registrations/);
   assert.match(script, /Approve staging metadata/);
