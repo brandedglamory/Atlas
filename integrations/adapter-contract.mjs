@@ -2,7 +2,7 @@
  * Fail-closed validation for ATLAS read-only service adapter registrations.
  * This module validates metadata only. It never connects to or invokes a service.
  */
-const ISO_TIMESTAMP = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/;
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const SHA = /^[a-f0-9]{40}$/;
 const ACCESS = new Set(["read", "write", "execute"]);
 const HEALTH = new Set(["operational", "degraded", "unavailable", "blocked"]);
