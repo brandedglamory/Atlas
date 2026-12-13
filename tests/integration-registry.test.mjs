@@ -75,3 +75,70 @@ test("integration registry inline script parses and avoids HTML injection sinks"
   assert.doesNotThrow(() => new Function(script));
   assert.doesNotMatch(script, /\.innerHTML\s*=/);
 });
+
+
+test("adapter contract validator accepts only pinned, approved, read-only staging registrations", async () => {
+  const { validateAdapterRegistration } = await import("../integrations/adapter-contract.mjs");
+  const source = registry.repositories[0];
+  const registration = {
+    service_id: "omnis-platform",
+    contract_version: "1.0",
+    source: { repository: source.full_name, commit: source.snapshot_commit },
+    environment: "staging",
+    audience: "atlas-staging",
+    health: {
+      state: "operational",
+      observed_at: "2026-12-14T00:00:00Z",
+      evidence_source: "staging-contract-test",
+    },
+    capabilities: [{ name: "catalog.read", access: "read" }],
+    data: {
+      classification: "internal",
+      tenant_scope: "server-verified",
+      retention_days: 30,
+      external_processors: [],
+    },
+    required_permissions: ["integration:read"],
+    human_approval_required: true,
+    contract_test: {
+      status: "passed",
+      last_success_at: "2026-12-14T00:00:00Z",
+      artifact_ref: "ci://atlas/adapter-contract-test",
+    },
+    reviewer_approval: {
+      approved: true,
+      reviewed_at: "2026-12-14T00:00:00Z",
+      reviewer: "atlas-security-review",
+    },
+  };
+
+  const accepted = validateAdapterRegistration(registration, registry);
+  assert.deepEqual(accepted, { valid: true, stagingEligible: true, errors: [] });
+
+  const cases = [
+    ["unknown service", (value) => { value.service_id = "unregistered-service"; }],
+    ["unpinned source", (value) => { value.source.commit = "a".repeat(40); }],
+    ["production environment", (value) => { value.environment = "production"; }],
+    ["write capability", (value) => { value.capabilities[0].access = "write"; }],
+    ["execute capability", (value) => { value.capabilities[0].access = "execute"; }],
+    ["missing human approval", (value) => { value.human_approval_required = false; }],
+    ["failed contract test", (value) => { value.contract_test.status = "failed"; }],
+    ["unapproved reviewer gate", (value) => { value.reviewer_approval.approved = false; }],
+    ["invalid health timestamp", (value) => { value.health.observed_at = "yesterday"; }],
+  ];
+
+  for (const [label, mutate] of cases) {
+    const candidate = structuredClone(registration);
+    mutate(candidate);
+    const result = validateAdapterRegistration(candidate, registry);
+    assert.equal(result.valid, false, label);
+    assert.equal(result.stagingEligible, false, label);
+    assert.ok(result.errors.length > 0, label);
+  }
+
+  const unavailable = structuredClone(registration);
+  unavailable.health.state = "unavailable";
+  const unavailableResult = validateAdapterRegistration(unavailable, registry);
+  assert.equal(unavailableResult.valid, true);
+  assert.equal(unavailableResult.stagingEligible, false);
+});
