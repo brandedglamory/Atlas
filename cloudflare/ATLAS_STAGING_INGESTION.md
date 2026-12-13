@@ -6,7 +6,7 @@ This is a separate Worker. It does not reuse the production monitor worker or it
 
 - Manual authenticated `POST /run` only; no cron, queue, public GET trigger or automatic schedule.
 - Fetches live USGS earthquakes and NASA EONET open natural events.
-- Validates provider response shapes and record identity before writes.
+- Validates provider response shapes and record identity before writes. Provider redirects are rejected, JSON content types are enforced, and response bodies are capped at 5 MiB before parsing.
 - Uses stable IDs and PostgreSQL upserts, so repeated runs update existing records rather than duplicate them.
 - Preserves provider URLs, provider event timestamps, categories and coordinates.
 - Does not delete old graph data.
