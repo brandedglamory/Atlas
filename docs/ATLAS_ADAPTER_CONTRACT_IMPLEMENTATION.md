@@ -1,0 +1,33 @@
+# ATLAS adapter contract implementation note
+
+**Status:** implemented as a metadata validator; not connected to live upstream services.  
+**Branch:** `integration/all-projects-omniss-staging`
+
+## Delivered
+
+- `integrations/adapter-contract.mjs` validates adapter registration metadata against the pinned ATLAS integration registry.
+- Only registry-known project IDs and allowlisted upstream repositories are accepted.
+- The upstream commit must match the registry's pinned snapshot.
+- Production environment registrations are rejected.
+- Capabilities must be explicit; the initial contract permits read-only capabilities only and rejects write or execute.
+- Health evidence, data classification, tenant scope, retention, external processors, contract-test evidence and explicit human approval are mandatory.
+- The validator distinguishes a valid registration from staging eligibility. An unavailable or degraded service is not eligible, even if its metadata is otherwise complete.
+
+## Security boundary
+
+The validator performs local metadata checks only. It does not fetch health URLs, contact upstream services, import credentials, invoke AI providers, run upstream code, apply migrations, create service identities, or deploy anything. The `stagingEligible` result is a policy signal, not authorization to invoke or deploy a service.
+
+## Verification
+
+The registry test suite includes positive and negative cases for unknown services, unpinned commits, production environment, write/execute capabilities, missing approval, failed tests and invalid timestamps. CI execution is pending for this commit; no test pass is claimed until the workflow reports success.
+
+## Remaining work before a live adapter
+
+1. Wire the validator into a server-side adapter registration endpoint, with authenticated principal and tenant context.
+2. Add durable registration/audit storage with tenant isolation and append-only evidence.
+3. Implement service-to-service identity and audience-scoped credentials without exposing them to clients.
+4. Add contract tests against an isolated staging service, including cross-tenant denial and timeout/failure behavior.
+5. Review OMNIS migrations and inference-provider egress/privacy before any OMNIS runtime connection.
+6. Require an explicit release approval for each service and capability set.
+
+No production systems, databases, secrets, DNS records or traffic have been changed.
