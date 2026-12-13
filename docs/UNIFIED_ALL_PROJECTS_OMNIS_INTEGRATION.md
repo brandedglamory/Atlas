@@ -55,7 +55,7 @@ The inventory has now received six preliminary static-review tranches plus a sep
 
 The ATLAS home command console now includes an authenticated, searchable registry panel. It reads `GET /api/integrations`, displays each project's disposition and fail-closed execution/exposure flags, and links to the exact pinned upstream source and the corresponding review note. It uses DOM text nodes rather than rendering upstream descriptions as HTML.
 
-The full matrix is [ATLAS unified integration review matrix](ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md); the adapter lifecycle is [ATLAS service adapter contract](ATLAS_SERVICE_ADAPTER_CONTRACT.md). Static review evidence is recorded in the tranche review documents and issues #43–#49.
+The full matrix is [ATLAS unified integration review matrix](ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md); Vantage-ARS controls are supplemented in [the Vantage-ARS control review](ATLAS_VANTAGE_ARS_CONTROL_REVIEW_ADDENDUM.md); the adapter lifecycle is [ATLAS service adapter contract](ATLAS_SERVICE_ADAPTER_CONTRACT.md). Static review evidence is recorded in the tranche review documents and issues #43–#51.
 
 ## Current integration priorities
 
