@@ -24,7 +24,7 @@ function validTimestamp(value) {
  * @param {object} registry Parsed integrations/all-projects.registry.json
  * @returns {{ valid: boolean, stagingEligible: boolean, errors: string[] }}
  */
-export function validateAdapterRegistration(registration, registry) {
+export function validateAdapterRegistration(registration, registry, context = {}) {
   const errors = [];
   const fail = (condition, message) => { if (!condition) errors.push(message); };
 
@@ -108,13 +108,15 @@ export function validateAdapterRegistration(registration, registry) {
     fail(nonEmpty(contractTest.artifact_ref), "contract_test.artifact_ref is required");
   }
 
-  const approval = registration.reviewer_approval;
-  fail(isRecord(approval), "reviewer approval record is required");
+  // Approval must come from trusted server-side context after an admin check.
+  // Never accept reviewer identity or approval claims from the registration payload.
+  const approval = context?.reviewerApproval;
+  fail(isRecord(approval), "trusted server-side reviewer approval context is required");
   if (isRecord(approval)) {
     fail(approval.approved === true, "explicit reviewer approval is required");
     fail(validTimestamp(approval.reviewed_at),
-      "reviewer_approval.reviewed_at must be an ISO-8601 UTC timestamp");
-    fail(nonEmpty(approval.reviewer), "reviewer identity is required");
+      "trusted reviewer approval timestamp must be ISO-8601 UTC");
+    fail(nonEmpty(approval.reviewer), "trusted reviewer identity is required");
   }
 
   const valid = errors.length === 0;
