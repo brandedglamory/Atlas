@@ -68,3 +68,11 @@ Staging infrastructure inspection confirmed:
 The current staging Worker bundle has not yet been replaced with the new registration API. Do not report the API as live until migration 6 is applied and the Worker is updated and health-checked.
 
 Full validation run [49180281538](https://github.com/brandedglamory/Atlas/actions/runs/49180281538) passed all three jobs: Node **101/101**, PostgreSQL isolation **7/7**, app integration **2/2**, and mobile validation/build checks passed. The run used disposable CI infrastructure and did not deploy.
+
+## Registration review interface and stricter contract validation
+
+The ATLAS command console now includes a governed registration panel. Analysts and administrators can submit a complete JSON registration contract; users can see only their own submissions; administrators can inspect the review queue and approve or reject submitted candidates. The interface uses DOM element creation and `textContent`, not HTML injection sinks. Self-approval controls are hidden in the UI and independently rejected by the server.
+
+The validator now bounds identifier lengths, evidence references, retention windows, capabilities, processors and permissions. It rejects query-bearing/credential-like evidence references, duplicate permissions, unknown fields, write/execute capabilities, unpinned source commits and client-supplied reviewer approval.
+
+Run [49180826113](https://github.com/brandedglamory/Atlas/actions/runs/49180826113) passed all jobs: Node **102/102**, PostgreSQL isolation **7/7**, app integration **2/2**, plus mobile and worker/build checks. The app integration uses disposable PostgreSQL and confirms independent approval and transactional audit events. No deployment occurred.
