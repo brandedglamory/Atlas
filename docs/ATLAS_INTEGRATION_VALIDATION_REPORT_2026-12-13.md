@@ -89,3 +89,14 @@ The read-only adapter metadata validator and its negative-case tests were added 
 - Application/worker compilation and Cloudflare staging dry-run bundles: passed.
 
 The workflow did not deploy, migrate or contact upstream services. The validator is metadata-only and is not yet wired to a live adapter registration endpoint.
+
+## Governed integration registration lifecycle validation
+
+Run [49179439202](https://github.com/brandedglamory/Atlas/actions/runs/49179439202) passed all three jobs after adding the registration migration and authenticated API:
+- Node suite: **101 passed, 0 failed**.
+- Database isolation suite: **7 passed, 0 failed**.
+- Disposable PostgreSQL app integration: **2 passed, 0 failed**.
+- Mobile validation: passed.
+- ATLAS and worker builds, Cloudflare tests and Wrangler dry-run bundles: passed.
+
+The app integration verified candidate submission, tenant/user scoping, rejection of credential-like unknown fields, duplicate prevention, self-review denial and independent administrator approval. The approved record remains metadata-only: execution and deployment flags remain false. This validation does not authorize production rollout.
