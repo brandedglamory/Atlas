@@ -52,6 +52,7 @@ The newer repository's duplicate-source audit reports 4,843 same-path imported/r
 ## Current implementation delivered in this branch
 
 - `integrations/all-projects.registry.json`: immutable source references, 27 catalogue entries, the additional Vantage Sentinel candidate, and fail-closed integration flags.
+- `GET /api/integrations`: authenticated, read-only ATLAS API exposing the pinned repository inventory and disabled integration flags; it does not execute or deploy upstream projects.
 - `tests/integration-registry.test.mjs`: checks registry structure, pinned sources, unique project IDs, and disabled execution/deployment.
 - This document: integration domains, trust boundaries, phases, and release gates.
 
