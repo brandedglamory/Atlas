@@ -172,7 +172,7 @@ test("governed adapter registration UI parses and uses safe DOM sinks", async ()
   assert.match(source, /atlasRegistrationSend/);
   const marker = "const registrationScript=";
   const start = source.indexOf(marker);
-  const end = source.indexOf(";\\nconst enhancedHtml6=", start);
+  const end = source.indexOf(";\nconst enhancedHtml6=", start);
   assert.ok(start >= 0 && end > start, "registration script JSON string is present");
   const script = JSON.parse(source.slice(start + marker.length, end));
   assert.doesNotThrow(() => new Function(script));
