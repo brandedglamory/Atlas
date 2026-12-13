@@ -42,3 +42,14 @@ No production systems, databases, secrets, DNS records or traffic have been chan
 - Approval changes only the registration's review status. It does not create a service connection, enable capabilities, deploy code, or grant access to production.
 
 The app integration test now covers unauthenticated submission, viewer isolation, unexpected credential-like fields, duplicate submissions, self-approval denial, independent administrator approval and the fail-closed execution/deployment flags.
+
+## Verified end-to-end result
+
+The complete non-deploying workflow passed on the isolated validation branch in run [49179439202](https://github.com/brandedglamory/Atlas/actions/runs/49179439202):
+- Node suite: **101 passed, 0 failed**, including strict adapter metadata, pinned-source, approval-separation and secret-field rejection cases.
+- PostgreSQL isolation suite: **7 passed, 0 failed**.
+- App integration against disposable PostgreSQL: **2 passed, 0 failed**, including authenticated registration submission, viewer isolation, duplicate rejection, self-approval denial, independent administrator approval and the guarantee that approval leaves execution/deployment disabled.
+- Mobile validation: dependency compatibility, typecheck and API client tests passed.
+- Application, workers and Cloudflare staging bundles passed compilation/dry-run checks.
+
+No production database, production credentials, live upstream service, deployment, migration dispatch, DNS change or traffic switch was used. The CI database was disposable PostgreSQL 16.
