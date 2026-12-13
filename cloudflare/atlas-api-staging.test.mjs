@@ -50,7 +50,7 @@ describe("ATLAS free-tier staging API", () => {
     globalThis.fetch = async () => {
       attempts += 1;
       if (attempts === 1) return new Response("temporarily unavailable", { status: 503 });
-      return new Response(JSON.stringify({ events: [] }), { status: 200 });
+      return new Response(JSON.stringify({ events: [] }), { status: 200, headers: { "content-type": "application/json" } });
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     const body = await response.json();
@@ -141,7 +141,7 @@ describe("ATLAS free-tier staging API", () => {
   test("news results preserve provider and article provenance", async () => {
     globalThis.fetch = async () => new Response(JSON.stringify({
       articles: [{ title: "Source headline", url: "https://example.org/story", domain: "example.org", seendate: "20261211T100000Z", language: "English", sourcecountry: "South Africa" }]
-    }), { status: 200 });
+    }), { status: 200, headers: { "content-type": "application/json" } });
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/news?q=South%20Africa"), { ATLAS_ENV: "staging" });
     const body = await response.json();
     assert.equal(response.status, 200);
