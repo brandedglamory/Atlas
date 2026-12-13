@@ -53,3 +53,18 @@ The complete non-deploying workflow passed on the isolated validation branch in 
 - Application, workers and Cloudflare staging bundles passed compilation/dry-run checks.
 
 No production database, production credentials, live upstream service, deployment, migration dispatch, DNS change or traffic switch was used. The CI database was disposable PostgreSQL 16.
+
+## Transactional audit and staging infrastructure checks
+
+Submission, approval and rejection now write their audit event inside the same PostgreSQL transaction as the registration state change. A failed audit insert therefore rolls back the associated state change. The app integration suite verifies that viewer access to the audit endpoint is denied and that an independent administrator's approval produces both submitted and approved audit events.
+
+Staging infrastructure inspection confirmed:
+- The Cloudflare `atlashyperdrive` configuration points to the isolated Neon `atlas_staging` database in `ATLAS-staging-isolated`.
+- The API and ingestion Workers bind that Hyperdrive config and currently check for `atlas_worker`, database `atlas_staging`, and schema version 5.
+- Query-string redaction is now enabled and read back as true on `atlas-api-staging`, `atlas-staging`, and `atlas-staging-ingest`; logs and traces remain enabled.
+- Migration 6 was verified on a disposable Neon branch and that temporary branch was deleted. The parent staging branch remains at version 5 pending an explicit staging migration release step.
+- Railway `ATLAS-staging` remains empty; Railway rejected service creation because the workspace Free-plan resource provision limit has been reached. Neon branch protection was also unavailable on the current plan.
+
+The current staging Worker bundle has not yet been replaced with the new registration API. Do not report the API as live until migration 6 is applied and the Worker is updated and health-checked.
+
+Full validation run [49180281538](https://github.com/brandedglamory/Atlas/actions/runs/49180281538) passed all three jobs: Node **101/101**, PostgreSQL isolation **7/7**, app integration **2/2**, and mobile validation/build checks passed. The run used disposable CI infrastructure and did not deploy.
