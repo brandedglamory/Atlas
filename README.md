@@ -47,6 +47,17 @@ The J.A.R.V.I.S. Railway Function source is version-controlled in `jarvis/index.
 
 The production Railway Function has not been updated by this repository change. Compare the GitHub candidate with the deployed source and validate it in isolated staging before switching the service to repository-managed builds.
 
+## Unified integrations and project command
+
+The authenticated ATLAS command console includes a searchable integration registry view backed by `GET /api/integrations`. It displays pinned source metadata and reviewed dispositions for the 27 catalogue projects plus the separately tracked Vantage Sentinel component. It does not execute or deploy upstream projects.
+
+- Review matrix: [docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md](docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md)
+- Service adapter contract: [docs/ATLAS_SERVICE_ADAPTER_CONTRACT.md](docs/ATLAS_SERVICE_ADAPTER_CONTRACT.md)
+- Validation evidence: [docs/ATLAS_INTEGRATION_VALIDATION_REPORT_2026-12-13.md](docs/ATLAS_INTEGRATION_VALIDATION_REPORT_2026-12-13.md)
+- Remediation tracker: [ATLAS issues #43–#49](https://github.com/brandedglamory/Atlas/issues)
+
+All upstream project execution, public exposure and automatic deployment remain disabled. Static review dispositions are not production approvals.
+
 ## Security and release gates
 
 The review branch includes streamed JSON body limits, email verification, session gating, bounded retention, safer HTML rendering, HTTP(S)-only external links, and security response headers. Static and integration tests do not replace browser security testing, a production-equivalent Railway build, live backup/restore validation, external provider verification, or South African legal/POPIA review.
