@@ -81,3 +81,8 @@ Native sign-in is intentionally gated: the existing API uses Secure, HttpOnly br
 ### Governed project integration workflow
 
 The authenticated project registry is read-only. Analysts can submit pinned, read-only adapter candidates through `POST /api/integrations/registrations`; each candidate is isolated to its submitter until an administrator reviews it. Administrators can inspect the review queue through `GET /api/integrations/registrations` and approve or reject a submission. A different administrator must approve or reject the original submitter's candidate. Approval is metadata-only and does not enable execution, deployment or production access. The lifecycle and migration are documented in [the adapter implementation note](docs/ATLAS_ADAPTER_CONTRACT_IMPLEMENTATION.md).
+
+
+### Staging release gates
+
+Current verified staging blockers and next actions are tracked in [issue #52](https://github.com/brandedglamory/Atlas/issues/52). Railway `ATLAS-staging` has no application service and the Free-plan resource limit prevented provisioning. The isolated Neon database remains at migration version 5; migration 6 has only been tested on a disposable branch. Cloudflare staging Workers remain on schema version 5. Query-string redaction has been enabled on all three staging Workers. No production resources were changed.
