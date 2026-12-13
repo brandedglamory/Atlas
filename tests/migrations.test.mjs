@@ -76,7 +76,7 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(leases, /ADD COLUMN IF NOT EXISTS started_at timestamptz/);
   assert.match(leases, /agent_jobs_running_started_idx/);
   assert.match(registrations, /CREATE TABLE IF NOT EXISTS integration_registrations/);
-  assert.match(registrations, /UNIQUE\\(user_id,service_id,environment\\)/);
+  assert.match(registrations, /UNIQUE\(user_id,service_id,environment\)/);
   assert.match(registrations, /integration_registrations_status_created_idx/);
 });
 
