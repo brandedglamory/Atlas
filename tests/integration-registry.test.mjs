@@ -77,7 +77,7 @@ test("integration registry inline script parses and avoids HTML injection sinks"
 });
 
 
-test("adapter contract validator accepts only pinned, approved, read-only staging registrations", async () => {
+test("adapter contract validator gates approval on reviewed project disposition", async () => {
   const { validateAdapterRegistration } = await import("../integrations/adapter-contract.mjs");
   const source = registry.repositories[0];
   const registration = {
@@ -114,8 +114,16 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
     },
   };
 
-  const accepted = validateAdapterRegistration(registration, registry, trustedApproval);
-  assert.deepEqual(accepted, { valid: true, stagingEligible: true, errors: [], approvalErrors: [] });
+  const readyRegistry = structuredClone(registry);
+  readyRegistry.projects.find(project => project.id === "omnis-platform").atlas_integration.status = "candidate_ready_for_staging";
+  const accepted = validateAdapterRegistration(registration, readyRegistry, trustedApproval);
+  assert.deepEqual(accepted, {
+    valid: true,
+    stagingEligible: true,
+    errors: [],
+    approvalErrors: [],
+    stagingGateErrors: [],
+  });
 
   const cases = [
     ["unknown service", (value) => { value.service_id = "unregistered-service"; }],
@@ -136,11 +144,21 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
   for (const [label, mutate] of cases) {
     const candidate = structuredClone(registration);
     mutate(candidate);
-    const result = validateAdapterRegistration(candidate, registry, trustedApproval);
+    const result = validateAdapterRegistration(candidate, readyRegistry, trustedApproval);
     assert.equal(result.valid, false, label);
     assert.equal(result.stagingEligible, false, label);
     assert.ok(result.errors.length > 0, label);
   }
+
+  const pendingResult = validateAdapterRegistration(registration, registry, trustedApproval);
+  assert.equal(pendingResult.valid, true, "pending security review can be submitted as a candidate");
+  assert.equal(pendingResult.stagingEligible, false, "pending security review cannot be approved");
+  assert.ok(pendingResult.stagingGateErrors.some(error => error.includes("candidate_ready_for_staging")));
+
+  const quarantinedRegistry = structuredClone(registry);
+  quarantinedRegistry.projects.find(project => project.id === "omnis-platform").atlas_integration.status = "quarantined_do_not_execute";
+  const quarantinedResult = validateAdapterRegistration(registration, quarantinedRegistry, trustedApproval);
+  assert.equal(quarantinedResult.valid, false, "quarantined project dispositions cannot be submitted");
 
   const forgedApproval = structuredClone(registration);
   forgedApproval.reviewer_approval = {
@@ -148,26 +166,25 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
     reviewed_at: "2026-12-14T00:00:00Z",
     reviewer: "attacker-controlled-payload",
   };
-  const forgedResult = validateAdapterRegistration(forgedApproval, registry);
+  const forgedResult = validateAdapterRegistration(forgedApproval, readyRegistry);
   assert.equal(forgedResult.valid, false, "client-supplied approval fields are not part of the registration contract");
-  assert.equal(forgedResult.stagingEligible, false, "client-supplied approval cannot authorize staging");
+  assert.equal(forgedResult.stagingEligible, false);
   assert.ok(forgedResult.errors.some(error => error.includes("unsupported field")));
 
-  const deniedApproval = validateAdapterRegistration(registration, registry, {
+  const deniedApproval = validateAdapterRegistration(registration, readyRegistry, {
     reviewerApproval: { approved: false, reviewed_at: "2026-12-14T00:00:00Z", reviewer: "admin" },
   });
-  assert.equal(deniedApproval.valid, true, "candidate metadata remains structurally valid");
-  assert.equal(deniedApproval.stagingEligible, false, "unapproved trusted context must fail closed");
+  assert.equal(deniedApproval.valid, true);
+  assert.equal(deniedApproval.stagingEligible, false);
   assert.ok(deniedApproval.approvalErrors.length > 0);
 
   const unavailable = structuredClone(registration);
   unavailable.health.state = "unavailable";
-  const unavailableResult = validateAdapterRegistration(unavailable, registry, trustedApproval);
+  const unavailableResult = validateAdapterRegistration(unavailable, readyRegistry, trustedApproval);
   assert.equal(unavailableResult.valid, true);
   assert.equal(unavailableResult.stagingEligible, false);
   assert.deepEqual(unavailableResult.approvalErrors, []);
 });
-
 
 test("governed adapter registration UI parses and uses safe DOM sinks", async () => {
   const source = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
