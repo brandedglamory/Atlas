@@ -61,3 +61,12 @@ The next validation round included the inline-script parser and DOM-sink test:
 - Mobile validation and disposable-PostgreSQL app integration also passed.
 
 A separate layout refinement moved the registry and archive panels outside the semantic footer. That refinement is undergoing the next CI run and is not yet included in this report's pass claim.
+
+## Final registry layout validation
+
+After moving the archive and integration panels outside the semantic footer, the latest validation run also passed:
+- Run [49169805818](https://github.com/brandedglamory/Atlas/actions/runs/49169805818): all three jobs passed.
+- Follow-up [49169814494](https://github.com/brandedglamory/Atlas/actions/runs/49169814494): all three jobs passed.
+- The 100-test Node suite, 7 database-isolation tests, 2 disposable-PostgreSQL app integration tests, mobile validation and non-deploying build/bundle checks all passed.
+
+The registry UI's source links, review links, script syntax, DOM-sink guard and placement are now covered by the repository validation tests. These passes do not enable or deploy any upstream project.
