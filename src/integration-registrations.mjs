@@ -54,7 +54,7 @@ export async function approveIntegrationRegistration(sql, id, reviewerUserId, re
       reviewerApproval: { approved: true, reviewed_at: reviewedAt, reviewer: reviewerEmail },
     });
     if (!validation.valid || !validation.stagingEligible) {
-      return { ok: false, status: 409, error: "Registration has not passed all staging gates", errors: validation.errors, approvalErrors: validation.approvalErrors };
+      return { ok: false, status: 409, error: "Registration has not passed all staging gates", errors: validation.errors, approvalErrors: validation.approvalErrors, stagingGateErrors: validation.stagingGateErrors };
     }
     const updated = await tx.unsafe(
       "UPDATE integration_registrations SET status='approved',validation=$1::jsonb,reviewer_user_id=$2,reviewed_at=$3,updated_at=now() WHERE id=$4 AND status='submitted' RETURNING id,status,reviewed_at",
