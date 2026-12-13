@@ -76,3 +76,8 @@ The launch-readiness endpoint deliberately keeps incomplete controls blocked. Do
 A React Native / Expo client is being introduced under `apps/mobile`. The first release foundation is read-only and consumes live public ATLAS endpoints for system health, USGS earthquakes, news, NASA EONET events and the persisted knowledge graph. It uses strict TypeScript, React Navigation, safe-area handling, virtualized lists and explicit source-unavailable states. See [apps/mobile/README.md](apps/mobile/README.md).
 
 Native sign-in is intentionally gated: the existing API uses Secure, HttpOnly browser cookies. A reviewed native session exchange with revocation, rotation and auditability is required before exposing authenticated analyst workflows in the mobile app.
+
+
+### Governed project integration workflow
+
+The authenticated project registry is read-only. Analysts can submit pinned, read-only adapter candidates through `POST /api/integrations/registrations`; each candidate is isolated to its submitter until an administrator reviews it. Administrators can inspect the review queue through `GET /api/integrations/registrations` and approve or reject a submission. A different administrator must approve or reject the original submitter's candidate. Approval is metadata-only and does not enable execution, deployment or production access. The lifecycle and migration are documented in [the adapter implementation note](docs/ATLAS_ADAPTER_CONTRACT_IMPLEMENTATION.md).
