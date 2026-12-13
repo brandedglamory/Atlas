@@ -31,3 +31,14 @@ The registry test suite includes positive and negative cases for unknown service
 6. Require an explicit release approval for each service and capability set.
 
 No production systems, databases, secrets, DNS records or traffic have been changed.
+
+## Registration API and approval lifecycle
+
+- `POST /api/integrations/registrations` accepts an authenticated analyst/admin candidate, validates its strict metadata shape and pinned provenance, and stores it as `submitted`.
+- `GET /api/integrations/registrations` returns only the caller's records; administrators can inspect the review queue.
+- `POST /api/integrations/registrations/:id/approve` is administrator-only and requires a different administrator from the original submitter. The reviewer identity and timestamp are derived from the authenticated server session, never the request body.
+- `POST /api/integrations/registrations/:id/reject` records an administrator's rejection reason.
+- Migration 6 creates an additive, staging-only registration table. It has no upstream credentials or runtime execution columns.
+- Approval changes only the registration's review status. It does not create a service connection, enable capabilities, deploy code, or grant access to production.
+
+The app integration test now covers unauthenticated submission, viewer isolation, unexpected credential-like fields, duplicate submissions, self-approval denial, independent administrator approval and the fail-closed execution/deployment flags.
