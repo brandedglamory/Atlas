@@ -171,6 +171,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
     assert.equal(invalidRegistration.status, 400);
 
+    const quarantinedRegistration = await fetch(base + "/api/integrations/registrations", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify({ ...registrationPayload, service_id: "autonomous-ai" })
+    });
+    assert.equal(quarantinedRegistration.status, 400);
+
     const submittedRegistration = await fetch(base + "/api/integrations/registrations", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
@@ -255,21 +262,26 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(adminRegistrations.status, 200);
     assert.equal((await adminRegistrations.json()).items.length, 1);
 
-    const approvedRegistration = await post("/api/integrations/registrations/" + registrationId + "/approve", {}, {
+    const blockedApproval = await post("/api/integrations/registrations/" + registrationId + "/approve", {}, {
       "content-type": "application/json", cookie: viewerCookie, origin: base
     });
-    assert.equal(approvedRegistration.status, 200, await approvedRegistration.clone().text());
-    const approval = await approvedRegistration.json();
-    assert.equal(approval.status, "approved");
-    assert.equal(approval.stagingEligible, true);
-    assert.equal(approval.executionEnabled, false);
-    assert.equal(approval.deploymentEnabled, false);
+    assert.equal(blockedApproval.status, 409);
+    const blocked = await blockedApproval.json();
+    assert.ok(blocked.stagingGateErrors.some(error => error.includes("candidate_ready_for_staging")));
+
+    const rejectedRegistration = await post("/api/integrations/registrations/" + registrationId + "/reject", {
+      reason: "OMNIS security gates remain open"
+    }, {
+      "content-type": "application/json", cookie: viewerCookie, origin: base
+    });
+    assert.equal(rejectedRegistration.status, 200, await rejectedRegistration.clone().text());
+    assert.equal((await rejectedRegistration.json()).status, "rejected");
 
     const registrationAudit = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
     assert.equal(registrationAudit.status, 200);
     const auditEvents = (await registrationAudit.json()).items.filter(event => event.entity_id === registrationId);
     assert.deepEqual(auditEvents.map(event => event.action).sort(), [
-      "integration.registration.approved",
+      "integration.registration.rejected",
       "integration.registration.submitted"
     ]);
 
