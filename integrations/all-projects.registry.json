@@ -42,7 +42,7 @@
   "catalog_source": "Leonydis138/all-projects@fdc48f091284fdd61394f3a1556511d73a31c0be:projects.json",
   "projects": [
     {
-      "id": "omn​​is-platform",
+      "id": "omnis-platform",
       "source_path": "merged/platform",
       "kind": "python",
       "summary": "OMNIS: one gateway combining governance, decisions, protocols, stats, recommender, assistant and a catalog of all projects",
