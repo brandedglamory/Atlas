@@ -29,7 +29,7 @@ test("catalog entries have unique IDs and valid source paths", () => {
     assert.equal(project.atlas_integration.publicly_exposed, false);
     assert.notEqual(project.atlas_integration.status, "catalogued_pending_review");
     assert.ok(project.atlas_integration.review_document);
-    assert.equal(project.atlas_integration.reviewed_at, "2026-12-13");
+    assert.equal(project.atlas_integration.disposition_recorded_at, "2026-12-13");
   }
 });
 
@@ -41,9 +41,11 @@ test("integration policy is fail-closed", () => {
   assert.equal(registry.policy.secrets_imported, false);
   assert.equal(registry.additional_components[0].id, "vantage-sentinel");
   assert.equal(registry.additional_components[0].atlas_integration.execution_enabled, false);
-  assert.equal(registry.review.reviewed_catalog_projects, 27);
-  assert.equal(registry.review.additional_components_reviewed, 1);
+  assert.equal(registry.review.catalog_projects_with_disposition, 27);
+  assert.equal(registry.review.review_depth, "preliminary_static_source_review");
+  assert.equal(registry.review.additional_components_with_disposition, 1);
   assert.equal(registry.additional_components[0].atlas_integration.status, "blocked_production_coupling_and_public_data");
+  assert.equal(registry.additional_components[0].atlas_integration.disposition_recorded_at, "2026-12-13");
 });
 
 
