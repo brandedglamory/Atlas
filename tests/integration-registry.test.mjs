@@ -129,6 +129,7 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
     ["unsafe evidence reference", (value) => { value.health.evidence_source = "https://example.test/?token=secret"; }],
     ["excessive retention", (value) => { value.data.retention_days = 99999; }],
     ["duplicate permissions", (value) => { value.required_permissions.push("integration:read"); }],
+    ["empty permissions", (value) => { value.required_permissions = []; }],
     ["unexpected secret field", (value) => { value.provider_api_key = "must-not-be-accepted"; }],
   ];
 
