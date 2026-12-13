@@ -113,6 +113,22 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     ));
     assert.match(integrations.validationNote, /not ATLAS verification evidence/);
 
+    const readinessResponse = await fetch(base + "/api/admin/launch-readiness", {
+      headers: { cookie: ownerCookie }
+    });
+    assert.equal(readinessResponse.status, 200);
+    const readiness = await readinessResponse.json();
+    assert.equal(readiness.readyForProduction, false);
+    const readinessByName = new Map(readiness.checks.map(check => [check.name, check]));
+    for (const name of [
+      "Versioned database migrations",
+      "Isolated staging application runtime",
+      "Governed integration release",
+      "Live provider and ingestion smoke tests"
+    ]) {
+      assert.equal(readinessByName.get(name)?.ready, false, name + " must remain a release gate");
+    }
+
     const registrationPayload = {
       service_id: "omnis-platform",
       contract_version: "1.0",
