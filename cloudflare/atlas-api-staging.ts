@@ -34,7 +34,7 @@ async function getJson(url: string, source: string): Promise<any> {
       });
       if (response.ok) {
         const contentType = response.headers.get("content-type") || "";
-        if (!/(application\\/json|application\\/[^;]+\\+json)/i.test(contentType)) {
+        if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
           throw new Error(source + "_INVALID_CONTENT_TYPE");
         }
         const text = await readBoundedText(response, MAX_UPSTREAM_BYTES);
@@ -45,7 +45,7 @@ async function getJson(url: string, source: string): Promise<any> {
       if (response.status < 500 && response.status !== 429) throw error;
       lastError = error;
     } catch (error) {
-      if (error instanceof Error && (/_HTTP_4(?!29)\\d\\d/.test(error.message) ||
+      if (error instanceof Error && (/_HTTP_4(?!29)\d\d/.test(error.message) ||
           /_INVALID_CONTENT_TYPE|_INVALID_JSON|size limit|UTF-8/.test(error.message))) throw error;
       lastError = error;
     }
