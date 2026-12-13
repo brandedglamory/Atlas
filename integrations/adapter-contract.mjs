@@ -118,8 +118,8 @@ export function validateAdapterRegistration(registration, registry, context = {}
     }
   }
 
-  fail(Array.isArray(registration.required_permissions) && registration.required_permissions.length <= 50,
-    "required_permissions must be an explicit array of at most 50 entries");
+  fail(Array.isArray(registration.required_permissions) && registration.required_permissions.length > 0 && registration.required_permissions.length <= 50,
+    "required_permissions must contain between 1 and 50 entries");
   if (Array.isArray(registration.required_permissions)) {
     const permissions = new Set();
     for (const permission of registration.required_permissions) {
