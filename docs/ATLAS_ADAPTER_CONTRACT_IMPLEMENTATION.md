@@ -19,7 +19,7 @@ The validator performs local metadata checks only. It does not fetch health URLs
 
 ## Verification
 
-The registry test suite includes positive and negative cases for unknown services, unpinned commits, production environment, write/execute capabilities, missing approval, failed tests and invalid timestamps. CI execution is pending for this commit; no test pass is claimed until the workflow reports success.
+The registry test suite includes positive and negative cases for unknown services, unpinned commits, production environment, write/execute capabilities, missing approval, failed tests and invalid timestamps. CI run [49178111708](https://github.com/brandedglamory/Atlas/actions/runs/49178111708) passed all three jobs. The Node suite passed **101 tests, 0 failed**; the staging database-isolation suite passed **7 tests, 0 failed**; disposable-PostgreSQL app integration and mobile validation also passed. Wrangler checks were dry-run bundles only.
 
 ## Remaining work before a live adapter
 
