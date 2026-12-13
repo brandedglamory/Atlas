@@ -54,7 +54,7 @@ test("ATLAS command console renders the authenticated reviewed integration regis
   assert.match(source, /Unified project command \/ reviewed integrations/);
   assert.match(source, /atlasApi\(\\"\/api\/integrations\\"\)/);
   assert.match(source, /atlasAuth\(\)\.then\(atlasIntegrationsLoad\)/);
-  assert.match(source, /card\.append\(heading,state,description,meta\)/);
+  assert.match(source, /card\\.append\\(heading,state,description,meta,links\\)/);
   assert.match(source, /heading\.textContent=item\.id/);
   assert.match(source, /description\.textContent=item\.summary/);
   assert.match(source, /list\.replaceChildren\(\)/);
