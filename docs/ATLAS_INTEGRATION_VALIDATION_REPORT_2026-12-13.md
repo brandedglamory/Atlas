@@ -142,3 +142,7 @@ Run [49181573427](https://github.com/brandedglamory/Atlas/actions/runs/491815734
 - Mobile validation and Cloudflare worker dry-run bundles: passed.
 
 The API and ingestion workers now reject redirects, require JSON/GeoJSON content types and cap upstream response bodies at 5 MiB. R2 activation is still blocked until the account owner enables R2 in the Cloudflare Dashboard; no backup bucket exists, and the backup object-storage readiness gate remains closed. No deployment occurred.
+
+## Registry disposition enforcement
+
+The adapter validator now enforces the reviewed project disposition. Quarantined/blocked/research-only projects cannot submit proposals. Conditional candidates may submit for review but remain ineligible for approval until the registry is explicitly changed to `candidate_ready_for_staging`. The UI displays outstanding staging-gate reasons and hides approval actions until all are clear. The OMNIS candidate remains pending security gates and must not be approved yet.
