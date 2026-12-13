@@ -10,12 +10,12 @@
 - The upstream commit must match the registry's pinned snapshot.
 - Production environment registrations are rejected.
 - Capabilities must be explicit; the initial contract permits read-only capabilities only and rejects write or execute.
-- Health evidence, data classification, tenant scope, retention, external processors, contract-test evidence and explicit human approval are mandatory.
+- Health evidence, data classification, tenant scope, retention, external processors, contract-test evidence and a trusted server-side reviewer approval context are mandatory. Client-supplied approval claims are ignored and cannot make a registration staging-eligible.
 - The validator distinguishes a valid registration from staging eligibility. An unavailable or degraded service is not eligible, even if its metadata is otherwise complete.
 
 ## Security boundary
 
-The validator performs local metadata checks only. It does not fetch health URLs, contact upstream services, import credentials, invoke AI providers, run upstream code, apply migrations, create service identities, or deploy anything. The `stagingEligible` result is a policy signal, not authorization to invoke or deploy a service.
+The validator performs local metadata checks only. It does not fetch health URLs, contact upstream services, import credentials, invoke AI providers, run upstream code, apply migrations, create service identities, or deploy anything. The validator receives reviewer approval through a separate trusted context, which must be populated only after the server authenticates an administrator. The `stagingEligible` result is a policy signal, not authorization to invoke or deploy a service.
 
 ## Verification
 
