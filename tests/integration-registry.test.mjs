@@ -58,4 +58,7 @@ test("ATLAS command console renders the authenticated reviewed integration regis
   assert.match(source, /heading\.textContent=item\.id/);
   assert.match(source, /description\.textContent=item\.summary/);
   assert.match(source, /list\.replaceChildren\(\)/);
+  assert.match(source, /Pinned source/);
+  assert.match(source, /Review notes/);
+  assert.match(source, /noopener noreferrer/);
 });
