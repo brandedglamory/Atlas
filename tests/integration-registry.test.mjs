@@ -163,3 +163,19 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
   assert.equal(unavailableResult.stagingEligible, false);
   assert.deepEqual(unavailableResult.approvalErrors, []);
 });
+
+
+test("governed adapter registration UI parses and uses safe DOM sinks", async () => {
+  const source = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
+  assert.match(source, /registrationPanelHtml/);
+  assert.match(source, /atlasRegistrationRefresh/);
+  assert.match(source, /atlasRegistrationSend/);
+  const match = source.match(/const registrationScript=(.*?);\\nconst enhancedHtml6=/s);
+  assert.ok(match, "registration script JSON string is present");
+  const script = JSON.parse(match[1]);
+  assert.doesNotThrow(() => new Function(script));
+  assert.match(script, /\/api\/integrations\/registrations/);
+  assert.match(script, /Approve staging metadata/);
+  assert.match(script, /independent review/);
+  assert.doesNotMatch(script, /\\.innerHTML\\s*=/);
+});
