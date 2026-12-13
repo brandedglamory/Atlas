@@ -50,3 +50,14 @@ The reviewed registry UI was expanded with pinned-source and review-note links. 
 
 The inline registry script was also parsed independently after adding the source/review links; the script compiled successfully and did not assign to `innerHTML`. A dedicated parser/DOM-sink test has since been added and is awaiting its own CI run.
 
+
+## Registry script hardening validation
+
+The next validation round included the inline-script parser and DOM-sink test:
+- Run [49169683542](https://github.com/brandedglamory/Atlas/actions/runs/49169683542): all three jobs passed.
+- Node test suite: **100 passed, 0 failed**.
+- The new test parsed the registry script successfully and confirmed it does not assign to `innerHTML`.
+- Database-isolation suite: **7 passed, 0 failed**.
+- Mobile validation and disposable-PostgreSQL app integration also passed.
+
+A separate layout refinement moved the registry and archive panels outside the semantic footer. That refinement is undergoing the next CI run and is not yet included in this report's pass claim.
