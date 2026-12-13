@@ -93,6 +93,25 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const verified = await post("/api/auth/verify", { token });
     assert.equal(verified.status, 200);
     const ownerCookie = cookieFrom(verified);
+
+    const unauthenticatedIntegrations = await fetch(base + "/api/integrations");
+    assert.equal(unauthenticatedIntegrations.status, 401);
+
+    const integrationsResponse = await fetch(base + "/api/integrations", {
+      headers: { cookie: ownerCookie }
+    });
+    assert.equal(integrationsResponse.status, 200);
+    const integrations = await integrationsResponse.json();
+    assert.equal(integrations.projects.length, 27);
+    assert.equal(integrations.sourceRepositories.length, 2);
+    assert.equal(integrations.additionalComponents[0].id, "vantage-sentinel");
+    assert.equal(integrations.policy.production_access, false);
+    assert.equal(integrations.policy.secrets_imported, false);
+    assert.ok(integrations.projects.every(project =>
+      project.atlas_integration.execution_enabled === false &&
+      project.atlas_integration.publicly_exposed === false
+    ));
+    assert.match(integrations.validationNote, /not ATLAS verification evidence/);
     const me = await fetch(base + "/api/auth/me", { headers: { cookie: ownerCookie } });
     assert.equal(me.status, 200);
     assert.equal((await me.json()).role, "admin");
