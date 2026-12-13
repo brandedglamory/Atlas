@@ -52,9 +52,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "conditional_candidate_pending_security_gates",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/OMNIS_STAGING_GATE_SUPPLEMENTAL_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -68,9 +70,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "production_sensitive_excluded_from_atlas_workflows",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -84,9 +88,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "conditional_candidate_pending_contract_tests",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -100,9 +106,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "quarantined_autonomous_execution",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -116,9 +124,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "blocked_auth_and_socket_controls",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -132,9 +142,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "blocked_unisolated_code_execution",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -148,9 +160,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "blocked_auth_and_provider_controls",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -164,9 +178,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "static_host_candidate",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -180,9 +196,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "candidate_pending_api_contract_tests",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -196,9 +214,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "prototype_no_commerce_backend",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -212,9 +232,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "demo_metrics_unverified",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -228,9 +250,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "blocked_auth_and_ssrf",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -244,9 +268,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "static_public_only_content_review",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -260,9 +286,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "content_rights_review_required",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -276,9 +304,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "mobile_candidate_pending_build_tests",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -292,9 +322,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "blocked_provider_key_in_source",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -308,9 +340,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "not_reviewed_source_incomplete",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -324,9 +358,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "blocked_default_credentials_and_auth",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -340,9 +376,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "quarantined_do_not_execute",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -356,9 +394,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "not_buildable_missing_app_module",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -372,9 +412,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "blocked_execution_and_startup_side_effects",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -388,9 +430,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "research_only",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -404,9 +448,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "research_quarantine_synthetic_results",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -420,9 +466,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "research_only_not_production_crypto",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -436,9 +484,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "quarantined_privileged_automation",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -452,9 +502,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "utility_only_catalog_mismatch",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     },
     {
@@ -468,9 +520,11 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "tutorial_only",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     }
   ],
@@ -482,9 +536,11 @@
       "kind": "cloudflare_worker",
       "summary": "Vantage Sentinel edge control plane described in the repository README; not included in the current 27-entry projects.json catalog.",
       "atlas_integration": {
-        "status": "catalogued_pending_review",
+        "status": "blocked_production_coupling_and_public_data",
         "execution_enabled": false,
-        "publicly_exposed": false
+        "publicly_exposed": false,
+        "review_document": "docs/ATLAS_VANTAGE_SENTINEL_REVIEW.md",
+        "reviewed_at": "2026-12-13"
       }
     }
   ],
@@ -494,5 +550,11 @@
     "The source account has read-only access to both upstream repositories; no upstream writes were attempted.",
     "OMNIS is catalogued as the candidate platform gateway. It is not yet connected to ATLAS runtime, identity, evidence ledger, or database.",
     "No API keys, credentials, environment values, private data, or production endpoints are included."
-  ]
+  ],
+  "review": {
+    "reviewed_catalog_projects": 27,
+    "additional_components_reviewed": 1,
+    "review_matrix": "docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md",
+    "disposition_note": "Static review only. No project approved for production deployment; execution_enabled and publicly_exposed remain false."
+  }
 }
