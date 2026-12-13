@@ -76,3 +76,9 @@ The ATLAS command console now includes a governed registration panel. Analysts a
 The validator now bounds identifier lengths, evidence references, retention windows, capabilities, processors and permissions. It rejects query-bearing/credential-like evidence references, duplicate permissions, unknown fields, write/execute capabilities, unpinned source commits and client-supplied reviewer approval.
 
 Run [49180826113](https://github.com/brandedglamory/Atlas/actions/runs/49180826113) passed all jobs: Node **102/102**, PostgreSQL isolation **7/7**, app integration **2/2**, plus mobile and worker/build checks. The app integration uses disposable PostgreSQL and confirms independent approval and transactional audit events. No deployment occurred.
+
+## Production readiness endpoint accuracy
+
+The administrator launch-readiness endpoint now explicitly reports the outstanding staging blockers: migration 6 has not been applied to the isolated staging parent (which remains at version 5); Railway service provisioning is blocked by the Free-plan resource limit; the existing Cloudflare Workers are API components rather than a complete app runtime; the governed integration API/UI are not yet deployed; and live provider/ingestion smoke tests remain outstanding. The endpoint no longer crashes when no backup history exists; it returns null backup metadata and a zero graph-node count rather than assuming rows exist.
+
+Run [49181167825](https://github.com/brandedglamory/Atlas/actions/runs/49181167825) passed all jobs: Node **102/102**, PostgreSQL isolation **7/7**, app integration **2/2**, mobile validation and non-deploying builds passed. The app integration asserts that production readiness remains false and the new release gates remain closed.
