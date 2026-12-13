@@ -45,7 +45,8 @@ export async function approveIntegrationRegistration(sql, id, reviewerUserId, re
   if (row.user_id === reviewerUserId) {
     return { ok: false, status: 403, error: "A different administrator must review this registration" };
   }
-  const validation = validateAdapterRegistration(row.registration, registry, {
+  const registration = typeof row.registration === "string" ? JSON.parse(row.registration) : row.registration;
+  const validation = validateAdapterRegistration(registration, registry, {
     reviewerApproval: { approved: true, reviewed_at: reviewedAt, reviewer: reviewerEmail },
   });
   if (!validation.valid || !validation.stagingEligible) {
