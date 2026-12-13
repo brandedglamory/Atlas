@@ -207,6 +207,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const viewerProfile = await viewerMe.json();
     assert.equal(viewerProfile.role, "viewer");
 
+    const viewerIngest = await fetch(base + "/api/knowledge/archive-ingest", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
+      body: JSON.stringify({ items: [{ identifier: "viewer-forbidden" }] })
+    });
+    assert.equal(viewerIngest.status, 403);
+
     const viewerRegistrations = await fetch(base + "/api/integrations/registrations", {
       headers: { cookie: viewerCookie }
     });
@@ -238,13 +245,6 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
 
     const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
     assert.equal(noSession.status, 401);
-
-    const viewerIngest = await fetch(base + "/api/knowledge/archive-ingest", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
-      body: JSON.stringify({ items: [{ identifier: "viewer-forbidden" }] })
-    });
-    assert.equal(viewerIngest.status, 403);
 
     const crossOriginWrite = await fetch(base + "/api/knowledge/archive-ingest", {
       method: "POST",
