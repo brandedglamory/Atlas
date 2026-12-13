@@ -119,6 +119,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(readinessResponse.status, 200);
     const readiness = await readinessResponse.json();
     assert.equal(readiness.readyForProduction, false);
+    assert.equal(readiness.operations.lastBackupAt, null);
+    assert.equal(readiness.operations.lastBackupStatus, null);
+    assert.equal(readiness.operations.knowledgeGraphNodes, 0);
     const readinessByName = new Map(readiness.checks.map(check => [check.name, check]));
     for (const name of [
       "Versioned database migrations",
