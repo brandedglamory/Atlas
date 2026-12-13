@@ -219,6 +219,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     });
     assert.equal(viewerRegistrations.status, 200);
     assert.equal((await viewerRegistrations.json()).items.length, 0);
+    const viewerAudit = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    assert.equal(viewerAudit.status, 403);
 
     const promoteReviewer = await fetch(base + "/api/admin/users/" + viewerProfile.id + "/role", {
       method: "PATCH",
@@ -242,6 +244,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(approval.stagingEligible, true);
     assert.equal(approval.executionEnabled, false);
     assert.equal(approval.deploymentEnabled, false);
+
+    const registrationAudit = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    assert.equal(registrationAudit.status, 200);
+    const auditEvents = (await registrationAudit.json()).items.filter(event => event.entity_id === registrationId);
+    assert.deepEqual(auditEvents.map(event => event.action).sort(), [
+      "integration.registration.approved",
+      "integration.registration.submitted"
+    ]);
 
     const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
     assert.equal(noSession.status, 401);
