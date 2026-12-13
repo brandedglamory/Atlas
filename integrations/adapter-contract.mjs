@@ -15,6 +15,14 @@ function nonEmpty(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function safeLabel(value, max = 100) {
+  return nonEmpty(value) && value.length <= max && /^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(value);
+}
+
+function safeReference(value, max = 300) {
+  return nonEmpty(value) && value.length <= max && /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(value);
+}
+
 function validTimestamp(value) {
   return typeof value === "string" && ISO_TIMESTAMP.test(value) && Number.isFinite(Date.parse(value));
 }
@@ -51,7 +59,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
   fail(registration.contract_version === "1.0", "contract_version must be 1.0");
   fail(["local", "staging"].includes(registration.environment),
     "only local or staging environments are permitted; production is disabled");
-  fail(nonEmpty(registration.audience), "audience is required");
+  fail(safeLabel(registration.audience), "audience must be a bounded identifier");
 
   const source = registration.source;
   fail(isRecord(source), "source must identify a pinned repository and commit");
@@ -70,18 +78,19 @@ export function validateAdapterRegistration(registration, registry, context = {}
     onlyKeys(health, ["state", "observed_at", "evidence_source"], "health");
     fail(HEALTH.has(health.state), "health.state is invalid");
     fail(validTimestamp(health.observed_at), "health.observed_at must be an ISO-8601 UTC timestamp");
-    fail(nonEmpty(health.evidence_source), "health.evidence_source is required");
+    fail(safeReference(health.evidence_source), "health.evidence_source must be a bounded, non-secret evidence reference");
   }
 
-  fail(Array.isArray(registration.capabilities) && registration.capabilities.length > 0,
-    "at least one explicitly declared capability is required");
+  fail(Array.isArray(registration.capabilities) && registration.capabilities.length > 0 && registration.capabilities.length <= 50,
+    "between 1 and 50 explicitly declared capabilities are required");
   if (Array.isArray(registration.capabilities)) {
     const names = new Set();
     for (const capability of registration.capabilities) {
       fail(isRecord(capability), "each capability must be an object");
       if (!isRecord(capability)) continue;
       onlyKeys(capability, ["name", "access"], "capability");
-      fail(nonEmpty(capability.name), "capability.name is required");
+      fail(typeof capability.name === "string" && /^[a-z][a-z0-9._:-]{0,79}$/.test(capability.name),
+        "capability.name must be a bounded lower-case identifier");
       fail(ACCESS.has(capability.access), "capability.access must be read, write, or execute");
       if (nonEmpty(capability.name)) {
         fail(!names.has(capability.name), "capability names must be unique");
@@ -98,18 +107,30 @@ export function validateAdapterRegistration(registration, registry, context = {}
     onlyKeys(data, ["classification", "tenant_scope", "retention_days", "external_processors"], "data");
     fail(["public", "internal", "confidential", "restricted"].includes(data.classification),
       "data.classification is invalid");
-    fail(nonEmpty(data.tenant_scope), "data.tenant_scope is required");
-    fail(Number.isInteger(data.retention_days) && data.retention_days >= 0,
-      "data.retention_days must be a non-negative integer");
-    fail(Array.isArray(data.external_processors), "data.external_processors must be an array");
+    fail(safeLabel(data.tenant_scope), "data.tenant_scope must be a bounded identifier");
+    fail(Number.isInteger(data.retention_days) && data.retention_days >= 0 && data.retention_days <= 3650,
+      "data.retention_days must be an integer from 0 to 3650");
+    fail(Array.isArray(data.external_processors) && data.external_processors.length <= 20,
+      "data.external_processors must be an array of at most 20 entries");
     if (Array.isArray(data.external_processors)) {
-      fail(data.external_processors.every(nonEmpty),
-        "external_processors entries must be non-empty strings");
+      fail(data.external_processors.every(value => safeLabel(value)),
+        "external_processors entries must be bounded identifiers");
     }
   }
 
-  fail(Array.isArray(registration.required_permissions),
-    "required_permissions must be an explicit array");
+  fail(Array.isArray(registration.required_permissions) && registration.required_permissions.length <= 50,
+    "required_permissions must be an explicit array of at most 50 entries");
+  if (Array.isArray(registration.required_permissions)) {
+    const permissions = new Set();
+    for (const permission of registration.required_permissions) {
+      fail(typeof permission === "string" && /^[a-z][a-z0-9:_-]{0,79}$/.test(permission),
+        "required_permissions entries must be bounded lower-case identifiers");
+      if (nonEmpty(permission)) {
+        fail(!permissions.has(permission), "required_permissions entries must be unique");
+        permissions.add(permission);
+      }
+    }
+  }
   fail(registration.human_approval_required === true,
     "human approval must be required");
 
@@ -120,7 +141,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
     fail(contractTest.status === "passed", "contract tests must have passed");
     fail(validTimestamp(contractTest.last_success_at),
       "contract_test.last_success_at must be an ISO-8601 UTC timestamp");
-    fail(nonEmpty(contractTest.artifact_ref), "contract_test.artifact_ref is required");
+    fail(safeReference(contractTest.artifact_ref), "contract_test.artifact_ref must be a bounded, non-secret evidence reference");
   }
 
   // Approval must come from trusted server-side context after an admin check.
