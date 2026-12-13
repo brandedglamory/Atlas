@@ -89,3 +89,6 @@ Current verified staging blockers and next actions are tracked in [issue #52](ht
 
 
 The command console also provides a governed adapter registration panel: analyst/admin candidate submission, account-scoped registration lists, and administrator approval/rejection controls. The interface is backed by the authenticated registration API and the same independent-review rule; approval remains metadata-only. Latest non-deploying validation: [run 49180826113](https://github.com/brandedglamory/Atlas/actions/runs/49180826113) — Node 102/102, DB isolation 7/7, app integration 2/2.
+
+
+The administrator launch-readiness endpoint now reports the real remaining gates, including staging migration 6, an isolated full application runtime, deployment of the governed registration workflow, live-provider smoke tests, legal/operator details and a backup restore drill. It remains deliberately **not production ready** until these checks are completed. Latest verification: [run 49181167825](https://github.com/brandedglamory/Atlas/actions/runs/49181167825) passed Node 102/102, DB isolation 7/7 and app integration 2/2.
