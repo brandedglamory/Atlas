@@ -46,6 +46,7 @@ test("integration policy is fail-closed", () => {
   assert.equal(registry.review.additional_components_with_disposition, 1);
   assert.equal(registry.additional_components[0].atlas_integration.status, "blocked_production_coupling_and_public_data");
   assert.equal(registry.additional_components[0].atlas_integration.disposition_recorded_at, "2026-12-13");
+  assert.equal(registry.projects.find((project) => project.id === "vantage-ars").atlas_integration.review_document, "docs/ATLAS_VANTAGE_ARS_CONTROL_REVIEW_ADDENDUM.md");
 });
 
 
