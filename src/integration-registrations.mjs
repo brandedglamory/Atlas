@@ -69,6 +69,17 @@ export async function approveIntegrationRegistration(sql, id, reviewerUserId, re
 }
 
 export async function rejectIntegrationRegistration(sql, id, reviewerUserId, reviewedAt, reason) {
+  const existing = await sql.unsafe(
+    "SELECT user_id,status FROM integration_registrations WHERE id=$1 LIMIT 1",
+    [id],
+  );
+  if (!existing.length) return { ok: false, status: 404, error: "Registration not found" };
+  if (existing[0].status !== "submitted") {
+    return { ok: false, status: 409, error: "Only submitted registrations can be rejected", currentStatus: existing[0].status };
+  }
+  if (existing[0].user_id === reviewerUserId) {
+    return { ok: false, status: 403, error: "A different administrator must review this registration" };
+  }
   const updated = await sql.unsafe(
     "UPDATE integration_registrations SET status='rejected',validation=validation || $1::jsonb,reviewer_user_id=$2,reviewed_at=$3,updated_at=now() WHERE id=$4 AND status='submitted' RETURNING id,status,reviewed_at",
     [JSON.stringify({ rejectionReason: reason }), reviewerUserId, reviewedAt, id],
