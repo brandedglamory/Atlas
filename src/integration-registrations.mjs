@@ -42,6 +42,9 @@ export async function approveIntegrationRegistration(sql, id, reviewerUserId, re
   if (row.status !== "submitted") {
     return { ok: false, status: 409, error: "Only submitted registrations can be approved", currentStatus: row.status };
   }
+  if (row.user_id === reviewerUserId) {
+    return { ok: false, status: 403, error: "A different administrator must review this registration" };
+  }
   const validation = validateAdapterRegistration(row.registration, registry, {
     reviewerApproval: { approved: true, reviewed_at: reviewedAt, reviewer: reviewerEmail },
   });
