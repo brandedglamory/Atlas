@@ -2,7 +2,7 @@
 
 ## Result
 
-<badge>PASS</badge> The isolated ATLAS validation workflow completed successfully on branch `atlas/integration-validation`.
+**Result: PASS.** The isolated ATLAS validation workflow completed successfully on branch `atlas/integration-validation`.
 
 - Run 1: [49168948838](https://github.com/brandedglamory/Atlas/actions/runs/49168948838)
 - Run 2: [49168961038](https://github.com/brandedglamory/Atlas/actions/runs/49168961038)
