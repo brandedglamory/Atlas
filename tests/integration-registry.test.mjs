@@ -61,6 +61,7 @@ test("ATLAS command console renders the authenticated reviewed integration regis
   assert.match(source, /Pinned source/);
   assert.match(source, /Review notes/);
   assert.match(source, /noopener noreferrer/);
+  assert.ok(source.includes('replace("</footer>","</footer>"+archivePanelHtml+integrationPanelHtml)'));
 });
 
 
