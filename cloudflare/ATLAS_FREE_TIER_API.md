@@ -8,7 +8,7 @@ This is a separate, staging-only Worker. It does not replace the existing `atlas
 - Database readiness check through the existing staging Hyperdrive binding.
 - The database check fails closed unless the connected identity is `atlas_worker`, database is `atlas_staging`, and schema migration version is 5.
 - No database writes, schema migrations, authentication changes, production bindings, production data or production credentials.
-- Upstream errors return an explicit unavailable response; no fake or seeded records are generated.
+- Upstream errors return an explicit unavailable response; no fake or seeded records are generated. Upstream redirects are rejected, JSON content types are enforced, and streamed responses are capped at 5 MiB using the shared bounded-response reader.
 
 ## Endpoints
 
