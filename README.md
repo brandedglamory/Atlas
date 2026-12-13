@@ -98,3 +98,6 @@ Live-source API and ingestion requests now reject redirects, enforce JSON/GeoJSO
 
 
 Adapter approval is additionally gated by the source-review disposition in the project registry. Quarantined and blocked projects cannot submit; conditional candidates can submit but cannot be approved until explicitly marked `candidate_ready_for_staging`. This keeps the OMNIS proposal blocked while its security gates remain open.
+
+
+Latest project-disposition validation: [run 49181863536](https://github.com/brandedglamory/Atlas/actions/runs/49181863536) passed Node 102/102, Cloudflare API 7/7, DB isolation 7/7 and app integration 2/2. The tests confirm quarantined projects cannot submit and pending-security projects cannot be approved. No project is currently marked ready for staging execution.
