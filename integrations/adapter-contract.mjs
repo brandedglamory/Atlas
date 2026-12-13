@@ -6,6 +6,14 @@ const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const SHA = /^[a-f0-9]{40}$/;
 const ACCESS = new Set(["read", "write", "execute"]);
 const HEALTH = new Set(["operational", "degraded", "unavailable", "blocked"]);
+const SUBMITTABLE_PROJECT_STATUSES = new Set([
+  "conditional_candidate_pending_security_gates",
+  "conditional_candidate_pending_contract_tests",
+  "candidate_pending_api_contract_tests",
+  "static_host_candidate",
+  "static_public_only_content_review",
+  "mobile_candidate_pending_build_tests"
+]);
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -35,8 +43,10 @@ function validTimestamp(value) {
 export function validateAdapterRegistration(registration, registry, context = {}) {
   const errors = [];
   const approvalErrors = [];
+  const stagingGateErrors = [];
   const fail = (condition, message) => { if (!condition) errors.push(message); };
   const approvalFail = (condition, message) => { if (!condition) approvalErrors.push(message); };
+  const stagingGateFail = (condition, message) => { if (!condition) stagingGateErrors.push(message); };
   const onlyKeys = (value, allowed, label) => {
     if (isRecord(value)) {
       for (const key of Object.keys(value)) {
@@ -50,12 +60,21 @@ export function validateAdapterRegistration(registration, registry, context = {}
     "a valid ATLAS registry is required");
   if (!isRecord(registration) || !isRecord(registry) ||
       !Array.isArray(registry.projects) || !Array.isArray(registry.repositories)) {
-    return { valid: false, stagingEligible: false, errors };
+    return { valid: false, stagingEligible: false, errors, approvalErrors, stagingGateErrors };
   }
 
   onlyKeys(registration, ["service_id", "contract_version", "source", "environment", "audience", "health", "capabilities", "data", "required_permissions", "human_approval_required", "contract_test"], "registration");
   const project = registry.projects.find((item) => item?.id === registration.service_id);
   fail(Boolean(project), "service_id must match a reviewed registry project");
+  const projectStatus = project?.atlas_integration?.status;
+  fail(SUBMITTABLE_PROJECT_STATUSES.has(projectStatus) || projectStatus === "candidate_ready_for_staging",
+    "project disposition is blocked, quarantined, research-only, or not eligible for adapter submission");
+  stagingGateFail(projectStatus === "candidate_ready_for_staging",
+    "project disposition must be candidate_ready_for_staging before independent approval");
+  stagingGateFail(project?.atlas_integration?.execution_enabled === false,
+    "project execution must remain disabled");
+  stagingGateFail(project?.atlas_integration?.publicly_exposed === false,
+    "project public exposure must remain disabled");
   fail(registration.contract_version === "1.0", "contract_version must be 1.0");
   fail(["local", "staging"].includes(registration.environment),
     "only local or staging environments are permitted; production is disabled");
@@ -159,9 +178,10 @@ export function validateAdapterRegistration(registration, registry, context = {}
   return {
     valid,
     // Approval is intentionally separate so a valid candidate can be submitted for review.
-    stagingEligible: valid && approvalErrors.length === 0 &&
+    stagingEligible: valid && approvalErrors.length === 0 && stagingGateErrors.length === 0 &&
       registration.environment === "staging" && registration.health.state === "operational",
     errors,
     approvalErrors,
+    stagingGateErrors,
   };
 }
