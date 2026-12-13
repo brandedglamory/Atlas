@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const registry = JSON.parse(
+  await readFile(new URL("../integrations/all-projects.registry.json", import.meta.url), "utf8"),
+);
+
+test("all-projects registry pins both upstream repositories", () => {
+  assert.equal(registry.schema_version, 1);
+  assert.equal(registry.repositories.length, 2);
+  assert.equal(registry.repositories[0].full_name, "Leonydis138/all-projects");
+  assert.equal(registry.repositories[1].full_name, "Leonydis137/all-projects");
+  for (const repo of registry.repositories) {
+    assert.match(repo.snapshot_commit, /^[a-f0-9]{40}$/);
+    assert.equal(repo.write_access_from_connected_account, false);
+  }
+});
+
+test("catalog entries have unique IDs and valid source paths", () => {
+  assert.equal(registry.projects.length, 27);
+  const ids = registry.projects.map((project) => project.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const project of registry.projects) {
+    assert.ok(project.source_path);
+    assert.ok(project.summary);
+    assert.ok(["node", "python", "static", "pnpm", "android", "expo"].includes(project.kind));
+    assert.equal(project.atlas_integration.execution_enabled, false);
+    assert.equal(project.atlas_integration.publicly_exposed, false);
+    assert.equal(project.atlas_integration.status, "catalogued_pending_review");
+  }
+});
+
+test("integration policy is fail-closed", () => {
+  assert.equal(registry.policy.source_repositories_read_only, true);
+  assert.equal(registry.policy.upstream_code_execution_enabled, false);
+  assert.equal(registry.policy.automatic_deployment_enabled, false);
+  assert.equal(registry.policy.production_access, false);
+  assert.equal(registry.policy.secrets_imported, false);
+  assert.equal(registry.additional_components[0].id, "vantage-sentinel");
+  assert.equal(registry.additional_components[0].atlas_integration.execution_enabled, false);
+});
