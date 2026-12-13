@@ -67,9 +67,9 @@ test("ATLAS command console renders the authenticated reviewed integration regis
 test("integration registry inline script parses and avoids HTML injection sinks", async () => {
   const source = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
   const start = source.indexOf("const integrationScript=");
-  const end = source.indexOf(";\\nconst archiveScript=", start);
+  const end = source.indexOf(";\nconst archiveScript=", start);
   assert.ok(start >= 0 && end > start);
   const script = JSON.parse(source.slice(start + "const integrationScript=".length, end));
   assert.doesNotThrow(() => new Function(script));
-  assert.doesNotMatch(script, /\\.innerHTML\\s*=/);
+  assert.doesNotMatch(script, /\.innerHTML\s*=/);
 });
