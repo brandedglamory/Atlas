@@ -73,8 +73,11 @@
         "status": "production_sensitive_excluded_from_atlas_workflows",
         "execution_enabled": false,
         "publicly_exposed": false,
-        "review_document": "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "review_document": "docs/ATLAS_VANTAGE_ARS_CONTROL_REVIEW_ADDENDUM.md",
+        "disposition_recorded_at": "2026-12-13",
+        "supplemental_review_documents": [
+          "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md"
+        ]
       }
     },
     {
