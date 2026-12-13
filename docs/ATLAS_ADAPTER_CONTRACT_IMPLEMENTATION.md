@@ -15,7 +15,7 @@
 
 ## Security boundary
 
-The validator performs local metadata checks only. It does not fetch health URLs, contact upstream services, import credentials, invoke AI providers, run upstream code, apply migrations, create service identities, or deploy anything. The validator receives reviewer approval through a separate trusted context, which must be populated only after the server authenticates an administrator. The `stagingEligible` result is a policy signal, not authorization to invoke or deploy a service.
+The validator performs local metadata checks only. It does not fetch health URLs, contact upstream services, import credentials, invoke AI providers, run upstream code, apply migrations, create service identities, or deploy anything. Candidate metadata validation is separate from staging approval: a structurally valid registration can be submitted for review, but it is never staging-eligible without a separate trusted reviewer context populated only after the server authenticates an administrator. Unknown fields are rejected so credential-like properties cannot be silently accepted. The `stagingEligible` result is a policy signal, not authorization to invoke or deploy a service.
 
 ## Verification
 
