@@ -126,6 +126,9 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
     ["missing human approval", (value) => { value.human_approval_required = false; }],
     ["failed contract test", (value) => { value.contract_test.status = "failed"; }],
     ["invalid health timestamp", (value) => { value.health.observed_at = "yesterday"; }],
+    ["unsafe evidence reference", (value) => { value.health.evidence_source = "https://example.test/?token=secret"; }],
+    ["excessive retention", (value) => { value.data.retention_days = 99999; }],
+    ["duplicate permissions", (value) => { value.required_permissions.push("integration:read"); }],
     ["unexpected secret field", (value) => { value.provider_api_key = "must-not-be-accepted"; }],
   ];
 
