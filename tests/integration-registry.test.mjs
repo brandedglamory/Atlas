@@ -115,7 +115,7 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
   };
 
   const accepted = validateAdapterRegistration(registration, registry, trustedApproval);
-  assert.deepEqual(accepted, { valid: true, stagingEligible: true, errors: [] });
+  assert.deepEqual(accepted, { valid: true, stagingEligible: true, errors: [], approvalErrors: [] });
 
   const cases = [
     ["unknown service", (value) => { value.service_id = "unregistered-service"; }],
@@ -126,6 +126,7 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
     ["missing human approval", (value) => { value.human_approval_required = false; }],
     ["failed contract test", (value) => { value.contract_test.status = "failed"; }],
     ["invalid health timestamp", (value) => { value.health.observed_at = "yesterday"; }],
+    ["unexpected secret field", (value) => { value.provider_api_key = "must-not-be-accepted"; }],
   ];
 
   for (const [label, mutate] of cases) {
@@ -144,17 +145,21 @@ test("adapter contract validator accepts only pinned, approved, read-only stagin
     reviewer: "attacker-controlled-payload",
   };
   const forgedResult = validateAdapterRegistration(forgedApproval, registry);
-  assert.equal(forgedResult.valid, false, "client-supplied approval cannot authorize staging");
-  assert.equal(forgedResult.stagingEligible, false);
+  assert.equal(forgedResult.valid, true, "candidate metadata can be submitted for review");
+  assert.equal(forgedResult.stagingEligible, false, "client-supplied approval cannot authorize staging");
+  assert.ok(forgedResult.approvalErrors.length > 0);
 
   const deniedApproval = validateAdapterRegistration(registration, registry, {
     reviewerApproval: { approved: false, reviewed_at: "2026-12-14T00:00:00Z", reviewer: "admin" },
   });
-  assert.equal(deniedApproval.valid, false, "unapproved trusted context must fail closed");
+  assert.equal(deniedApproval.valid, true, "candidate metadata remains structurally valid");
+  assert.equal(deniedApproval.stagingEligible, false, "unapproved trusted context must fail closed");
+  assert.ok(deniedApproval.approvalErrors.length > 0);
 
   const unavailable = structuredClone(registration);
   unavailable.health.state = "unavailable";
   const unavailableResult = validateAdapterRegistration(unavailable, registry, trustedApproval);
   assert.equal(unavailableResult.valid, true);
   assert.equal(unavailableResult.stagingEligible, false);
+  assert.deepEqual(unavailableResult.approvalErrors, []);
 });
