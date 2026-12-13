@@ -95,3 +95,6 @@ The administrator launch-readiness endpoint now reports the real remaining gates
 
 
 Live-source API and ingestion requests now reject redirects, enforce JSON/GeoJSON content types and cap responses at 5 MiB. Tests passed in [run 49181573427](https://github.com/brandedglamory/Atlas/actions/runs/49181573427): Node 102/102, Cloudflare API 7/7, DB isolation 7/7 and app integration 2/2. R2 still requires account-level activation in the Cloudflare Dashboard before backups can be configured.
+
+
+Adapter approval is additionally gated by the source-review disposition in the project registry. Quarantined and blocked projects cannot submit; conditional candidates can submit but cannot be approved until explicitly marked `candidate_ready_for_staging`. This keeps the OMNIS proposal blocked while its security gates remain open.
