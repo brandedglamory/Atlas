@@ -111,3 +111,13 @@ Run [49180281538](https://github.com/brandedglamory/Atlas/actions/runs/491802815
 - Worker compilation and Cloudflare dry-run checks: passed.
 
 Separate read-only staging inspection confirmed the Cloudflare API/ingestion Workers still require schema version 5 and are connected to the isolated Neon staging database through Hyperdrive. Query-string redaction was enabled on all three staging Workers. Migration 6 was validated only on a temporary branch and discarded; it has not been applied to the staging parent. Railway staging service creation remains blocked by the workspace Free-plan resource limit. No production resource was modified.
+
+## Governed registration UI and strict metadata validation
+
+Run [49180826113](https://github.com/brandedglamory/Atlas/actions/runs/49180826113) passed all three jobs after adding the authenticated registration/review panel and stricter contract bounds:
+- Node tests: **102 passed, 0 failed**.
+- PostgreSQL isolation tests: **7 passed, 0 failed**.
+- App integration tests: **2 passed, 0 failed**.
+- Mobile validation and application/worker builds: passed.
+
+The UI exposes candidate submission to analysts/admins, limits record visibility by account, gives administrators review actions, hides self-approval controls, and uses safe DOM sinks. API tests verify the server-side independent reviewer rule, no execution/deployment activation, and atomic audit writes. The run was non-deploying and used disposable infrastructure.
