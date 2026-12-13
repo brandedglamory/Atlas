@@ -127,7 +127,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       "Versioned database migrations",
       "Isolated staging application runtime",
       "Governed integration release",
-      "Live provider and ingestion smoke tests"
+      "Live provider and ingestion smoke tests",
+      "Backup object storage"
     ]) {
       assert.equal(readinessByName.get(name)?.ready, false, name + " must remain a release gate");
     }
