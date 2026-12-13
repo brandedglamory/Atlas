@@ -100,3 +100,14 @@ Run [49179439202](https://github.com/brandedglamory/Atlas/actions/runs/491794392
 - ATLAS and worker builds, Cloudflare tests and Wrangler dry-run bundles: passed.
 
 The app integration verified candidate submission, tenant/user scoping, rejection of credential-like unknown fields, duplicate prevention, self-review denial and independent administrator approval. The approved record remains metadata-only: execution and deployment flags remain false. This validation does not authorize production rollout.
+
+## Transactional registration audit and staging security checks
+
+Run [49180281538](https://github.com/brandedglamory/Atlas/actions/runs/49180281538) passed all three jobs after moving registration submission, approval, rejection and their audit writes into a single transaction:
+- Node tests: **101 passed, 0 failed**.
+- PostgreSQL isolation tests: **7 passed, 0 failed**.
+- App integration tests: **2 passed, 0 failed**; includes viewer denial on audit access and verifies both submission and independent-approval audit events.
+- Mobile dependency/type/API validation: passed.
+- Worker compilation and Cloudflare dry-run checks: passed.
+
+Separate read-only staging inspection confirmed the Cloudflare API/ingestion Workers still require schema version 5 and are connected to the isolated Neon staging database through Hyperdrive. Query-string redaction was enabled on all three staging Workers. Migration 6 was validated only on a temporary branch and discarded; it has not been applied to the staging parent. Railway staging service creation remains blocked by the workspace Free-plan resource limit. No production resource was modified.
