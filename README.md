@@ -54,7 +54,7 @@ The authenticated ATLAS command console includes a searchable integration regist
 - Review matrix: [docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md](docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md)
 - Service adapter contract: [docs/ATLAS_SERVICE_ADAPTER_CONTRACT.md](docs/ATLAS_SERVICE_ADAPTER_CONTRACT.md)
 - Validation evidence: [docs/ATLAS_INTEGRATION_VALIDATION_REPORT_2026-12-13.md](docs/ATLAS_INTEGRATION_VALIDATION_REPORT_2026-12-13.md)
-- Remediation tracker: [ATLAS issues #43–#49](https://github.com/brandedglamory/Atlas/issues)
+- Remediation tracker: [ATLAS issues #43–#51](https://github.com/brandedglamory/Atlas/issues)
 
 All upstream project execution, public exposure and automatic deployment remain disabled. Static review dispositions are not production approvals.
 
