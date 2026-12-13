@@ -49,6 +49,22 @@ The newer repository's duplicate-source audit reports 4,843 same-path imported/r
 - Keep ATLAS's current PostgreSQL/Neon staging identity separate from production. The existing Railway `ATLAS-staging` project is currently empty; its production project has an existing staged patch. Do not accept, discard, or modify that patch as part of this integration.
 - Do not switch Railway production services, deploy the main branch, modify DNS, or migrate production data in this workstream.
 
+## Review outcome and operator view
+
+The inventory has now received six preliminary static-review tranches plus a separate Vantage Sentinel review. The registry records a disposition for all 27 catalogue entries; this does not mean every component has completed deep technical review or passed runtime tests. Components marked `not_reviewed` or `content_rights_review_required` still need additional source work.
+
+The ATLAS home command console now includes an authenticated, searchable registry panel. It reads `GET /api/integrations`, displays each project's disposition and fail-closed execution/exposure flags, and links to the exact pinned upstream source and the corresponding review note. It uses DOM text nodes rather than rendering upstream descriptions as HTML.
+
+The full matrix is [ATLAS unified integration review matrix](ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md); the adapter lifecycle is [ATLAS service adapter contract](ATLAS_SERVICE_ADAPTER_CONTRACT.md). Static review evidence is recorded in the tranche review documents and issues #43–#49.
+
+## Current integration priorities
+
+1. OMNIS and OmniGPT: close inference-provider egress/privacy and migration review, then run isolated tenant/API contract tests.
+2. OMNIS Command and Synapse OS: verify authenticated service contract and mobile build before enabling read-only access.
+3. TITAN Ω: static hosting only, with local simulations labelled and code execution disabled.
+4. Blocked projects (Neural Sovereign, Project Genesis, CodeEvolveAI, COVENANT, Site Mirror and others) remain excluded until their specific remediation evidence is complete.
+5. Research projects and privileged automation remain separate from operational ATLAS telemetry and runtime.
+
 ## Current implementation delivered in this branch
 
 - `integrations/all-projects.registry.json`: immutable source references, 27 catalogue entries, the additional Vantage Sentinel candidate, and fail-closed integration flags.
