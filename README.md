@@ -86,3 +86,6 @@ The authenticated project registry is read-only. Analysts can submit pinned, rea
 ### Staging release gates
 
 Current verified staging blockers and next actions are tracked in [issue #52](https://github.com/brandedglamory/Atlas/issues/52). Railway `ATLAS-staging` has no application service and the Free-plan resource limit prevented provisioning. The isolated Neon database remains at migration version 5; migration 6 has only been tested on a disposable branch. Cloudflare staging Workers remain on schema version 5. Query-string redaction has been enabled on all three staging Workers. No production resources were changed.
+
+
+The command console also provides a governed adapter registration panel: analyst/admin candidate submission, account-scoped registration lists, and administrator approval/rejection controls. The interface is backed by the authenticated registration API and the same independent-review rule; approval remains metadata-only. Latest non-deploying validation: [run 49180826113](https://github.com/brandedglamory/Atlas/actions/runs/49180826113) — Node 102/102, DB isolation 7/7, app integration 2/2.
