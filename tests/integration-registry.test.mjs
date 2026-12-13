@@ -27,7 +27,9 @@ test("catalog entries have unique IDs and valid source paths", () => {
     assert.ok(["node", "python", "static", "pnpm", "android", "expo"].includes(project.kind));
     assert.equal(project.atlas_integration.execution_enabled, false);
     assert.equal(project.atlas_integration.publicly_exposed, false);
-    assert.equal(project.atlas_integration.status, "catalogued_pending_review");
+    assert.notEqual(project.atlas_integration.status, "catalogued_pending_review");
+    assert.ok(project.atlas_integration.review_document);
+    assert.equal(project.atlas_integration.reviewed_at, "2026-12-13");
   }
 });
 
@@ -39,4 +41,19 @@ test("integration policy is fail-closed", () => {
   assert.equal(registry.policy.secrets_imported, false);
   assert.equal(registry.additional_components[0].id, "vantage-sentinel");
   assert.equal(registry.additional_components[0].atlas_integration.execution_enabled, false);
+  assert.equal(registry.review.reviewed_catalog_projects, 27);
+  assert.equal(registry.review.additional_components_reviewed, 1);
+  assert.equal(registry.additional_components[0].atlas_integration.status, "blocked_production_coupling_and_public_data");
+});
+
+
+test("ATLAS command console renders the authenticated reviewed integration registry safely", async () => {
+  const source = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
+  assert.match(source, /Unified project command \/ reviewed integrations/);
+  assert.match(source, /atlasApi\(\\"\/api\/integrations\\"\)/);
+  assert.match(source, /atlasAuth\(\)\.then\(atlasIntegrationsLoad\)/);
+  assert.match(source, /card\.append\(heading,state,description,meta\)/);
+  assert.match(source, /heading\.textContent=item\.id/);
+  assert.match(source, /description\.textContent=item\.summary/);
+  assert.match(source, /list\.replaceChildren\(\)/);
 });
