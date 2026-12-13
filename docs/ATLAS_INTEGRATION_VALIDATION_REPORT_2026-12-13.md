@@ -1,0 +1,39 @@
+# ATLAS isolated integration validation report — 2026-12-13
+
+## Result
+
+<badge>PASS</badge> The isolated ATLAS validation workflow completed successfully on branch `atlas/integration-validation`.
+
+- Run 1: [49168948838](https://github.com/brandedglamory/Atlas/actions/runs/49168948838)
+- Run 2: [49168961038](https://github.com/brandedglamory/Atlas/actions/runs/49168961038)
+- Tested commits:
+  - `3ba6ed0ecd8b0f93d4079351885ca2543da64778`
+  - `0de764d19cf26b8d634317ec2f606f5b9914917f`
+
+Both runs completed all three jobs successfully: `ingestion-validation`, `app-integration`, and `mobile-validation`.
+
+## Verified test/build evidence
+
+- Node test suite: **99 passed, 0 failed**.
+- Staging database isolation verdict suite: **7 passed, 0 failed**.
+- App integration against disposable PostgreSQL 16 and local email stub: **2 passed, 0 failed**. The integration test started ATLAS and exercised authentication, email verification, request body limits and archive ingestion.
+- Cloudflare edge gateway tests passed.
+- Free-tier staging API tests passed.
+- Staging knowledge-ingestion worker tests passed.
+- ATLAS application, monitoring worker and J.A.R.V.I.S. compiled successfully.
+- Cloudflare free-tier staging API, staging ingestion worker, edge gateway and Hyperdrive probe were bundled using Wrangler dry-run only.
+- Mobile Expo dependency compatibility check passed.
+- Mobile TypeScript typecheck passed.
+- Mobile staging API contract tests passed.
+
+## Scope and safety
+
+The validation workflow used disposable CI PostgreSQL 16, a local email stub and local deterministic fixtures. Wrangler commands were dry-run bundles only.
+
+No deployment workflow, migration workflow, live-source smoke workflow or production release was dispatched. No production database, D1, secret, DNS record, Cloudflare resource or traffic route was accessed or changed.
+
+This result validates the ATLAS commit and its current automated tests. It does **not** validate or approve execution of the upstream 27 projects, close their remediation issues, or authorize production deployment.
+
+## Follow-up
+
+The Node log contains a non-fatal `DEP0169` deprecation warning concerning legacy `url.parse()` behavior. It did not fail validation; locate and replace the relevant call in a separate maintenance change after identifying its source.
