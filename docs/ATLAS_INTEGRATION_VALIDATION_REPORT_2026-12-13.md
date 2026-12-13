@@ -146,3 +146,14 @@ The API and ingestion workers now reject redirects, require JSON/GeoJSON content
 ## Registry disposition enforcement
 
 The adapter validator now enforces the reviewed project disposition. Quarantined/blocked/research-only projects cannot submit proposals. Conditional candidates may submit for review but remain ineligible for approval until the registry is explicitly changed to `candidate_ready_for_staging`. The UI displays outstanding staging-gate reasons and hides approval actions until all are clear. The OMNIS candidate remains pending security gates and must not be approved yet.
+
+## Project-disposition enforcement
+
+Run [49181863536](https://github.com/brandedglamory/Atlas/actions/runs/49181863536) passed all jobs after enforcing project registry dispositions:
+- Node tests: **102 passed, 0 failed**.
+- Cloudflare public-source API tests: **7 passed, 0 failed**.
+- PostgreSQL isolation tests: **7 passed, 0 failed**.
+- App integration tests: **2 passed, 0 failed**.
+- Mobile validation and Wrangler dry-run bundles: passed.
+
+The app test verifies that quarantined Autonomous AI cannot submit a registration and OMNIS cannot be approved while its registry status remains `conditional_candidate_pending_security_gates`. Independent administrator rejection and atomic audit events pass. No adapter is enabled or deployed.
