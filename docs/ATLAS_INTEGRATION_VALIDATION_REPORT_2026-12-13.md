@@ -37,3 +37,16 @@ This result validates the ATLAS commit and its current automated tests. It does 
 ## Follow-up
 
 The Node log contains a non-fatal `DEP0169` deprecation warning concerning legacy `url.parse()` behavior. It did not fail validation; locate and replace the relevant call in a separate maintenance change after identifying its source.
+
+## Follow-up validation after registry UI enhancements
+
+The reviewed registry UI was expanded with pinned-source and review-note links. Two intermediate CI attempts correctly caught an outdated DOM-structure assertion after that change; the assertion was updated to match the expanded card. The corrected commit passed the complete workflow:
+
+- Corrected run: [49169505934](https://github.com/brandedglamory/Atlas/actions/runs/49169505934)
+- Follow-up run: [49169512261](https://github.com/brandedglamory/Atlas/actions/runs/49169512261)
+- Both runs completed `ingestion-validation`, `mobile-validation`, and `app-integration` successfully.
+- The corrected registry test was included in the 99-test Node suite; all 99 passed.
+- The 7 database-isolation verdict tests and 2 disposable-PostgreSQL app integration tests passed.
+
+The inline registry script was also parsed independently after adding the source/review links; the script compiled successfully and did not assign to `innerHTML`. A dedicated parser/DOM-sink test has since been added and is awaiting its own CI run.
+
