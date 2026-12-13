@@ -92,3 +92,6 @@ The command console also provides a governed adapter registration panel: analyst
 
 
 The administrator launch-readiness endpoint now reports the real remaining gates, including staging migration 6, an isolated full application runtime, deployment of the governed registration workflow, live-provider smoke tests, legal/operator details and a backup restore drill. It remains deliberately **not production ready** until these checks are completed. Latest verification: [run 49181167825](https://github.com/brandedglamory/Atlas/actions/runs/49181167825) passed Node 102/102, DB isolation 7/7 and app integration 2/2.
+
+
+Live-source API and ingestion requests now reject redirects, enforce JSON/GeoJSON content types and cap responses at 5 MiB. Tests passed in [run 49181573427](https://github.com/brandedglamory/Atlas/actions/runs/49181573427): Node 102/102, Cloudflare API 7/7, DB isolation 7/7 and app integration 2/2. R2 still requires account-level activation in the Cloudflare Dashboard before backups can be configured.
