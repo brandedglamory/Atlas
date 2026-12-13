@@ -131,3 +131,14 @@ Run [49181167825](https://github.com/brandedglamory/Atlas/actions/runs/491811678
 - Mobile validation, worker compilation and Cloudflare dry-run bundles: passed.
 
 No deployment or production resource changes occurred.
+
+## Live-source response hardening and backup-storage gate
+
+Run [49181573427](https://github.com/brandedglamory/Atlas/actions/runs/49181573427) passed all three jobs after enforcing bounded live-source responses:
+- Node tests: **102 passed, 0 failed**.
+- Cloudflare public-source API tests: **7 passed, 0 failed**.
+- PostgreSQL isolation tests: **7 passed, 0 failed**.
+- App integration tests: **2 passed, 0 failed**.
+- Mobile validation and Cloudflare worker dry-run bundles: passed.
+
+The API and ingestion workers now reject redirects, require JSON/GeoJSON content types and cap upstream response bodies at 5 MiB. R2 activation is still blocked until the account owner enables R2 in the Cloudflare Dashboard; no backup bucket exists, and the backup object-storage readiness gate remains closed. No deployment occurred.
