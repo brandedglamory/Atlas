@@ -26,7 +26,16 @@ function validTimestamp(value) {
  */
 export function validateAdapterRegistration(registration, registry, context = {}) {
   const errors = [];
+  const approvalErrors = [];
   const fail = (condition, message) => { if (!condition) errors.push(message); };
+  const approvalFail = (condition, message) => { if (!condition) approvalErrors.push(message); };
+  const onlyKeys = (value, allowed, label) => {
+    if (isRecord(value)) {
+      for (const key of Object.keys(value)) {
+        if (!allowed.includes(key)) errors.push(label + " contains unsupported field: " + key);
+      }
+    }
+  };
 
   fail(isRecord(registration), "registration must be an object");
   fail(isRecord(registry) && Array.isArray(registry.projects) && Array.isArray(registry.repositories),
@@ -36,6 +45,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
     return { valid: false, stagingEligible: false, errors };
   }
 
+  onlyKeys(registration, ["service_id", "contract_version", "source", "environment", "audience", "health", "capabilities", "data", "required_permissions", "human_approval_required", "contract_test"], "registration");
   const project = registry.projects.find((item) => item?.id === registration.service_id);
   fail(Boolean(project), "service_id must match a reviewed registry project");
   fail(registration.contract_version === "1.0", "contract_version must be 1.0");
@@ -46,6 +56,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
   const source = registration.source;
   fail(isRecord(source), "source must identify a pinned repository and commit");
   if (isRecord(source)) {
+    onlyKeys(source, ["repository", "commit"], "source");
     const repository = registry.repositories.find((item) => item?.full_name === source.repository);
     fail(Boolean(repository), "source.repository must be an allowlisted upstream repository");
     fail(SHA.test(source.commit || ""), "source.commit must be a full 40-character commit SHA");
@@ -56,6 +67,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
   const health = registration.health;
   fail(isRecord(health), "health evidence is required");
   if (isRecord(health)) {
+    onlyKeys(health, ["state", "observed_at", "evidence_source"], "health");
     fail(HEALTH.has(health.state), "health.state is invalid");
     fail(validTimestamp(health.observed_at), "health.observed_at must be an ISO-8601 UTC timestamp");
     fail(nonEmpty(health.evidence_source), "health.evidence_source is required");
@@ -68,6 +80,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
     for (const capability of registration.capabilities) {
       fail(isRecord(capability), "each capability must be an object");
       if (!isRecord(capability)) continue;
+      onlyKeys(capability, ["name", "access"], "capability");
       fail(nonEmpty(capability.name), "capability.name is required");
       fail(ACCESS.has(capability.access), "capability.access must be read, write, or execute");
       if (nonEmpty(capability.name)) {
@@ -82,6 +95,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
   const data = registration.data;
   fail(isRecord(data), "data classification and tenancy metadata are required");
   if (isRecord(data)) {
+    onlyKeys(data, ["classification", "tenant_scope", "retention_days", "external_processors"], "data");
     fail(["public", "internal", "confidential", "restricted"].includes(data.classification),
       "data.classification is invalid");
     fail(nonEmpty(data.tenant_scope), "data.tenant_scope is required");
@@ -102,6 +116,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
   const contractTest = registration.contract_test;
   fail(isRecord(contractTest), "contract_test evidence is required");
   if (isRecord(contractTest)) {
+    onlyKeys(contractTest, ["status", "last_success_at", "artifact_ref"], "contract_test");
     fail(contractTest.status === "passed", "contract tests must have passed");
     fail(validTimestamp(contractTest.last_success_at),
       "contract_test.last_success_at must be an ISO-8601 UTC timestamp");
@@ -111,20 +126,21 @@ export function validateAdapterRegistration(registration, registry, context = {}
   // Approval must come from trusted server-side context after an admin check.
   // Never accept reviewer identity or approval claims from the registration payload.
   const approval = context?.reviewerApproval;
-  fail(isRecord(approval), "trusted server-side reviewer approval context is required");
+  approvalFail(isRecord(approval), "trusted server-side reviewer approval context is required");
   if (isRecord(approval)) {
-    fail(approval.approved === true, "explicit reviewer approval is required");
-    fail(validTimestamp(approval.reviewed_at),
+    approvalFail(approval.approved === true, "explicit reviewer approval is required");
+    approvalFail(validTimestamp(approval.reviewed_at),
       "trusted reviewer approval timestamp must be ISO-8601 UTC");
-    fail(nonEmpty(approval.reviewer), "trusted reviewer identity is required");
+    approvalFail(nonEmpty(approval.reviewer), "trusted reviewer identity is required");
   }
 
   const valid = errors.length === 0;
   return {
     valid,
-    // This is metadata eligibility only, not a deployment or service invocation.
-    stagingEligible: valid && registration.environment === "staging" &&
-      registration.health.state === "operational",
+    // Approval is intentionally separate so a valid candidate can be submitted for review.
+    stagingEligible: valid && approvalErrors.length === 0 &&
+      registration.environment === "staging" && registration.health.state === "operational",
     errors,
+    approvalErrors,
   };
 }
