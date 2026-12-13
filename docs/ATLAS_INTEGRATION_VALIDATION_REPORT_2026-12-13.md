@@ -70,3 +70,11 @@ After moving the archive and integration panels outside the semantic footer, the
 - The 100-test Node suite, 7 database-isolation tests, 2 disposable-PostgreSQL app integration tests, mobile validation and non-deploying build/bundle checks all passed.
 
 The registry UI's source links, review links, script syntax, DOM-sink guard and placement are now covered by the repository validation tests. These passes do not enable or deploy any upstream project.
+
+## Registry disposition link validation
+
+After adding the Vantage-ARS governance/log-exposure addendum to the registry, the final regression run passed:
+- Run [49170167583](https://github.com/brandedglamory/Atlas/actions/runs/49170167583): all three jobs passed.
+- Follow-up [49170177350](https://github.com/brandedglamory/Atlas/actions/runs/49170177350): all three jobs passed.
+- Node suite: **100 passed, 0 failed**; database-isolation suite: **7 passed, 0 failed**; disposable PostgreSQL app integration: **2 passed, 0 failed**.
+
