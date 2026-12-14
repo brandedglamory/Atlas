@@ -19,7 +19,7 @@
  OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openrouter/free").strip()
 --- a/omnis/assistant.py
 +++ b/omnis/assistant.py
-@@ -63,3 +63,3 @@
+@@ -63,4 +63,4 @@
      }
      try:
 -        async with httpx.AsyncClient(timeout=config.OPENROUTER_TIMEOUT_SECONDS) as client:
