@@ -48,13 +48,11 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
     "omnis_validation_collector",
     "omnis_validation_artifact_service",
     "omnis_validation_worker_claim",
-    "omnis_validation_dispatch_claim",
-    "omnis_validation_circleci_exchange",
   ];
   for (const role of capabilityGroups) {
     await db.unsafe("CREATE ROLE " + role + " NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
   }
-  await db.unsafe("GRANT omnis_app, omnis_validation_scheduler, omnis_validation_queue_consumer, omnis_validation_collector, omnis_validation_artifact_service, omnis_validation_worker_claim, omnis_validation_dispatch_claim, omnis_validation_circleci_exchange TO omnis_migration_owner WITH ADMIN OPTION");
+  await db.unsafe("GRANT omnis_app, omnis_validation_scheduler, omnis_validation_queue_consumer, omnis_validation_collector, omnis_validation_artifact_service, omnis_validation_worker_claim TO omnis_migration_owner WITH ADMIN OPTION");
   await db.unsafe("SET ROLE omnis_migration_owner");
 
   const migrationDir = new URL("../vendor/upstream/projects/omnis-platform/migrations/", import.meta.url);
