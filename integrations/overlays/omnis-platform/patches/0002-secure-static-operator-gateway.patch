@@ -1,0 +1,63 @@
+--- a/omnis/api.py
++++ b/omnis/api.py
+@@ -13,1 +13,1 @@
+-from fastapi.responses import FileResponse, JSONResponse
++from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+@@ -18,1 +18,2 @@
+ from . import __version__, assistant, catalog, config, governance, inventory, mathops, sources, stats
++from .static_app_security import secure_static_app_html
+@@ -1319,10 +1320,42 @@
+-@app.get("/sites/omnis-command/", include_in_schema=False)
+-def omnis_command() -> FileResponse:
+-    """Serve the self-contained operator UI from the function's bundled assets."""
+-    command_ui = STATIC / "omnis-command.html"
+-    if not command_ui.is_file():
+-        raise HTTPException(503, "OMNIS Command UI asset is unavailable")
+-    return FileResponse(command_ui, media_type="text/html")
++def _secure_static_operator_app(site_name: str, *, allow_same_origin: bool = False) -> HTMLResponse:
++    project_dir = config.STATIC_SITES.get(site_name)
++    if project_dir is None:
++        raise HTTPException(503, f"{site_name} static app is not configured")
++    html_file = project_dir / "index.html"
++    if not html_file.is_file():
++        raise HTTPException(503, f"{site_name} static app asset is unavailable")
++    try:
++        html, policy = secure_static_app_html(
++            html_file.read_text(encoding="utf-8"),
++            allow_same_origin=allow_same_origin,
++        )
++    except ValueError as exc:
++        raise HTTPException(503, "Static operator app failed its security policy") from exc
++    response = HTMLResponse(html)
++    response.headers["Content-Security-Policy"] = policy
++    response.headers["X-Content-Type-Options"] = "nosniff"
++    response.headers["Referrer-Policy"] = "no-referrer"
++    response.headers["X-Frame-Options"] = "DENY"
++    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
++    response.headers["Cache-Control"] = "no-store"
++    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
++    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
++    return response
++
++
++@app.get("/sites/titan-omega/", include_in_schema=False)
++def titan_omega() -> HTMLResponse:
++    return _secure_static_operator_app("titan-omega")
++
++
++@app.get("/sites/omnis-command/", include_in_schema=False)
++def omnis_command() -> HTMLResponse:
++    return _secure_static_operator_app("omnis-command", allow_same_origin=True)
++
++
++@app.get("/sites/titan-omega/index.html", include_in_schema=False)
++def titan_omega_index() -> RedirectResponse:
++    return RedirectResponse("/sites/titan-omega/", status_code=308)
++
++
++@app.get("/sites/omnis-command/index.html", include_in_schema=False)
++def omnis_command_index() -> RedirectResponse:
++    return RedirectResponse("/sites/omnis-command/", status_code=308)
+ 
+ 
+ for _name, _dir in config.STATIC_SITES.items():
