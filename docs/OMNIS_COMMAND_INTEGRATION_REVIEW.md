@@ -42,3 +42,4 @@ The allowlist must be injected by the ATLAS host after an operator approves the 
 ## Non-actions
 
 No upstream code was executed. No OMNIS API was contacted. No tenant credential, provider key, production database or worker was used. No public deployment or production change was made.
+The static security-contract tests passed in CI run [49191959733](https://github.com/brandedglamory/Atlas/actions/runs/49191959733) as part of the deterministic validation job. The disposable PostgreSQL integration and full run remain separate gates; no browser session or live OMNIS endpoint was exercised.
