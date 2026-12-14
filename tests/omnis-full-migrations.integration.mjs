@@ -136,4 +136,66 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
       pg_has_role('omnis_validation_artifact_service_login', 'omnis_validation_artifact_service', 'MEMBER') AS artifact_service
   `;
   assert.deepEqual(memberships[0], { scheduler: true, queue_consumer: true, collector: true, artifact_service: true });
+
+  // Exercise real tenant isolation with two tenants and two principals.
+  // These are disposable fixtures and are inserted only into atlas_omnis_migration_test.
+  await db.unsafe("INSERT INTO omnis.tenant (tenant_id, slug, display_name) VALUES ('11111111-1111-4111-8111-111111111111', 't-one', 'Tenant One'), ('22222222-2222-4222-8222-222222222222', 't-two', 'Tenant Two')");
+  await db.unsafe("INSERT INTO omnis.principal (principal_id, email, display_name) VALUES ('33333333-3333-4333-8333-333333333333', 'one@example.invalid', 'Principal One'), ('44444444-4444-4444-8444-444444444444', 'two@example.invalid', 'Principal Two')");
+  await db.unsafe("INSERT INTO omnis.tenant_membership (tenant_id, principal_id, role) VALUES ('11111111-1111-4111-8111-111111111111', '33333333-3333-4333-8333-333333333333', 'owner'), ('22222222-2222-4222-8222-222222222222', '44444444-4444-4444-8444-444444444444', 'owner')");
+  await db.unsafe("INSERT INTO omnis.api_credential (credential_id, principal_id, tenant_id, token_prefix, token_digest, label) VALUES ('55555555-5555-4555-8555-555555555555', '33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'omnis_t1', '" + "a".repeat(64) + "', 'tenant one test')");
+
+  await db.unsafe("GRANT USAGE ON SCHEMA omnis TO omnis_app");
+  await db.unsafe("GRANT SELECT ON omnis.tenant TO omnis_app");
+  await db.unsafe("GRANT SELECT ON omnis.principal TO omnis_app");
+  await db.unsafe("GRANT SELECT, INSERT, UPDATE ON omnis.tenant_membership TO omnis_app");
+  await db.unsafe("GRANT SELECT, INSERT ON omnis.api_credential TO omnis_app");
+  await db.unsafe("GRANT UPDATE (revoked_at) ON omnis.api_credential TO omnis_app");
+
+  await db.begin(async (tx) => {
+    await tx.unsafe("SET LOCAL ROLE omnis_app");
+    await tx.unsafe("SELECT set_config('omnis.tenant_id', '11111111-1111-4111-8111-111111111111', true)");
+    await tx.unsafe("SELECT set_config('omnis.principal_id', '33333333-3333-4333-8333-333333333333', true)");
+
+    const tenants = await tx.unsafe("SELECT tenant_id FROM omnis.tenant ORDER BY tenant_id");
+    assert.deepEqual(tenants.map((row) => row.tenant_id), ["11111111-1111-4111-8111-111111111111"]);
+
+    const membershipsForTenant = await tx.unsafe("SELECT principal_id FROM omnis.tenant_membership");
+    assert.deepEqual(membershipsForTenant.map((row) => row.principal_id), ["33333333-3333-4333-8333-333333333333"]);
+
+    const credentialsForTenant = await tx.unsafe("SELECT credential_id FROM omnis.api_credential");
+    assert.deepEqual(credentialsForTenant.map((row) => row.credential_id), ["55555555-5555-4555-8555-555555555555"]);
+
+    const authenticated = await tx.unsafe("SELECT principal_id FROM omnis.authenticate_api_credential('" + "a".repeat(64) + "', '11111111-1111-4111-8111-111111111111'::uuid, 'omnis_t1')");
+    assert.equal(authenticated.length, 1);
+    assert.equal(authenticated[0].principal_id, "33333333-3333-4333-8333-333333333333");
+
+    const crossTenantAuth = await tx.unsafe("SELECT principal_id FROM omnis.authenticate_api_credential('" + "a".repeat(64) + "', '22222222-2222-4222-8222-222222222222'::uuid, 'omnis_t1')");
+    assert.equal(crossTenantAuth.length, 0);
+
+    await assert.rejects(
+      tx.unsafe("INSERT INTO omnis.api_credential (credential_id, principal_id, tenant_id, token_prefix, token_digest, label) VALUES ('66666666-6666-4666-8666-666666666666', '44444444-4444-4444-8444-444444444444', '22222222-2222-4222-8222-222222222222', 'omnis_t2', '" + "b".repeat(64) + "', 'cross tenant attempt')"),
+      /row-level security/i,
+    );
+  });
+
+  const privilegeChecks = await db.unsafe("SELECT " +
+    "has_table_privilege('omnis_app', 'omnis.tenant_validation_dispatch_queue', 'SELECT') AS app_queue_read, " +
+    "has_table_privilege('omnis_validation_worker_claim_login', 'omnis.tenant_validation_dispatch', 'SELECT') AS worker_dispatch_read, " +
+    "has_table_privilege('omnis_validation_circleci_exchange_login', 'omnis.tenant_circleci_pipeline_dispatch', 'SELECT') AS circleci_dispatch_read, " +
+    "has_table_privilege('omnis_validation_artifact_service_login', 'omnis.tenant_validation_dispatch', 'SELECT') AS artifact_dispatch_read, " +
+    "has_table_privilege('omnis_validation_queue_consumer_login', 'omnis.tenant_validation_dispatch_queue', 'SELECT') AS consumer_queue_read, " +
+    "has_table_privilege('omnis_validation_queue_consumer_login', 'omnis.tenant_validation_dispatch_queue', 'INSERT') AS consumer_queue_insert, " +
+    "has_table_privilege('omnis_validation_scheduler_login', 'omnis.tenant_validation_dispatch_queue', 'INSERT') AS scheduler_queue_insert, " +
+    "has_column_privilege('omnis_validation_collector_login', 'omnis.tenant_validation_dispatch', 'state', 'UPDATE') AS collector_state_update, " +
+    "has_column_privilege('omnis_validation_collector_login', 'omnis.tenant_validation_dispatch', 'tenant_id', 'UPDATE') AS collector_tenant_update");
+  const p = privilegeChecks[0];
+  assert.equal(p.app_queue_read, false);
+  assert.equal(p.worker_dispatch_read, false);
+  assert.equal(p.circleci_dispatch_read, false);
+  assert.equal(p.artifact_dispatch_read, false);
+  assert.equal(p.consumer_queue_read, true);
+  assert.equal(p.consumer_queue_insert, false);
+  assert.equal(p.scheduler_queue_insert, true);
+  assert.equal(p.collector_state_update, true);
+  assert.equal(p.collector_tenant_update, false);
 });
