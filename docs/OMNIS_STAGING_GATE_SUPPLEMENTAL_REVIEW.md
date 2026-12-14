@@ -81,3 +81,9 @@ The pinned `042_circleci_dispatch_principal_scope.sql` defines `omnis.enforce_ci
 **ATLAS remediation overlay:** `integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql` attaches the function as a `BEFORE UPDATE` trigger. It checks the target table and function exist, accepts an already-correct trigger, and fails closed if a conflicting trigger with the same name exists. A deterministic static test verifies both the upstream omission and overlay attachment.
 
 **Gate:** do not apply OMNIS migration 042 or the ATLAS overlay to any database until the upstream CI/security findings are triaged and the full migration/role/RLS review is complete. Validate migrations 001–042 plus overlay 043 on a disposable PostgreSQL instance and test every allowed/forbidden transition, immutable-field mutation, tenant boundary, and rollback. No OMNIS code or SQL was executed as part of this static review.
+
+## ATLAS overlay 043 — disposable PostgreSQL integration
+
+CI now runs `tests/omnis-migration-043.integration.mjs` against the workflow's disposable PostgreSQL 16 service. The test extracts the actual transition-guard function body from pinned migration 042, creates a minimal fixture table, and applies overlay 043. It verifies missing prerequisites fail closed, the trigger attaches, repeated application is idempotent, valid `prepared → triggering → triggered` transitions succeed, immutable tenant changes and invalid transitions fail, and a conflicting same-name trigger is rejected.
+
+The integration step passed in CI run [49191959733](https://github.com/brandedglamory/Atlas/actions/runs/49191959733). **Scope limitation:** this is a focused trigger/overlay test, not execution of all 42 upstream migrations. It does not prove the full OMNIS schema, RLS policies, role grants, existing-row reconciliation or production deployment safety. Those remain release gates.
