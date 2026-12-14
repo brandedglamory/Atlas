@@ -1,11 +1,11 @@
 {
   "importer_version": 3,
-  "project_id": "aeon-engine",
+  "project_id": "jacobsbay-site",
   "source_repository": "Leonydis138/all-projects",
   "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-  "source_path": "services/aeon-engine",
-  "disposition": "not_buildable_missing_app_module",
-  "archive_group": "projects",
+  "source_path": "apps/sites/jacobsbay-site",
+  "disposition": "content_rights_review_required",
+  "archive_group": "quarantine",
   "execution_enabled": false,
   "deployment_enabled": false,
   "secrets_imported": false
