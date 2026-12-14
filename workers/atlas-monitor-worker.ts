@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { readBoundedText } from "./bounded-response.mjs";
-import { countBackupFailure } from "./backup-outcome.mjs";
+import { countBackupFailure, safeBackupErrorCode } from "./backup-outcome.mjs";
 import { pruneExpiredObjectVersions } from "./s3-version-retention.mjs";
 if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
@@ -93,7 +93,7 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun
   const last=await sql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
   if(!last[0].last_at||Date.now()-new Date(last[0].last_at).getTime()>24*60*60*1000||(Bun.env.FORCE_BACKUP_BEFORE&&new Date(last[0].last_at).getTime()<new Date(Bun.env.FORCE_BACKUP_BEFORE).getTime())){
    const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs"];
-   const snapshot=await sql.begin(async tx=>{const data={};for(const table of tables)data[table]=await tx.unsafe("SELECT * FROM "+table);return {format:"ATLAS-DB-JSON-SNAPSHOT",schemaVersion:1,createdAt:new Date().toISOString(),tables:data}});
+   const snapshot=await sql.begin(async tx=>{await tx.unsafe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");const data={};for(const table of tables)data[table]=await tx.unsafe("SELECT * FROM "+table);return {format:"ATLAS-DB-JSON-SNAPSHOT",schemaVersion:1,createdAt:new Date().toISOString(),tables:data}});
    const payload=gzipSync(Buffer.from(JSON.stringify(snapshot)));
    const key="atlas/db/"+new Date().toISOString().replace(/[:.]/g,"-")+".json.gz";
    const client=new S3Client({region:Bun.env.S3_REGION||"auto",endpoint:Bun.env.S3_ENDPOINT,forcePathStyle:false,credentials:{accessKeyId:Bun.env.S3_ACCESS_KEY_ID,secretAccessKey:Bun.env.S3_SECRET_ACCESS_KEY}});
@@ -105,7 +105,7 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun
    backupResult={status:"success",key,bytes:payload.byteLength,retention};
    await client.destroy();
   }else backupResult={status:"skipped",reason:"Daily backup is not due"};
- }catch(err){backupResult={status:"failed",error:String(err)};await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),String(err)])}
+ }catch(err){const errorCode=safeBackupErrorCode(err);backupResult={status:"failed",error:errorCode};await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),"Backup failed: "+errorCode])}
 }
 failed=countBackupFailure(failed,backupResult);
 if(backupResult.status==="failed"&&backupResult.error==="Backup bucket credentials are not configured"){

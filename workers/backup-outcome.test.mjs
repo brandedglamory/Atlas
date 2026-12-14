@@ -17,3 +17,11 @@ test("missing backup credentials must be represented as a failure, not a harmles
   const result = { status: "failed", error: "Backup bucket credentials are not configured" };
   assert.equal(countBackupFailure(0, result), 1);
 });
+
+
+test("backup error records expose only a bounded code, never provider messages", async () => {
+  const { safeBackupErrorCode } = await import("./backup-outcome.mjs");
+  assert.equal(safeBackupErrorCode({ name: "AccessDenied", message: "secret authorization header" }), "AccessDenied");
+  assert.equal(safeBackupErrorCode({ name: "Error", Code: "SlowDown", message: "signed URL with credentials" }), "SlowDown");
+  assert.equal(safeBackupErrorCode("private secret text"), "StorageError");
+});
