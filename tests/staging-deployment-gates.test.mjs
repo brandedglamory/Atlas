@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const apiPath = "../.github/workflows/atlas-free-staging-api.yml";
 const ingestPath = "../.github/workflows/atlas-staging-ingest-deploy.yml";
+const connectivityPath = "../.github/workflows/atlas-staging-deploy.yml";
 
 test("staging API deployment is manual, confirmation-gated, and schema-6 verified", async () => {
   const workflow = await readFile(new URL(apiPath, import.meta.url), "utf8");
@@ -42,4 +43,19 @@ test("staging Worker configs share only the dedicated staging Hyperdrive binding
   assert.equal(api.hyperdrive[0].id, ingest.hyperdrive[0].id);
   assert.doesNotMatch(JSON.stringify(api) + JSON.stringify(ingest), /ATLAS_INGEST_TOKEN|OPENROUTER_API_KEY/);
   assert.doesNotMatch(api.name + ingest.name, /production/i);
+});
+
+test("Hyperdrive connectivity deployment is branch-pinned, token-gated, and verifies live staging DB isolation", async () => {
+  const workflow = await readFile(new URL(connectivityPath, import.meta.url), "utf8");
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /confirm_staging_deploy:[\\s\\S]*required: true[\\s\\S]*type: boolean[\\s\\S]*default: false/);
+  assert.match(workflow, /github\\.ref == 'refs\\/heads\\/atlas\\/source-import-staging'/);
+  assert.match(workflow, /ref: \\$\\{\\{ github\\.sha \\}\\}/);
+  assert.match(workflow, /ATLAS_STAGING_CHECK_TOKEN/);
+  assert.match(workflow, /ATLAS_STAGING_CHECK_TOKEN must be at least 32 characters/);
+  assert.match(workflow, /wrangler@4 secret put ATLAS_STAGING_CHECK_TOKEN/);
+  assert.match(workflow, /environment == "staging" and \\.service == "ATLAS staging connectivity probe"/);
+  assert.match(workflow, /identity\\.currentUser == "atlas_worker" and \\.identity\\.currentDatabase == "atlas_staging"/);
+  assert.match(workflow, /writeTestPerformed == false/);
+  assert.doesNotMatch(workflow, /production|main\\s*:/i);
 });
