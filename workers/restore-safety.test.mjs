@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RESTORE_CONFIRMATION, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
+import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
 
 const safeTarget = {
   environment: "staging",
@@ -50,4 +50,14 @@ test("restore command does not print raw database or provider error details", as
   const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
   assert.match(script, /error: "RESTORE_FAILED"/);
   assert.doesNotMatch(script, /error\?\.message|String\(error\)|safeMessage/);
+});
+
+
+test("restore sequence reset list covers every bigserial application table", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  const serialTables = migrations.split("\\n").filter(line => line.includes("CREATE TABLE IF NOT EXISTS") && line.includes("id bigserial")).map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
+  assert.deepEqual([...RESTORE_SEQUENCE_TABLES].sort(), serialTables.sort());
+  assert.match(script, /pg_get_serial_sequence/);
 });
