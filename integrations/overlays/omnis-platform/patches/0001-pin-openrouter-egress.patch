@@ -1,0 +1,12 @@
+--- a/omnis/config.py
++++ b/omnis/config.py
+@@
+ from pathlib import Path
++from omnis.atlas_openrouter_policy import validate_openrouter_base_url
+@@
+-OPENROUTER_BASE_URL = os.environ.get(
+-    "OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"
+-).rstrip("/")
++OPENROUTER_BASE_URL = validate_openrouter_base_url(
++    os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
++)
