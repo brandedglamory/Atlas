@@ -24,6 +24,9 @@
 
 BEGIN;
 
+SET LOCAL lock_timeout = '15s';
+SET LOCAL statement_timeout = '5min';
+
 LOCK TABLE omnis.tenant_circleci_pipeline_dispatch IN ACCESS EXCLUSIVE MODE;
 
 ALTER TABLE omnis.tenant_circleci_pipeline_dispatch
