@@ -68,7 +68,7 @@ Do not mark storage ready until all applicable checks pass.
 - Master Application Key: exposed in chat; rotate/revoke before further use. Do not reuse it.
 - Dedicated staging Application Key: not yet confirmed.
 - Staging bucket: not yet confirmed.
-- Exact regional endpoint/signing region: not yet confirmed.
+- Operator supplied endpoint: `https://s3.us-east-005.backblazeb2.com`; inferred signing region: `us-east-005`. Confirm both against the created bucket's B2 details before configuring credentials.
 - ATLAS staging secrets: not configured or verified.
 - S3 SDK dependency/lockfile: missing from current repository manifest/lockfile.
 - B2 upload/read-back: not tested.
