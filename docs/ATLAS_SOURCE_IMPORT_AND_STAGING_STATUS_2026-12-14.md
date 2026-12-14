@@ -35,19 +35,21 @@ The staging branch contains:
 
 Adapter approval is metadata-only. It does not start services, expose applications, enable write/execute capabilities, or grant production access.
 
-## Database migration evidence — corrected staging state
+## Database migration evidence — live read-only verification
 
-Migration 6, `governed_integration_registrations`, was tested on a **disposable Neon staging branch**. The temporary branch was discarded after verifying the table, foreign keys, constraints, indexes, and restricted-role behavior.
+A read-only Neon catalog inspection and query against project `ATLAS-staging-isolated`, branch `br-fancy-lake-b6www71k`, database `atlas_staging`, returned migration ledger versions 1–6. Version 6 is `governed_integration_registrations`, recorded at `2026-12-14T00:18:18.576Z`. The `integration_registrations` table and its primary-key, service, status/created, and user/service/environment indexes are present.
 
-**The isolated Neon staging parent remains at migration version 5. Migration 6 has NOT been applied to the parent.** The earlier wording in this document that described the parent as version 6 was incorrect and is superseded by this explicit state.
+A read-only role check confirmed that `atlas_worker` is not a superuser, cannot create databases or roles, and has no CREATE privilege on the `public` schema. It has SELECT, INSERT, UPDATE, and DELETE privileges on `public.integration_registrations`. `atlas_owner` remains the separate elevated migration role.
 
-The staging Hyperdrive configuration `atlashyperdrive` points to the isolated Neon staging database. The staging API and ingestion Workers currently enforce schema version 5. Applying migration 6 to the parent and updating those Workers remain gated actions; no migration or Worker deployment is authorized by this report.
+**This supersedes earlier statements in this document and issue #52 that the staging parent remained at version 5 or that migration 6 had not been applied.** The migration is now present on the isolated staging parent. This verification does not establish that the application runtime or Cloudflare Workers have been upgraded to use schema version 6.
+
+The staging Hyperdrive configuration `atlashyperdrive` points to the isolated Neon staging database. The API and ingestion Workers were last documented as enforcing schema version 5; their deployed source and health must be checked before relying on the registration workflow end to end.
 
 No production database was connected to or modified.
 
 ## CI verification
 
-Latest GitHub Actions run [49184539843](https://github.com/brandedglamory/Atlas/actions/runs/49184539843) completed successfully on commit `8ef17bf3ed48be82c42023e33e5f445ec39217a0`:
+Latest GitHub Actions run [49185318143](https://github.com/brandedglamory/Atlas/actions/runs/49185318143) completed successfully on PR head commit `8f5e92c9fc45a69bdbe200a00f04ab091b04b1eb`:
 
 - Node deterministic tests: 102 passed, 0 failed.
 - Cloudflare staging/public-source and ingestion validation: 7 passed, 0 failed.
@@ -57,23 +59,26 @@ Latest GitHub Actions run [49184539843](https://github.com/brandedglamory/Atlas/
 
 These tests validate ATLAS and its adapter workflow. They do not validate every imported upstream project, live provider delivery, or production-equivalent runtime behavior.
 
-## Railway staging blocker
+## Railway and Cloudflare R2 staging blockers
 
-The Railway `ATLAS-staging` project currently has an empty staging environment. A staging service could not be provisioned because Railway returned: `Free plan resource provision limit exceeded. Please upgrade to provision more resources!`
+A fresh Railway inventory confirms that project `ATLAS-staging` has one persistent `staging` environment and **zero services, volumes, buckets, or pending changes**. Service creation was previously blocked by the workspace Free-plan resource-provision limit. No deployment was triggered.
 
-No deployment was triggered. No production Railway service, production variable, domain, traffic route, or database was changed.
+A read-only Cloudflare R2 bucket-list request returned API error 10042: R2 must be enabled through the Cloudflare Dashboard. There are no verified R2 backup buckets or restore-drill results.
+
+No production Railway service, production variable, domain, traffic route, or database was changed.
 
 ## Remaining release gates
 
-1. Explicitly approve applying migration 6 to the isolated Neon staging parent; verify ledger version 6 and `atlas_worker` grants afterward.
-2. Update the Cloudflare API and ingestion Workers to the reviewed staging source/schema and verify their health endpoints.
-3. Provision sufficient Railway staging capacity and reproduce the exact ATLAS build, start command, health checks, variables, and rollback path.
-4. Enable Cloudflare R2 in the dashboard, create a staging backup bucket, and complete a real backup/restore drill.
-5. Complete live Resend verification with an authorized API key, verified sender, and staging public URL.
-6. Run live-provider smoke tests and staging security tests, including tenant isolation, audit, SSRF/DNS pinning, request-size, timeout, redirect, rate-limit, and failure-recovery checks.
-7. Run builds and contract tests for each imported application only after its security review; do not execute quarantined code.
-8. Review the four files withheld by secret-pattern screening and complete a full secret scan before considering any restoration.
-9. Complete independent security review, domain/TLS checks, South African legal/POPIA review, and owner/operator/contact details.
-10. Keep production blocked until all gates pass and the owner explicitly approves a separate release.
+1. Reconcile the application and Cloudflare staging Worker source/schema versions with the now-applied migration 6; verify health and restricted-role behavior before end-to-end use.
+2. Provision a complete isolated app runtime. Railway currently blocks service creation on the Free-plan resource limit; do not provision elsewhere without an approved hosting choice.
+3. Update and health-check the Cloudflare API/ingestion Workers against the reviewed staging source and schema.
+4. Enable R2 in the Cloudflare Dashboard, create a staging backup bucket, configure least-privilege access and retention, and verify real backup writes.
+5. Run a real restore drill and record the result.
+6. Complete live Resend verification with an authorized API key, verified sender, and staging public URL.
+7. Run live-provider smoke tests and staging security tests, including tenant isolation, audit, SSRF/DNS pinning, request-size, timeout, redirect, rate-limit, and failure-recovery checks.
+8. Run builds and contract tests for each imported application only after its security review; do not execute quarantined code.
+9. Review the four files withheld by secret-pattern screening and complete a full secret scan before considering any restoration.
+10. Complete independent security review, domain/TLS checks, South African legal/POPIA review, and owner/operator/contact details.
+11. Keep production blocked until all gates pass and the owner explicitly approves a separate release.
 
 **Current release verdict: not production ready.** Production `main` remains unchanged. The integration and source archive remain isolated on `atlas/source-import-staging`.
