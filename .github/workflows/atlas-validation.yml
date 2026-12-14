@@ -41,21 +41,32 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { createHash } from "node:crypto";
+          import { writeFileSync } from "node:fs";
           const url = "https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js";
           try {
             const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
             if (!response.ok) {
               console.log("GLOBE_SRI_FETCH_STATUS=" + response.status);
+              writeFileSync("/tmp/globe-sri.txt", "status=" + response.status + "\\n");
             } else {
               const bytes = Buffer.from(await response.arrayBuffer());
               const integrity = "sha384-" + createHash("sha384").update(bytes).digest("base64");
               console.log("GLOBE_SRI_BYTES=" + bytes.length);
               console.log("GLOBE_SRI=" + integrity);
+              writeFileSync("/tmp/globe-sri.txt", "bytes=" + bytes.length + "\\n" + integrity + "\\n");
             }
           } catch (error) {
             console.log("GLOBE_SRI_FETCH_ERROR=" + String(error));
+            writeFileSync("/tmp/globe-sri.txt", "error=" + String(error) + "\\n");
           }
           NODE
+      - name: Upload temporary globe.gl integrity result
+        uses: actions/upload-artifact@v4
+        with:
+          name: globe-gl-sri-review
+          path: /tmp/globe-sri.txt
+          if-no-files-found: error
+          retention-days: 1
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
