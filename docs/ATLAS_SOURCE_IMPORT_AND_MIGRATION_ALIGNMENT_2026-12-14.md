@@ -4,8 +4,8 @@
 
 This audit checks whether the two read-only upstream catalogues have actually been copied into the ATLAS working repository, and whether the isolated staging database migration ledger matches the checked-out migration runner.
 
-Target branch: `atlas/integration-validation-v8`  
-Target commit at audit: `d873a6849303253f5e89bcd609ac12ceb91f1ad3`
+Target branch: `atlas/integration-validation-v9-omnis-vendor`  
+Target commit at audit: `6d1cb7bae139d8bfb48fd3bf1b3e43862aeeedde`
 
 ## Source-import finding
 
@@ -14,9 +14,9 @@ The upstream repositories are readable but the connected GitHub identity has pul
 - `Leonydis138/all-projects` — current catalogue source, pinned in the registry to `fdc48f091284fdd61394f3a1556511d73a31c0be`.
 - `Leonydis137/all-projects` — historical reference source, pinned to `a240464814c948ef19602cf78ea6f049b184e354`.
 
-The ATLAS recursive Git tree contains 122 entries. It has the ATLAS application, Cloudflare workers, J.A.R.V.I.S., documentation, tests, migrations, a registry JSON file and the mobile foundation. It does **not** contain the upstream project source directories referenced by the registry (for example, `merged/platform`, `apps/web`, or the Vantage-ARS project tree).
+The baseline integration branch contained 122 entries and did not include upstream source trees. The current OMNIS vendor branch now includes a quarantined, commit-pinned copy of `Leonydis138/all-projects/merged/platform`: 236 source files (2,009,267 bytes), including code, tests, docs and 42 upstream SQL migrations. The adjacent MIT licence and import manifest are included. Both upstream environment-example files were excluded. A full tree comparison confirmed all 236 imported Git blob IDs match the pinned upstream source tree.
 
-Therefore the current integration is a pinned catalogue, review matrix and adapter architecture—not a vendored copy of all 27 upstream projects. No claim that all upstream source code has been copied should be made.
+The remaining catalogue projects, including the Vantage-ARS component from the historical repository, have not yet been copied. The integration is therefore now a pinned catalogue plus one quarantined OMNIS source snapshot, review matrix and adapter architecture—not a vendored copy of all 27 upstream projects. No upstream code has been executed and no upstream repository has been modified.
 
 The two upstream repositories remain unchanged. Do not try to write to them.
 
