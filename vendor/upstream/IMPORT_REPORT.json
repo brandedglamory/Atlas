@@ -35,7 +35,8 @@
         "src/lib/auth/preview.ts"
       ],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 481
     },
     {
       "id": "omnigpt-web",
@@ -44,7 +45,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 27
     },
     {
       "id": "quantum-flow-os",
@@ -56,7 +58,8 @@
         "prototypes/vite-ui/src/QuantumFlowOSS.jsx"
       ],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 385
     },
     {
       "id": "neural-sovereign",
@@ -65,7 +68,8 @@
       "files_excluded": 1,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 45
     },
     {
       "id": "project-genesis",
@@ -74,7 +78,8 @@
       "files_excluded": 1,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 44
     },
     {
       "id": "codeevolve-ai",
@@ -83,7 +88,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 96
     },
     {
       "id": "titan-omega",
@@ -92,7 +98,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 3
     },
     {
       "id": "omnis-command",
@@ -101,7 +108,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 5
     },
     {
       "id": "sa-threads",
@@ -110,7 +118,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 12
     },
     {
       "id": "hybrid-sat-solver-portal",
@@ -119,7 +128,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 19
     },
     {
       "id": "site-mirror-studio",
@@ -128,7 +138,8 @@
       "files_excluded": 4,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 2914
     },
     {
       "id": "portfolio",
@@ -137,7 +148,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 5
     },
     {
       "id": "jacobsbay-site",
@@ -146,7 +158,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 257
     },
     {
       "id": "synapse-os",
@@ -155,7 +168,8 @@
       "files_excluded": 1,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 40
     },
     {
       "id": "chatgpt-android-os",
@@ -164,7 +178,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 14
     },
     {
       "id": "omnigpt-mobile",
@@ -173,7 +188,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 5
     },
     {
       "id": "covenant",
@@ -182,7 +198,8 @@
       "files_excluded": 1,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 199
     },
     {
       "id": "autonomous-ai",
@@ -191,7 +208,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 19
     },
     {
       "id": "aeon-engine",
@@ -200,7 +218,8 @@
       "files_excluded": 1,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 14
     },
     {
       "id": "codegenie",
@@ -209,7 +228,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 12
     },
     {
       "id": "gcd-pvsnp",
@@ -218,7 +238,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 12
     },
     {
       "id": "circuit-lower-bounds",
@@ -227,7 +248,8 @@
       "files_excluded": 1,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 55
     },
     {
       "id": "uuma",
@@ -236,7 +258,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 64
     },
     {
       "id": "omgithub",
@@ -245,7 +268,8 @@
       "files_excluded": 3,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 103
     },
     {
       "id": "self-improving-code-analyzer",
@@ -254,7 +278,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 7
     },
     {
       "id": "discussion-bot",
@@ -263,7 +288,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 8
     },
     {
       "id": "vantage-sentinel",
@@ -272,7 +298,8 @@
       "files_excluded": 0,
       "secret_candidates_excluded": [],
       "source_commit": "a240464814c948ef19602cf78ea6f049b184e354",
-      "status": "archived_not_executed"
+      "status": "already_archived_unchanged",
+      "files_present": 11
     }
   ],
   "totals": {
