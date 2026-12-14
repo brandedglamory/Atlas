@@ -33,8 +33,9 @@ export function validateRestoreTarget({ environment, confirmation, databaseUrl, 
   if (!parsed.hostname || parsed.hostname !== allowedHost) {
     throw new Error("Restore database host does not match the explicit allowlist");
   }
-  if (!databaseName.toLowerCase().includes("restore")) {
-    throw new Error("Restore database name must contain 'restore'");
+  const normalizedDatabaseName = databaseName.toLowerCase();
+  if (!normalizedDatabaseName.includes("restore") || !(normalizedDatabaseName.includes("staging") || normalizedDatabaseName.includes("disposable"))) {
+    throw new Error("Restore database name must identify a staging or disposable restore target");
   }
   if (parsed.username === "" || parsed.password === "") {
     throw new Error("Restore database credentials are missing");
