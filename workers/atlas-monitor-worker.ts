@@ -3,6 +3,7 @@ import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { readBoundedText } from "./bounded-response.mjs";
 import { countBackupFailure } from "./backup-outcome.mjs";
+import { pruneExpiredObjectVersions } from "./s3-version-retention.mjs";
 if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const usgsUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_USGS_URL?Bun.env.ATLAS_TEST_USGS_URL:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
@@ -88,7 +89,7 @@ for(const m of monitors){try{const target=await validateMonitorTarget(m.url),t=D
 let backupResult=Bun.env.ATLAS_TEST_MODE==="true"?{status:"skipped",reason:"Test mode"}:{status:"failed",error:"Backup bucket credentials are not configured"};
 if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun.env.S3_ACCESS_KEY_ID&&Bun.env.S3_SECRET_ACCESS_KEY){
  try{
-  const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectsV2Command,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
+  const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectVersionsCommand,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
   const last=await sql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
   if(!last[0].last_at||Date.now()-new Date(last[0].last_at).getTime()>24*60*60*1000||(Bun.env.FORCE_BACKUP_BEFORE&&new Date(last[0].last_at).getTime()<new Date(Bun.env.FORCE_BACKUP_BEFORE).getTime())){
    const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs"];
@@ -100,9 +101,8 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun
    const stored=await client.send(new GetObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key}));const roundTrip=Buffer.from(await stored.Body.transformToByteArray());const verified=JSON.parse(gunzipSync(roundTrip).toString("utf8"));if(verified.format!=="ATLAS-DB-JSON-SNAPSHOT"||verified.schemaVersion!==1||!verified.tables||tables.some(name=>!Array.isArray(verified.tables[name])))throw Error("Backup round-trip verification failed");
    await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,$2,'success',$3)",[key,payload.byteLength,"Logical JSON snapshot; gzip; server-side AES256"]);
    backupResult={status:"success",key,bytes:payload.byteLength};
-   const listed=await client.send(new ListObjectsV2Command({Bucket:Bun.env.S3_BUCKET,Prefix:"atlas/db/"}));
-   const expired=(listed.Contents||[]).filter(x=>x.Key&&x.LastModified&&Date.now()-x.LastModified.getTime()>30*24*60*60*1000);
-   if(expired.length)await client.send(new DeleteObjectsCommand({Bucket:Bun.env.S3_BUCKET,Delete:{Objects:expired.map(x=>({Key:x.Key})),Quiet:true}}));
+   const retention=await pruneExpiredObjectVersions({client,bucket:Bun.env.S3_BUCKET,prefix:"atlas/db/",ListObjectVersionsCommand,DeleteObjectsCommand,retentionDays:30});
+   backupResult={status:"success",key,bytes:payload.byteLength,retention};
    await client.destroy();
   }else backupResult={status:"skipped",reason:"Daily backup is not due"};
  }catch(err){backupResult={status:"failed",error:String(err)};await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),String(err)])}
