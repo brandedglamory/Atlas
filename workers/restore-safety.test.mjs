@@ -65,3 +65,12 @@ test("restore sequence reset list covers every bigserial application table", asy
   assert.deepEqual([...RESTORE_SEQUENCE_TABLES].sort(), serialTables.sort());
   assert.match(script, /pg_get_serial_sequence/);
 });
+
+
+test("restore requires client-side backup encryption and authenticated decryption", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.match(script, /ATLAS_BACKUP_ENCRYPTION_KEY/);
+  assert.match(script, /decryptBackupPayload\(encrypted, encryptionKey\)/);
+  assert.match(script, /\.json\.gz\.enc/);
+});
