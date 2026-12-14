@@ -45,7 +45,12 @@
       "not_buildable",
       "tutorial_only",
       "content_rights_review_required"
-    ]
+    ],
+    "allowlisted_files": {
+      "omnis-platform": {
+        "migrations/009_tenant_bound_credentials.sql": "Reviewed migration SQL from the pinned source commit; filename matched the broad credential deny-pattern, but file content contains no credential values or secrets."
+      }
+    }
   },
   "sources": [
     {
