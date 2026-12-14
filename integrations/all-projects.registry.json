@@ -336,7 +336,21 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/mobile/synapse-os",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/mobile/synapse-os",
+          "file_count": 39,
+          "source_bytes": 105198,
+          "license": "MIT",
+          "content_integrity": "all 39 imported Git blob IDs match the pinned source tree",
+          "environment_example_excluded": true,
+          "release_build_verified": false,
+          "execution_enabled": false
+        }
       }
     },
     {
