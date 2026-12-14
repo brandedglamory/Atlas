@@ -77,7 +77,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
 
     const pageResponse = await fetch(base + "/");
     assert.equal(pageResponse.status, 200);
-    const page = await pageResponse.text();
+    const mainPageHtml = await pageResponse.text();
     const csp = pageResponse.headers.get("content-security-policy") || "";
     const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
     assert.ok(csp.includes("default-src 'self'"));
@@ -86,9 +86,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const scriptPolicy = csp.split(";").find(part => part.trim().startsWith("script-src")) || "";
     assert.ok(scriptPolicy.includes("'nonce-"));
     assert.ok(!scriptPolicy.includes("'unsafe-inline'"));
-    assert.ok(page.includes('integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"'));
-    assert.ok(page.includes('integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"'));
-    assert.ok(nonce && page.includes(`nonce="${nonce}"`));
+    assert.ok(mainPageHtml.includes('integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"'));
+    assert.ok(mainPageHtml.includes('integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"'));
+    assert.ok(nonce && mainPageHtml.includes(`nonce="${nonce}"`));
     assert.equal(pageResponse.headers.get("x-frame-options"), "DENY");
     assert.equal(pageResponse.headers.get("x-content-type-options"), "nosniff");
     assert.equal(pageResponse.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
