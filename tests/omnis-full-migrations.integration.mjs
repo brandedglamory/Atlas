@@ -172,11 +172,19 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
     const crossTenantAuth = await tx.unsafe("SELECT principal_id FROM omnis.authenticate_api_credential('" + "a".repeat(64) + "', '22222222-2222-4222-8222-222222222222'::uuid, 'omnis_t1')");
     assert.equal(crossTenantAuth.length, 0);
 
-    await assert.rejects(
-      tx.unsafe("INSERT INTO omnis.api_credential (credential_id, principal_id, tenant_id, token_prefix, token_digest, label) VALUES ('66666666-6666-4666-8666-666666666666', '44444444-4444-4444-8444-444444444444', '22222222-2222-4222-8222-222222222222', 'omnis_t2', '" + "b".repeat(64) + "', 'cross tenant attempt')"),
-      /row-level security/i,
-    );
   });
+
+  // A rejected statement aborts its transaction in PostgreSQL, so assert the
+  // cross-tenant write in its own transaction and verify the whole transaction rolls back.
+  await assert.rejects(
+    db.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE omnis_app");
+      await tx.unsafe("SELECT set_config('omnis.tenant_id', '11111111-1111-4111-8111-111111111111', true)");
+      await tx.unsafe("SELECT set_config('omnis.principal_id', '33333333-3333-4333-8333-333333333333', true)");
+      await tx.unsafe("INSERT INTO omnis.api_credential (credential_id, principal_id, tenant_id, token_prefix, token_digest, label) VALUES ('66666666-6666-4666-8666-666666666666', '44444444-4444-4444-8444-444444444444', '22222222-2222-4222-8222-222222222222', 'omnis_t2', '" + "b".repeat(64) + "', 'cross tenant attempt')");
+    }),
+    /row-level security/i,
+  );
 
   const privilegeChecks = await db.unsafe("SELECT " +
     "has_table_privilege('omnis_app', 'omnis.tenant_validation_dispatch_queue', 'SELECT') AS app_queue_read, " +
