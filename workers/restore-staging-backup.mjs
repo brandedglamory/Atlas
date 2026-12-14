@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { gunzipSync } from "node:zlib";
 import { LATEST_MIGRATION_VERSION, assertMigrationsCurrent } from "../src/migrations.mjs";
-import { RESTORE_CONFIRMATION, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
+import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
 
 const env = Bun.env;
 let sql;
@@ -56,6 +56,11 @@ try {
       if (inserted.length !== rows.length) throw new Error("Restore insert-count mismatch: " + table);
       const verified = await tx.unsafe("SELECT count(*)::int AS count FROM " + table);
       if (Number(verified[0].count) !== rows.length) throw new Error("Restore verification-count mismatch: " + table);
+    }
+    for (const table of RESTORE_SEQUENCE_TABLES) {
+      await tx.unsafe(
+        "SELECT setval(pg_get_serial_sequence('" + table + "', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM " + table,
+      );
     }
     return counts;
   });
