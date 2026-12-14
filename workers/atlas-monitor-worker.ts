@@ -93,7 +93,7 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun
   const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectVersionsCommand,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
   const last=await sql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
   if(!last[0].last_at||Date.now()-new Date(last[0].last_at).getTime()>24*60*60*1000||(Bun.env.FORCE_BACKUP_BEFORE&&new Date(last[0].last_at).getTime()<new Date(Bun.env.FORCE_BACKUP_BEFORE).getTime())){
-   const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs"];
+   const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs","email_verification_tokens","integration_registrations","schema_migrations"];
    const snapshot=await sql.begin(async tx=>{await tx.unsafe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");const data={};for(const table of tables)data[table]=await tx.unsafe("SELECT * FROM "+table);return {format:"ATLAS-DB-JSON-SNAPSHOT",schemaVersion:1,createdAt:new Date().toISOString(),tables:data}});
    const payload=gzipSync(Buffer.from(JSON.stringify(snapshot)));
    const key="atlas/db/"+new Date().toISOString().replace(/[:.]/g,"-")+".json.gz";
