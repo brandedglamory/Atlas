@@ -9,6 +9,7 @@
     "migrate:staging": "bun scripts/migrate-staging.mjs"
   },
   "dependencies": {
-    "postgres": "^3.4.7"
+    "postgres": "^3.4.7",
+    "@aws-sdk/client-s3": "3.1189.0"
   }
 }
