@@ -89,6 +89,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.ok(mainPageHtml.includes('integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"'));
     assert.ok(mainPageHtml.includes('integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"'));
     assert.ok(mainPageHtml.includes('integrity="sha512-vc58qvvBdrDR4etbxMdlTt4GBQk1qjvyORR2nrsPsFPyrs+/u5c3+1Ct6upOgdZoIl7eq6k3a1UPDSNAQi/32A==" crossorigin="anonymous"'));
+    assert.ok(mainPageHtml.includes('integrity="sha384-1uolMBZ25k3zJcNwCLEv49+L+m2dZudqAzsoSAJfQTzDCSBxJzrMuZ2dkp/5JKiT" crossorigin="anonymous"'));
     assert.ok(nonce && mainPageHtml.includes(`nonce="${nonce}"`));
     assert.equal(pageResponse.headers.get("x-frame-options"), "DENY");
     assert.equal(pageResponse.headers.get("x-content-type-options"), "nosniff");
