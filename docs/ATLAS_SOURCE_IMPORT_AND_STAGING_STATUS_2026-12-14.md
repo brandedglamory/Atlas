@@ -13,14 +13,14 @@ The source repositories were accessed read-only and pinned to these snapshots:
 
 The ATLAS import workflow archived 28 projects/components into `vendor/upstream/`:
 
-- 5,052 files copied.
-- 33 files excluded by the import denylist.
+- 5,054 files copied.
+- 31 files excluded by the import denylist.
 - 4 additional files excluded by secret-pattern screening.
 - 0 missing source directories.
 
 Reviewed candidates are under `vendor/upstream/projects/`. Blocked, quarantined, production-sensitive, research-only, and incomplete projects are under `vendor/upstream/quarantine/`. Each archive has a provenance record. The registry now exposes the archive path, pinned source commit, import counts, and disabled execution/deployment flags.
 
-The import is a source archive only. The workflow does not install dependencies, execute upstream code, run upstream build scripts, import credentials, or deploy projects. Secret-pattern screening is a precaution, not a substitute for a full independent secret and security audit.
+The two required OMNIS migration files 009 and 038 were initially filtered out because their filenames matched the broad `*credential*` deny-pattern. Both exact pinned files are restored with project-scoped exact-path allowlist entries; the content-based secret scanner still runs on both. The importer is version 5 and the successful source-import workflow reports 5,054 copied, 31 filename/policy exclusions, 4 content-based secret candidates excluded, and zero missing sources. The import is a source archive only. The workflow does not install dependencies, execute upstream code, run upstream build scripts, import credentials, or deploy projects. Secret-pattern screening is a precaution, not a substitute for a full independent secret and security audit.
 
 ## Unified ATLAS integration layer
 
@@ -129,7 +129,7 @@ The isolated branch now contains ATLAS-owned UI copies and additional security g
 - **OmniGPT Web:** copied to `apps/web/omnigpt-web`; tenant credentials are bound to an exact build-time HTTPS origin allowlist, identity must confirm the tenant before messages can be sent, cookies are omitted, and the credential remains in module memory. The legacy incomplete Express server and persistent client were excluded. Axios is pinned to 1.22.0; CI validates the lock with `npm ci --ignore-scripts` and a strict `npm audit` zero-vulnerability gate.
 - **OMNIS Command:** copied to `apps/web/omnis-command`; endpoint binding, session-generation invalidation, redirect rejection, cookie omission and non-executing code analysis are retained. ATLAS adds `noindex` and an empty origin allowlist; credentialed requests remain blocked until the host injects an exact approved origin and matching CSP `connect-src`.
 - **OMNIS inference egress:** prepared an ATLAS overlay that pins `OPENROUTER_BASE_URL` to `https://openrouter.ai/api/v1`, rejects arbitrary hosts and URL components, and explicitly disables HTTPX redirects. The patch is tested against the pinned upstream files but has not been applied.
-- **OMNIS migration 043:** added a disposable-PostgreSQL integration test using the pinned migration-042 transition function and a minimal fixture. It verifies prerequisite failure, trigger attachment, idempotency, valid/invalid transitions, immutable-field rejection and conflicting-trigger rejection. This is not a full run of upstream migrations 001–042 or an RLS/role-grant certification.
+- **OMNIS migrations 001–043:** a disposable PostgreSQL 16 CI database now applies all 42 pinned upstream migrations in order plus ATLAS overlay 043. CI verifies critical forced-RLS tables, tenant-bound credential schema, role attributes/memberships, and the transition-guard trigger. A second integration test seeds two tenants and principals, verifies tenant-scoped reads and credential authentication, rejects a cross-tenant credential insert, and checks least-privilege role boundaries. This does not validate production legacy-row backfills, the non-empty dispatch reconciliation precondition in migration 042, real staging credentials, or the production database.
 - **Synapse OS:** static review confirms Android Keystore AES-GCM credential encryption, disabled backup/cleartext, HTTPS validation and redirect blocking. The source snapshot lacks a Gradle wrapper and does not clear credentials on 401/403 from ordinary API calls; it remains blocked from build/release.
 
 CI run [49191959733](https://github.com/brandedglamory/Atlas/actions/runs/49191959733) passed all three jobs, including the new UI security-contract tests, strict dependency audit, Python OpenRouter policy/patch tests, and the disposable-PostgreSQL migration-043 integration test. The subsequent documentation/registry-only head `ca7fa81451c94e536778f0441cd337b42d94adb1` is being revalidated in run [49192114850](https://github.com/brandedglamory/Atlas/actions/runs/49192114850).
@@ -157,3 +157,21 @@ The Cloudflare Hyperdrive connectivity deployment workflow was also hardened:
 GitHub Actions run [49242275408](https://github.com/brandedglamory/Atlas/actions/runs/49242275408) completed all three validation jobs successfully after the disposable-database guard and staging workflow hardening. This was a CI-only run: it did not dispatch the Cloudflare deployment workflow, deploy a Worker, or modify production. The additional workflow-contract assertions added afterward are awaiting their own CI result.
 
 The staging Worker remains undeployed until the owner configures the required GitHub Actions environment credentials and explicitly dispatches the confirmation-gated workflow. R2 remains a separate Dashboard activation prerequisite for backup storage and restore validation.
+
+
+## OMNIS full migration and tenant-isolation verification — 2026-12-14
+
+The source archive correction restored migrations 009 and 038, both of which had been excluded solely by the broad filename deny-pattern. The importer now uses exact-path allowlist exceptions for these two reviewed SQL files while retaining content-based secret scanning. A regression test verifies that all numbered migrations 001–042 remain present, the two exceptions stay explicit, and ATLAS overlay 043 remains attached.
+
+GitHub Actions run [49245414375](https://github.com/brandedglamory/Atlas/actions/runs/49245414375) passed all three validation jobs. Its disposable PostgreSQL 16 test created a fresh database, provisioned only the documented non-login capability groups, applied migrations 001–042 and overlay 043 in order, and verified forced RLS on critical tenant tables, tenant-bound credentials, restricted login attributes/memberships, and the transition-guard trigger.
+
+The expanded two-tenant security test initially exposed a test-harness issue: the expected RLS rejection correctly aborted its transaction, but the assertion attempted to continue inside that aborted transaction. The test now performs the negative write in a separate transaction and expects the transaction to roll back. GitHub Actions run [49246079175](https://github.com/brandedglamory/Atlas/actions/runs/49246079175) then passed all three jobs, including:
+- Tenant-scoped visibility for tenant, membership and credential rows.
+- Successful credential authentication only for the bound tenant.
+- Rejection of a cross-tenant credential insert by forced RLS.
+- No direct dispatch-table access for worker-claim, CircleCI-exchange, or artifact-service logins.
+- Queue-consumer read-only queue access, scheduler queue publication access, and collector column-scoped state updates.
+
+These tests run only against fresh disposable PostgreSQL databases. Migration 009's legacy credential backfill with ambiguous memberships and migration 042's non-empty dispatch reconciliation precondition still require a reviewed staging-data plan before any existing database migration. The migration owner used in CI is a disposable superuser; production must use a separate migration identity with the required BYPASSRLS capability and keep all runtime logins non-owner/non-BYPASSRLS. No staging or production OMNIS database was changed by these tests.
+
+The full migration and two-tenant test suite is now green in CI. Railway staging capacity, Cloudflare R2 Dashboard activation, staging Worker deployment/health, backup/restore, upstream source security triage, and legal/POPIA release gates remain unresolved. The overall release verdict remains **not production ready**.
