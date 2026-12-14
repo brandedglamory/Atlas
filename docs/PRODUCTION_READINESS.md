@@ -18,7 +18,7 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 - The repository README identifies the candidate branch as review-hardened source, not the source currently running in production.
 - The J.A.R.V.I.S. and monitoring Railway Functions still use inline Bun Function images rather than repository-managed deployments.
 - A dedicated Cloudflare `atlas-staging` Worker is deployed at `https://atlas-staging.brandedglamory-atlas.workers.dev` with the read-only isolation probe and the `HYPERDRIVE` binding to config `66f7687aaa804ebe9b9b4bbe8a7edd7c`. The Worker architecture was re-inspected on 2026-12-11. The operator reports that the manual authenticated Hyperdrive-backed isolation workflow is now passing. Preserve the successful run URL and complete output as release evidence. The exact role/database assertions should remain tied to that run record; do not treat a green workflow badge alone as proof that every expected identity field matched. The Hyperdrive origin password was rotated in Neon and the operator confirmed updating the Hyperdrive origin password in the Cloudflare dashboard; the password is write-only and cannot be independently read back.
-- Cloudflare R2 account bucket inventory returned HTTP 403 / error 10042 with the explicit dashboard activation prerequisite. Tigris is the staging storage candidate; the operator reports signing in, but bucket creation, staging key configuration and end-to-end verification remain pending.
+- Cloudflare R2 account bucket inventory returned HTTP 403 / error 10042 with the explicit dashboard activation prerequisite. Tigris was rejected because its console required billing details. Backblaze B2 is now the preferred S3-compatible staging candidate. The operator supplied endpoint `https://s3.us-east-005.backblazeb2.com`, indicating signing region `us-east-005`; bucket creation, endpoint-to-bucket confirmation, restricted staging key creation, and end-to-end verification remain unconfirmed. An account-wide Master Application Key was exposed in chat and must be rotated; it must never be used by ATLAS.
 - The Cloudflare account currently has no active zones/domains. Do not create or expose an `atlas-public` bucket in phase one; public custom-domain delivery cannot be configured until a domain is active in this account.
 - Mobile is read-only; native authentication, device builds, accessibility and security review remain open.
 - External provider credentials/sender verification, backup restore evidence, South African legal and POPIA review remain release gates.
@@ -30,17 +30,17 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 - The app integration job ran the application against disposable PostgreSQL and a local email stub. The mobile job verified Expo dependency compatibility and TypeScript.
 - This is source/CI validation only. It does not deploy the ATLAS application, apply migrations to the isolated Neon staging database, create R2 buckets, or replace the separate authenticated Hyperdrive isolation evidence required by Gate 1.
 
-## Object storage design (phase one — Tigris staging candidate)
+## Object storage design (phase one — Backblaze B2 staging candidate)
 
-- Use private buckets only. The current staging candidate is `atlas-staging-objects`; bucket creation has not yet been confirmed. Do not create production buckets or public buckets during this phase.
-- Tigris S3 configuration: endpoint `https://t3.storage.dev`, signing region `auto`, virtual-hosted-style addressing. Keep raw archives, ingestion payloads, backups and internal intelligence objects private.
+- Use private buckets only. The proposed staging bucket is `atlas-staging-objects`; its creation and private-access setting have not yet been confirmed. Do not create production buckets or public buckets during this phase.
+- Operator-supplied S3 endpoint: `https://s3.us-east-005.backblazeb2.com`; corresponding signing region: `us-east-005`. Confirm both against the bucket details in the B2 console before configuring the worker. Use TLS and verify the worker's current virtual-hosted addressing mode against B2.
 - The monitor worker already has a generic S3 backup path configured through `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. However, `@aws-sdk/client-s3` is dynamically imported but is absent from the current `package.json` and `bun.lock`; add it with the pinned Bun workflow and regenerate the lockfile before deployment.
-- Verify Tigris compatibility with the worker's current `ServerSideEncryption: "AES256"` PutObject header. Do not silently remove it or assume provider-side encryption satisfies application-level encryption requirements.
-- Use a staging-only key scoped to the staging bucket and only required put/get/list/delete operations. Store credentials in the staging platform secret manager. Never commit, log, screenshot or paste secrets into chat.
+- Verify B2 compatibility with the worker's current `ServerSideEncryption: "AES256"` PutObject header. Do not silently remove it or assume provider-side encryption satisfies application-level encryption requirements.
+- An account-wide Master Application Key was exposed in chat and must be rotated/revoked. Never use it for ATLAS. Create a dedicated key scoped to the private staging bucket and `atlas/` prefix, with only required list/read/write/delete object capabilities. Store credentials only in the isolated staging secret manager; never commit, log, screenshot or paste secrets into chat.
 - Verify upload, retrieval, checksum/integrity, cross-bucket denial, object deletion, backup outcome recording and a restore into a disposable staging database. A successful upload/read-back is not a restore drill.
 - Maintain ATLAS's own durable application audit trail for sensitive reads, writes, deletes, retention changes and administrative actions. Provider access logs are supplementary, not a complete audit record.
 - Define retention and legal-hold requirements before enabling irreversible object-lock or lifecycle settings. No public delivery until an active domain, publication approval process and security review exist.
-- Detailed setup and verification steps: [ATLAS Tigris staging storage runbook](ATLAS_TIGRIS_STAGING_STORAGE_2026-12-14.md).
+- Detailed setup and verification steps: [ATLAS Backblaze B2 staging storage runbook](ATLAS_BACKBLAZE_B2_STAGING_STORAGE_2026-12-14.md).
 
 ## Neon staging PostgreSQL isolation design
 
