@@ -29,3 +29,16 @@ test("staging ingestion deployment is manual, token-gated, and tests unauthorize
   assert.match(workflow, /Expected unauthenticated POST \/run to return 401/);
   assert.doesNotMatch(workflow, /atlas-command-centre-production|vantage-ars\.co\.za/i);
 });
+
+test("staging Worker configs share only the dedicated staging Hyperdrive binding", async () => {
+  const api = JSON.parse(await readFile(new URL("../cloudflare/wrangler.atlas-api-staging.jsonc", import.meta.url), "utf8"));
+  const ingest = JSON.parse(await readFile(new URL("../cloudflare/wrangler.atlas-staging-ingest.jsonc", import.meta.url), "utf8"));
+  assert.equal(api.name, "atlas-api-staging");
+  assert.equal(ingest.name, "atlas-staging-ingest");
+  assert.equal(api.vars.ATLAS_ENV, "staging");
+  assert.equal(ingest.vars.ATLAS_ENV, "staging");
+  assert.equal(api.hyperdrive[0].binding, "HYPERDRIVE");
+  assert.equal(ingest.hyperdrive[0].binding, "HYPERDRIVE");
+  assert.equal(api.hyperdrive[0].id, ingest.hyperdrive[0].id);
+  assert.doesNotMatch(api.name + ingest.name, /production/i);
+});
