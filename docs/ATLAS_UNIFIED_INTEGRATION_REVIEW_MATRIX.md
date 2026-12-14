@@ -15,7 +15,7 @@ Purpose: current disposition of every 27 catalogued project and the additional V
 | 5 | Neural Sovereign | Node | **Blocked** | Route/socket auth, tenant authorization, restrictive CORS and execution controls |
 | 6 | Project Genesis | Node | **Blocked** | Isolated code runner, auth, autonomous-loop off, remove synthetic win-rate fallback |
 | 7 | CodeEvolveAI | Node | **Blocked** | Auth/tenant scoping, provider privacy, response-log redaction and migrations |
-| 8 | TITAN Ω | Static | **Static-host candidate** | Keep Run disabled; label local simulations; no account-sync claims |
+| 8 | TITAN Ω | Static | **ATLAS local-workspace copy; not hosted** | Apply/test CSP-hardened static gateway overlay; retain visible local/simulated badge, no account sync/encryption claims, and disabled code execution |
 | 9 | OMNIS Command | Static | **Strong operator-console candidate; ATLAS copy origin-gated** | Inject exact approved OMNIS origin and matching CSP `connect-src`; live API contract tests for tenant permissions, evidence, audit and revocation; no worker/runtime capability |
 | 10 | SA Threads | Node | **UI prototype only** | Server-side Gemini proxy, verified inventory, real checkout/payment and privacy |
 | 11 | Hybrid SAT Solver Portal | Static | **Demo only; metrics unverified** | Replace sample values with provenance-backed reproducible benchmarks |
