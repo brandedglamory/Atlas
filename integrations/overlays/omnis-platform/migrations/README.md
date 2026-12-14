@@ -57,7 +57,8 @@ Before applying migration 042 to a non-empty dispatch table:
      (tenant_id, attempt_id, principal_id)
    VALUES ('<verified-tenant-uuid>', '<dispatch-attempt-uuid>', '<verified-principal-uuid>');
    ```
-3. In that same session, run `scripts/omnis-migration-042-reconcile.sql`. It locks the dispatch table, verifies a one-to-one mapping and active tenant membership, disables only the migration-032 transition trigger for the metadata backfill, re-enables it immediately, and rolls back all changes on any error.
-4. Verify every dispatch has the intended principal, then apply upstream migration 042 and ATLAS overlay 043 in order.
+3. In that same session, run `scripts/omnis-migration-042-reconcile.sql`. It locks the dispatch table, verifies a one-to-one mapping and active tenant membership, disables only the migration-032 transition trigger for the metadata backfill, re-enables it immediately, and rolls back all changes on any error. The helper intentionally leaves the transaction and table lock open.
+4. Immediately apply upstream migration 042 in the same session. Its `COMMIT` completes the reconciliation and schema change together, releasing the lock only after the principal column is constrained. Do not commit or disconnect between the helper and migration 042.
+5. Apply ATLAS overlay 043 in order.
 
 The transition trigger rejects same-state metadata updates. Therefore, a direct `UPDATE principal_id` without the guarded maintenance procedure will fail. The runbook does not choose identities, delete dispatches, or bypass membership checks. The disposable CI rehearsal covers both the fail-closed migration and the explicit mapping path; it does not substitute for a reviewed production mapping.
