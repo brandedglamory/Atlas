@@ -22,7 +22,7 @@ Purpose: current disposition of every 27 catalogued project and the additional V
 | 12 | Site Mirror Studio | pnpm | **Blocked** | Auth/tenant job ownership, exact CORS, DNS pinning and comprehensive SSRF defenses |
 | 13 | Portfolio | Static | **Public static only after confidential-content exclusion** | Verify no confidential files are included; static “restricted” page is not access control |
 | 14 | Jacobs Bay Site | Static | **Content/rights review required** | Verify authorization, privacy, third-party assets and content currency |
-| 15 | Synapse OS | Android | **Mobile client candidate** | Reproducible Android build/tests and isolated OMNIS API contract verification |
+| 15 | Synapse OS | Android | **Mobile client candidate; static controls reviewed, build blocked** | Add pinned Gradle wrapper/CI build; typed 401/403 revocation and endpoint trust confirmation; test encrypted storage, identity, tenant isolation and source-fetch contract |
 | 16 | ChatGPT Android OS | Android | **Blocked/incomplete starter** | Remove provider key-in-source pattern; use server-side authenticated gateway |
 | 17 | OmniGPT Mobile | Expo | **Not reviewed; insufficient source** | Resolve actual app source/package path before build |
 | 18 | COVENANT | Python | **Blocked** | Remove default credentials/secrets, secure API routes/CORS, tenant auth and test failures |
