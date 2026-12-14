@@ -50,13 +50,13 @@ The Railway variable-name inventory was inspected without exposing variable valu
 - ATLAS application has `DATABASE_URL`, bootstrap secret, restore-test flag, and Railway platform variables.
 - It does **not** currently have `RESEND_API_KEY`, `ATLAS_FROM_EMAIL`, or `ATLAS_PUBLIC_URL`.
 - Operator identity/address, privacy contact, Information Officer, legal-review flag, and custom-domain configuration are also absent from the application variable inventory.
-- The monitoring worker has the expected S3-compatible backup variable names configured; values were withheld and were not inspected.
+- The monitoring worker's expected S3-compatible backup variable names were previously inventoried; do not assume those production-side names are a staging configuration. Railway inventory now confirms the five B2 names exist as shared variables only in the separate `ATLAS-staging` / `staging` environment. Their values are withheld and unvalidated; that environment has zero services.
 
 Consequently, the email verification flow cannot send real verification emails yet, and the legal/operator/domain release gates remain unmet. No variables were added or changed.
 
 
 ## Backblaze B2 staging backup gate — operator update 2026-12-14
 
-The operator reports that the private staging bucket and dedicated restricted application key have been created. The supplied S3 endpoint is `https://s3.us-east-005.backblazeb2.com` and the signing region is `us-east-005`. This is operator-reported setup, not independently verified infrastructure evidence.
+The operator reports that the private staging bucket and dedicated restricted application key have been created. The supplied S3 endpoint is `https://s3.us-east-005.backblazeb2.com` and the signing region is `us-east-005`. The previously exposed Master Application Key has been rotated, per operator confirmation. Railway inventory independently confirms all five expected shared-variable names exist in the separate `ATLAS-staging` / `staging` environment; secret values and B2 resource scope have not been independently verified. That environment currently has zero services.
 
-The storage gate remains **open**: credentials have not been configured in staging; bucket privacy and key scope have not been independently verified; the repository still needs the declared `@aws-sdk/client-s3` dependency and reproducible lockfile; B2 upload/read-back/checksum, encryption-header compatibility, backup round-trip, and disposable-database restore tests remain outstanding. Do not infer production backup readiness from resource creation alone.
+The storage gate remains **open**: the five expected variable names are configured as staging shared variables, but their values have not been validated; bucket privacy and key scope have not been independently verified; the repository still needs the declared `@aws-sdk/client-s3` dependency and reproducible lockfile; B2 upload/read-back/checksum, encryption-header compatibility, backup round-trip, and disposable-database restore tests remain outstanding. Do not infer production backup readiness from resource creation alone.
