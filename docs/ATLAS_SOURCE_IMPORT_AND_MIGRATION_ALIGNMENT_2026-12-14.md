@@ -4,8 +4,8 @@
 
 This audit checks whether the two read-only upstream catalogues have actually been copied into the ATLAS working repository, and whether the isolated staging database migration ledger matches the checked-out migration runner.
 
-Target branch: `atlas/integration-validation-v12-synapse-vendor`  
-Target commit at audit: `4d98f5e18d1fa5aa4d591921eab94c7edd65eaa1`
+Target branch: `atlas/integration-validation-v13-ai-project-vendor`  
+Target commit at audit: `9aba18ca8f324ed90459a3bc0bfeb6ab5b7588cd`
 
 ## Source-import finding
 
@@ -20,7 +20,7 @@ Vantage Sentinel has also been copied from the historical repository into a sepa
 
 OMNIS Command has been copied as a separate quarantined static UI snapshot: 4 files (47,999 bytes), MIT licence, exact Git blob match. It has not been added to ATLAS navigation or connected to a live API.
 
-Synapse OS (OMNIS Android client) has also been copied as a quarantined mobile source snapshot: 39 files (105,198 bytes), including 11 binary Android resources, with all source blob IDs matching. The upstream `.env.example` was excluded. No Gradle build or signed release was run; the app remains unverified and is not distributed. The remaining catalogue projects, including Vantage-ARS, have not yet been copied. The integration is therefore a pinned catalogue plus two quarantined source snapshots, review matrix and adapter architecture—not a vendored copy of all 27 upstream projects. No upstream code has been executed and no upstream repository has been modified.
+Synapse OS (OMNIS Android client) has also been copied as a quarantined mobile source snapshot: 39 files (105,198 bytes), including 11 binary Android resources, with all source blob IDs matching. The upstream `.env.example` was excluded. No Gradle build or signed release was run; the app remains unverified and is not distributed. The additional AI, application and research import adds 613 files (7,181,071 bytes) across 17 projects. The 17 paths and exact source file counts are recorded in `ADDITIONAL-PROJECTS-MANIFEST.md`; a full tree comparison verified all 613 imported blob IDs against the pinned source commit. Together with OMNIS Platform (236 files), OMNIS Command (4 files), and Synapse OS (39 files), 20 of the 27 catalogue projects now have quarantined source snapshots. Vantage Sentinel is an additional non-catalogue component (10 files). The seven catalogue projects not yet copied are Vantage-ARS, Quantum Flow OS, Site Mirror Studio, Jacobs Bay Site, ChatGPT Android OS, OmniGPT Mobile and OMGitHub. They remain withheld because of production coupling, autonomous execution, size/SSRF risk, content-rights review, provider-key exposure, incomplete source or privileged automation. The integration is therefore a pinned catalogue plus two quarantined source snapshots, review matrix and adapter architecture—not a vendored copy of all 27 upstream projects. No upstream code has been executed and no upstream repository has been modified.
 
 The two upstream repositories remain unchanged. Do not try to write to them.
 
