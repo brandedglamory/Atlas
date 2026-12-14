@@ -50,7 +50,7 @@ describe("ATLAS free-tier staging API", () => {
     globalThis.fetch = async () => {
       attempts += 1;
       if (attempts === 1) return new Response("temporarily unavailable", { status: 503 });
-      return new Response(JSON.stringify({ events: [] }), { status: 200 });
+      return new Response(JSON.stringify({ events: [] }), { status: 200, headers: { "content-type": "application/json" } });
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     const body = await response.json();
@@ -141,7 +141,7 @@ describe("ATLAS free-tier staging API", () => {
   test("news results preserve provider and article provenance", async () => {
     globalThis.fetch = async () => new Response(JSON.stringify({
       articles: [{ title: "Source headline", url: "https://example.org/story", domain: "example.org", seendate: "20261211T100000Z", language: "English", sourcecountry: "South Africa" }]
-    }), { status: 200 });
+    }), { status: 200, headers: { "content-type": "application/json" } });
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/news?q=South%20Africa"), { ATLAS_ENV: "staging" });
     const body = await response.json();
     assert.equal(response.status, 200);
@@ -182,4 +182,41 @@ describe("ATLAS free-tier staging API", () => {
     const response = await atlas.fetch(new Request("https://atlas.test/not-a-route"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
   });
+
+  test("live source redirects are rejected rather than followed", async () => {
+    let redirectMode = null;
+    globalThis.fetch = async (_url, options) => {
+      redirectMode = options.redirect;
+      return new Response("", { status: 302, headers: { location: "https://untrusted.example/redirect" } });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(redirectMode, "error");
+    assert.equal(response.status, 503);
+    assert.equal(body.reason, "upstream_http_error");
+    assert.equal(body.upstreamStatus, 302);
+  });
+
+  test("live source responses with a non-JSON content type are rejected", async () => {
+    globalThis.fetch = async () => new Response("<html>not data</html>", {
+      status: 200,
+      headers: { "content-type": "text/html" }
+    });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(body.reason, "upstream_invalid_response");
+  });
+
+  test("live source responses exceeding the 5 MiB limit are rejected", async () => {
+    globalThis.fetch = async () => new Response("{}", {
+      status: 200,
+      headers: { "content-type": "application/json", "content-length": String(5 * 1024 * 1024 + 1) }
+    });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(body.reason, "upstream_invalid_response");
+  });
+
 });
