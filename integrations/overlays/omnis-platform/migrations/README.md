@@ -51,13 +51,15 @@ Before applying migration 042 to a non-empty dispatch table:
      tenant_id UUID NOT NULL,
      attempt_id UUID NOT NULL,
      principal_id UUID NOT NULL,
+     checkout_source TEXT NOT NULL,
+     config_source TEXT NOT NULL,
      PRIMARY KEY (tenant_id, attempt_id)
    );
    INSERT INTO pg_temp.omnis_circleci_principal_backfill
-     (tenant_id, attempt_id, principal_id)
-   VALUES ('<verified-tenant-uuid>', '<dispatch-attempt-uuid>', '<verified-principal-uuid>');
+     (tenant_id, attempt_id, principal_id, checkout_source, config_source)
+   VALUES ('<verified-tenant-uuid>', '<dispatch-attempt-uuid>', '<verified-principal-uuid>', 'github.com/<owner>/<repo>', 'github.com/<owner>/<repo>');
    ```
-3. In that same session, run `scripts/omnis-migration-042-reconcile.sql`. It locks the dispatch table, verifies a one-to-one mapping and active tenant membership, disables only the migration-032 transition trigger for the metadata backfill, re-enables it immediately, and rolls back all changes on any error. The helper intentionally leaves the transaction and table lock open.
+3. In that same session, run `scripts/omnis-migration-042-reconcile.sql`. It locks the dispatch table, verifies a one-to-one mapping, active tenant membership and VCS provider/source match, replaces the legacy owner/repository source checks within the same transaction, disables only the migration-032 transition trigger for the metadata backfill, re-enables it immediately, and rolls back all changes on any error. The helper intentionally leaves the transaction and table lock open.
 4. Immediately apply upstream migration 042 in the same session. Its `COMMIT` completes the reconciliation and schema change together, releasing the lock only after the principal column is constrained. Do not commit or disconnect between the helper and migration 042.
 5. Apply ATLAS overlay 043 in order.
 
