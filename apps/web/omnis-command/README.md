@@ -35,3 +35,6 @@ For local development, serve the repository through OMNIS at `http://127.0.0.1:8
 ## Current production boundary
 
 The application is an operator client, not a worker runtime. Durable queue consumption, remote worker transport, isolated-host validation, evidence collection from real execution, and exact-patch approval before repository writes remain separate deployment and acceptance gates.
+## ATLAS integration boundary
+
+The ATLAS copy is marked `noindex` and is not hosted or connected yet. The HTML contains an empty `atlas-omnis-allowed-origins` meta setting by default. Credentialed requests fail closed until the ATLAS host injects the exact approved HTTPS origin(s) and its HTTP Content Security Policy `connect-src` matches the same allowlist. Do not use wildcard origins. Unauthenticated health checks may show unavailable; no demo telemetry is substituted.
