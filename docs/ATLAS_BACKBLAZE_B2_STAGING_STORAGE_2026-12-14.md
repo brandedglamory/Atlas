@@ -22,7 +22,7 @@ The worker currently uses virtual-hosted addressing (`forcePathStyle: false`). B
 - `S3_ACCESS_KEY_ID`
 - `S3_SECRET_ACCESS_KEY`
 
-The worker uploads a gzip-compressed logical snapshot, reads it back, validates snapshot format/schema and required table arrays, records the backup outcome, lists backup objects, and attempts a 30-day age-based cleanup. Important: Backblaze B2 buckets are versioned by default. A normal delete by key hides the current version; it does not permanently remove the stored version. The worker's current `ListObjectsV2` + `DeleteObjects` cleanup does not target `VersionId`, so it does not prove physical retention cleanup or cost reclamation. Implement and test version-aware deletion (including pagination and delete markers) or a provider lifecycle policy before claiming retention is enforced. See [Backblaze S3 API overview](https://www.backblaze.com/apidocs/introduction-to-the-s3-compatible-api). This is not yet a completed backup/restore drill.
+The worker uploads a gzip-compressed logical snapshot, reads it back, validates snapshot format/schema and required table arrays, records the backup outcome, lists backup objects, and attempts a 30-day age-based cleanup. Important: Backblaze B2 buckets are versioned by default. A normal delete by key hides the current version; it does not permanently remove the stored version. The worker now uses `ListObjectVersions` pagination and passes explicit `VersionId` values to `DeleteObjects` for expired `atlas/db/` versions. A dedicated unit test covers cutoff selection, prefix isolation, pagination and fail-closed delete errors. Live B2 permission and retention verification is still required; delete markers are not explicitly purged. See [Backblaze S3 API overview](https://www.backblaze.com/apidocs/introduction-to-the-s3-compatible-api). This is not yet a completed backup/restore drill.
 
 ### Dependency blocker
 
@@ -38,7 +38,7 @@ A Master Application Key has account-wide capabilities and must never be used by
 
 Create a dedicated Application Key for ATLAS staging only:
 - Restrict it to the single staging bucket.
-- Grant only the minimum object capabilities required by the worker (read, write, list; delete only if retention cleanup is enabled and tested).
+- Grant only the minimum object capabilities required by the worker: `listFiles`, `readFiles`, `writeFiles`, and `deleteFiles` for version-aware retention. Backblaze documents that both `writeFiles` and `deleteFiles` are required for Delete Objects calls, and `deleteFiles` is required to delete a specific version. Do not grant bucket/key administration or account-wide listing unless a documented SDK compatibility test proves it is necessary.
 - Use a narrow name prefix such as `atlas/` if supported by the B2 console.
 - Do not grant bucket administration, key administration, governance bypass, or account-wide listing.
 - Store the key ID and application key only in the isolated staging service's secret manager. Never paste credentials into chat, issues, pull requests, source files, build logs or screenshots.
@@ -74,6 +74,6 @@ Do not mark storage ready until all applicable checks pass.
 - S3 SDK dependency/lockfile: missing from current repository manifest/lockfile.
 - B2 upload/read-back: not tested; no staging service exists to execute the test.
 - AES256 SSE-B2 header: explicitly supported by Backblaze's S3 PutObject documentation; live request/response not yet tested.
-- Retention cleanup: current worker's key-only delete does not permanently remove B2 object versions; version-aware deletion/lifecycle policy is still required.
+- Retention cleanup: version-aware deletion is implemented and unit-tested in source; live B2 permission and end-to-end verification remain outstanding.
 - Restore drill: not performed.
 - Production: unchanged; the five variables were confirmed only in the separate `ATLAS-staging` / `staging` environment. No production credentials or storage resources were created.
