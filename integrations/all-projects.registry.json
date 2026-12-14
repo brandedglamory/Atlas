@@ -556,7 +556,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_VANTAGE_SENTINEL_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_commit": "a240464814c948ef19602cf78ea6f049b184e354",
+          "destination_path": "vendor/upstream/Leonydis137/all-projects/a240464814c948ef19602cf78ea6f049b184e354/apps/edge/vantage-sentinel",
+          "file_count": 10,
+          "source_bytes": 50353,
+          "license": "MIT",
+          "content_integrity": "all 10 imported Git blob IDs match the pinned source tree",
+          "deployment_workflow_excluded": true,
+          "upstream_production_bindings_present_in_inert_wranger_config": true,
+          "execution_enabled": false
+        }
       }
     }
   ],
