@@ -92,3 +92,18 @@ A guarded restore command is now included on the isolated staging branch:
 - Reports per-table row counts and total restored rows. Credentials and object contents are not printed.
 
 The safety helper and tests passed locally (3/3) when added. CI validation is running for the latest branch head. This is restore tooling, not evidence of a completed live restore: no B2 object has been downloaded by this script and no database has been restored. Do not set the confirmation flag or run this command until an operator has provisioned and independently verified a disposable database and exact allowed host.
+
+
+## Application-side backup encryption — required
+
+The logical snapshot includes account records, password hashes, session-token hashes and other user data. B2 SSE-B2 protects stored objects at the provider layer, but the backup payload is now also encrypted before upload with authenticated AES-256-GCM.
+
+- The worker requires `ATLAS_BACKUP_ENCRYPTION_KEY`: canonical base64 encoding of exactly 32 random bytes.
+- Generate the key in a trusted local environment (for example, `openssl rand -base64 32`) and store it directly in the isolated staging secret manager. Never paste it into chat, GitHub, source files, logs or screenshots.
+- Each backup uses a fresh random 96-bit nonce and a 128-bit GCM authentication tag. The stored object is named `*.json.gz.enc`; B2 SSE-B2 AES256 remains enabled as a second layer.
+- The worker downloads its upload, authenticates/decrypts it, decompresses it, and validates the snapshot before recording success.
+- The restore command requires the same encryption key and authenticates/decrypts before decompression. Wrong keys or modified ciphertext fail closed.
+- Keep a protected recovery copy of the encryption key separate from the B2 bucket and its application key. Losing the key makes encrypted backups unrecoverable.
+- Do not rotate the key while retained backups still depend on it unless a controlled re-encryption/key-version migration has been completed. The current implementation uses one active key and does not yet provide multi-key rotation.
+
+This encryption requirement is separate from the B2 connectivity smoke test. The smoke test proves S3 upload/read/delete permissions; only a restore drill using the encryption key proves backup recovery.
