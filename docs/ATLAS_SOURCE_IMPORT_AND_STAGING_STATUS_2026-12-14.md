@@ -111,3 +111,13 @@ The current branch has passing ingestion and mobile checks; disposable-PostgreSQ
 - CI run [49187159193](https://github.com/brandedglamory/Atlas/actions/runs/49187159193) passed all three jobs after the OpenAPI same-origin change. The subsequent readiness-copy updates are under validation in runs 49187242484/49187247488.
 
 These workflow changes improve the post-deploy verification gate; they do not themselves deploy either Worker. The current deployed Worker versions remain unchanged until the manual staging workflows are explicitly run.
+
+## Reproducible staging Worker build artifacts
+
+The current branch head `2057f25b2299eefba0846804705dd7b604e8e156` passed all three jobs in CI run [49187477742](https://github.com/brandedglamory/Atlas/actions/runs/49187477742). The run produced artifact `atlas-schema6-staging-worker-bundles` (GitHub artifact ID `16706822442`, SHA-256 `ddf8d27079d20165d4e9a8f16a668c3124aa94ab02c2aa83fce2ed50356a7f72`).
+
+The bundled Worker entry points are schema-version 6:
+- `atlas-api-staging.js`: SHA-256 `5ed6edbaa3abcf206fe54b7cfc77575d74b8fe4ac58d629bfadd0f460e5a0ccf`.
+- `atlas-staging-ingest.js`: SHA-256 `4b2a8fc3c025216671118d31573df227299545440ad6d178a00a65f366da9aa2`.
+
+The build artifact contains compiled code only, not Worker secrets. It is available for three days. The deployed Worker versions remain unchanged pending the explicit staging deployment workflow confirmation; production is not in scope.
