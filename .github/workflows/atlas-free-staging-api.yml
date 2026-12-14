@@ -49,5 +49,8 @@ jobs:
           done
           echo "ATLAS staging API did not pass its public liveness check after 60 seconds."
           exit 1
-      - name: Verify staging database readiness
-        run: curl --fail --silent --show-error --connect-timeout 5 --max-time 15 https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
+      - name: Verify staging database identity and schema version
+        shell: bash
+        run: |
+          health="$(curl --fail --silent --show-error --connect-timeout 5 --max-time 15 https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health)"
+          printf '%s' "$health" | jq -e '.status == "operational" and .environment == "staging" and .schemaVersion == 6' >/dev/null
