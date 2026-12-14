@@ -4,8 +4,8 @@
 
 This audit checks whether the two read-only upstream catalogues have actually been copied into the ATLAS working repository, and whether the isolated staging database migration ledger matches the checked-out migration runner.
 
-Target branch: `atlas/integration-validation-v11-omnis-command-vendor`  
-Target commit at audit: `ecad991b42409ed4340fb8b1de38c8136559e66d`
+Target branch: `atlas/integration-validation-v12-synapse-vendor`  
+Target commit at audit: `4d98f5e18d1fa5aa4d591921eab94c7edd65eaa1`
 
 ## Source-import finding
 
@@ -18,7 +18,9 @@ The baseline integration branch contained 122 entries and did not include upstre
 
 Vantage Sentinel has also been copied from the historical repository into a separate quarantined directory: 10 files (50,353 bytes), MIT licence, exact Git blob match. Its upstream deployment workflow was excluded. Its inert `wrangler.toml` still contains the original production account/database identifiers and health URL; it must never be used for ATLAS deployment.
 
-OMNIS Command has been copied as a separate quarantined static UI snapshot: 4 files (47,999 bytes), MIT licence, exact Git blob match. It has not been added to ATLAS navigation or connected to a live API. The remaining catalogue projects, including Vantage-ARS, have not yet been copied. The integration is therefore a pinned catalogue plus two quarantined source snapshots, review matrix and adapter architecture—not a vendored copy of all 27 upstream projects. No upstream code has been executed and no upstream repository has been modified.
+OMNIS Command has been copied as a separate quarantined static UI snapshot: 4 files (47,999 bytes), MIT licence, exact Git blob match. It has not been added to ATLAS navigation or connected to a live API.
+
+Synapse OS (OMNIS Android client) has also been copied as a quarantined mobile source snapshot: 39 files (105,198 bytes), including 11 binary Android resources, with all source blob IDs matching. The upstream `.env.example` was excluded. No Gradle build or signed release was run; the app remains unverified and is not distributed. The remaining catalogue projects, including Vantage-ARS, have not yet been copied. The integration is therefore a pinned catalogue plus two quarantined source snapshots, review matrix and adapter architecture—not a vendored copy of all 27 upstream projects. No upstream code has been executed and no upstream repository has been modified.
 
 The two upstream repositories remain unchanged. Do not try to write to them.
 
