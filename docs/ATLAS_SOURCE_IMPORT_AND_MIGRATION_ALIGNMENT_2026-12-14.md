@@ -4,8 +4,8 @@
 
 This audit checks whether the two read-only upstream catalogues have actually been copied into the ATLAS working repository, and whether the isolated staging database migration ledger matches the checked-out migration runner.
 
-Target branch: `atlas/integration-validation-v10-sentinel-vendor`  
-Target commit at audit: `48db9ada0d90eacdbda9f97a7493ce979150f298`
+Target branch: `atlas/integration-validation-v11-omnis-command-vendor`  
+Target commit at audit: `ecad991b42409ed4340fb8b1de38c8136559e66d`
 
 ## Source-import finding
 
@@ -16,7 +16,9 @@ The upstream repositories are readable but the connected GitHub identity has pul
 
 The baseline integration branch contained 122 entries and did not include upstream source trees. The current OMNIS vendor branch now includes a quarantined, commit-pinned copy of `Leonydis138/all-projects/merged/platform`: 236 source files (2,009,267 bytes), including code, tests, docs and 42 upstream SQL migrations. The adjacent MIT licence and import manifest are included. Both upstream environment-example files were excluded. A full tree comparison confirmed all 236 imported Git blob IDs match the pinned upstream source tree.
 
-Vantage Sentinel has also been copied from the historical repository into a separate quarantined directory: 10 files (50,353 bytes), MIT licence, exact Git blob match. Its upstream deployment workflow was excluded. Its inert `wrangler.toml` still contains the original production account/database identifiers and health URL; it must never be used for ATLAS deployment. The remaining catalogue projects, including Vantage-ARS, have not yet been copied. The integration is therefore a pinned catalogue plus two quarantined source snapshots, review matrix and adapter architecture—not a vendored copy of all 27 upstream projects. No upstream code has been executed and no upstream repository has been modified.
+Vantage Sentinel has also been copied from the historical repository into a separate quarantined directory: 10 files (50,353 bytes), MIT licence, exact Git blob match. Its upstream deployment workflow was excluded. Its inert `wrangler.toml` still contains the original production account/database identifiers and health URL; it must never be used for ATLAS deployment.
+
+OMNIS Command has been copied as a separate quarantined static UI snapshot: 4 files (47,999 bytes), MIT licence, exact Git blob match. It has not been added to ATLAS navigation or connected to a live API. The remaining catalogue projects, including Vantage-ARS, have not yet been copied. The integration is therefore a pinned catalogue plus two quarantined source snapshots, review matrix and adapter architecture—not a vendored copy of all 27 upstream projects. No upstream code has been executed and no upstream repository has been modified.
 
 The two upstream repositories remain unchanged. Do not try to write to them.
 
