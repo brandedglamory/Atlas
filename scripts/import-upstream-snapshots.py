@@ -19,6 +19,23 @@ SOURCE_ROOTS = {
     "Leonydis137/all-projects": Path(os.environ["SOURCE_137_PATH"]).resolve(),
 }
 TARGET_ROOT = ROOT / "vendor/upstream"
+IMPORTER_VERSION = 2
+SECRET_PATTERNS = (
+    __import__("re").compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
+    __import__("re").compile(rb"(?i)\\bsk-[A-Za-z0-9_-]{24,}"),
+    __import__("re").compile(rb"\\bgh[pousr]_[A-Za-z0-9]{30,}"),
+    __import__("re").compile(rb"\\bAKIA[A-Z0-9]{16}\\b"),
+    __import__("re").compile(rb"(?i)(?:api[_-]?key|client[_-]?secret|access[_-]?token)\\s*[:=]\\s*['\"][A-Za-z0-9_./+=-]{24,}['\"]"),
+)
+
+def secret_candidate(path: Path) -> bool:
+    try:
+        sample = path.read_bytes()
+    except OSError:
+        return True
+    if b"\\x00" in sample:
+        return False
+    return any(pattern.search(sample) for pattern in SECRET_PATTERNS)
 EXCLUDED_DIRS = {".git", "node_modules", "dist", "build", "coverage", ".next", ".turbo", "__pycache__", ".gradle"}
 EXCLUDED_PATTERNS = (
     ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore",
@@ -43,7 +60,7 @@ def main() -> None:
         "status": "source_snapshot_archived_not_executed",
         "sources": manifest["sources"],
         "projects": [],
-        "totals": {"files_copied": 0, "files_excluded": 0, "missing_sources": 0},
+        "totals": {"files_copied": 0, "files_excluded": 0, "secret_candidates_excluded": 0, "missing_sources": 0},
     }
 
     for project in manifest["projects"]:
@@ -61,10 +78,30 @@ def main() -> None:
         quarantined = any(marker in disposition for marker in manifest["import_policy"]["quarantined_status_markers"])
         group = "quarantine" if quarantined else "projects"
         destination = TARGET_ROOT / group / project["id"]
+        source_meta = next(item for item in manifest["sources"] if item["repository"] == repo)
+        provenance_path = destination / "UPSTREAM_PROVENANCE.json"
+        if provenance_path.is_file():
+            try:
+                previous = json.loads(provenance_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                previous = {}
+            if (previous.get("importer_version") == IMPORTER_VERSION
+                    and previous.get("source_commit") == source_meta["commit"]
+                    and previous.get("source_path") == project["source_path"]
+                    and previous.get("archive_group") == group):
+                existing_count = sum(1 for item in destination.rglob("*") if item.is_file())
+                report["projects"].append({
+                    "id": project["id"], "archive_group": group,
+                    "files_copied": 0, "files_excluded": 0,
+                    "source_commit": source_meta["commit"],
+                    "status": "already_archived_unchanged", "files_present": existing_count,
+                })
+                continue
         if destination.exists():
             shutil.rmtree(destination)
         copied = 0
         skipped = 0
+        secret_excluded = []
 
         for current, dirs, files in os.walk(source_dir, followlinks=False):
             current_path = Path(current)
@@ -81,13 +118,17 @@ def main() -> None:
                 if src.is_symlink() or not src.is_file() or excluded(rel):
                     skipped += 1
                     continue
+                if secret_candidate(src):
+                    skipped += 1
+                    secret_excluded.append(rel.as_posix())
+                    continue
                 dest = destination / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
                 copied += 1
 
-        source_meta = next(item for item in manifest["sources"] if item["repository"] == repo)
         provenance = {
+            "importer_version": IMPORTER_VERSION,
             "project_id": project["id"],
             "source_repository": repo,
             "source_commit": source_meta["commit"],
