@@ -1,8 +1,13 @@
 import { test, describe, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
+import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import atlas from "./atlas-api-staging.ts";
 
 describe("ATLAS free-tier staging API", () => {
+  test("staging schema guard tracks the latest source migration", () => {
+    assert.equal(LATEST_MIGRATION_VERSION, 6);
+  });
+
   let originalFetch;
   beforeEach(() => { originalFetch = globalThis.fetch; });
   afterEach(() => { globalThis.fetch = originalFetch; });
