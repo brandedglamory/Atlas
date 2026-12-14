@@ -84,3 +84,29 @@ export async function readBoundedBody(request, maxBytes = 1024 * 1024) {
   }
   return bytes;
 }
+
+
+export function resolveAtlasOrigin(env = {}) {
+  const raw = String(env.ATLAS_ORIGIN || "").trim();
+  if (!raw) return "";
+  let origin;
+  try {
+    origin = new URL(raw);
+  } catch {
+    throw new Error("ATLAS_ORIGIN must be a valid absolute origin");
+  }
+  if (origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {
+    throw new Error("ATLAS_ORIGIN must be a clean HTTPS origin without credentials, path, query or fragment");
+  }
+  if (env.ATLAS_ENV === "staging") {
+    const expectedHost = String(env.ATLAS_STAGING_ORIGIN_HOST || "").trim().toLowerCase();
+    if (!expectedHost || origin.hostname.toLowerCase() !== expectedHost || origin.hostname.toLowerCase().includes("production")) {
+      throw new Error("Staging ATLAS_ORIGIN must exactly match ATLAS_STAGING_ORIGIN_HOST and cannot target production");
+    }
+  } else if (env.ATLAS_ENV === "production") {
+    // Production access is allowed only when an operator explicitly configures ATLAS_ORIGIN.
+  } else {
+    throw new Error("Set ATLAS_ENV to staging or production before enabling upstream access");
+  }
+  return origin.origin;
+}
