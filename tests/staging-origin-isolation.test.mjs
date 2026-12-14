@@ -14,6 +14,8 @@ test("OpenAPI advertises the same origin rather than a production hostname", asy
 test("monitor worker has no hard-coded production or cross-environment self-check fallback", async () => {
   const source = await readFile(new URL("../workers/atlas-monitor-worker.ts", import.meta.url), "utf8");
   assert.match(source, /const candidates=\[appBase\]\.filter\(Boolean\)/);
+  assert.match(source, /ATLAS_STAGING_ORIGIN_HOST/);
+  assert.match(source, /candidateUrl\.hostname\.toLowerCase\(\)===expectedHost/);
   assert.equal(source.includes(productionHost), false);
   assert.equal(source.includes("atlas-command-centre.railway.internal"), false);
 });
