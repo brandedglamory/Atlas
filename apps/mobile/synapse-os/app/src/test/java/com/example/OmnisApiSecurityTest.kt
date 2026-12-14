@@ -1,4 +1,4 @@
-package com.example
+package ai.atlas.mobile
 
 import org.junit.Assert.assertFalse
 import org.junit.Test
