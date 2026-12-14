@@ -27,7 +27,7 @@ The ATLAS copy under `apps/web/omnigpt-web` preserves the upstream source archiv
 - Axios cookies are disabled with `withCredentials: false`; the credential remains in module memory only.
 - The entrypoint explicitly imports `App.jsx`.
 - The incomplete legacy `server/` and persistent `client/` trees are not copied into the integrated app.
-- Static regression tests cover the allowlist, tenant identity, credential handling, explicit entrypoint and excluded legacy trees.
+- The pure origin policy lives in `src/services/origin-policy.mjs`; behavioral tests accept only exact allowlisted HTTPS origins and reject HTTP, userinfo, query strings, fragments, empty allowlists and attacker-controlled origins. Additional static contract tests cover tenant identity, credential handling, explicit entrypoint and excluded legacy trees.
 
 ## Remaining gates
 
