@@ -38,17 +38,22 @@ jobs:
       - name: Run deterministic ingestion tests
         run: npm test
       - name: Audit isolated OmniGPT web dependencies without running package scripts
-        continue-on-error: true
         run: |
           cd apps/web/omnigpt-web
           npm ci --ignore-scripts --no-audit --no-fund
-          npm audit --json > /tmp/omnigpt-npm-audit.json || true
+          set +e
+          npm audit --json > /tmp/omnigpt-npm-audit.json
+          audit_status=$?
+          set -e
+          node -e "const r=require('/tmp/omnigpt-npm-audit.json'); const n=r.metadata?.vulnerabilities?.total; if (n !== 0) { console.error('OmniGPT dependency audit must report zero vulnerabilities; found', n); process.exit(1); }"
+          if [ "$audit_status" -ne 0 ]; then echo "npm audit exited with $audit_status"; exit "$audit_status"; fi
       - name: Upload OmniGPT dependency audit report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: omnigpt-dependency-audit
           path: /tmp/omnigpt-npm-audit.json
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 3
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
