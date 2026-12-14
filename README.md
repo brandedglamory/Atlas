@@ -11,7 +11,7 @@ This branch combines the ATLAS source recovered read-only from Railway with revi
 - Install: `bun install --frozen-lockfile`
 - Start: `bun run start`
 - Tests: `npm test` (Node.js 22); Cloudflare edge tests: `bun test cloudflare/worker.test.mjs`
-- CI compiles the application, monitoring worker and Cloudflare gateway with Bun 1.4.4; runs 48 Node tests and 9 Cloudflare Bun tests; and starts the app/worker against disposable PostgreSQL 16 with local USGS/EONET fixtures and an email stub.
+- CI compiles the application, monitoring worker and Cloudflare gateway with Bun 1.4.4; runs 129 Node tests, 7 staging-database isolation checks and 9 Cloudflare Bun tests; validates the Expo client; builds and unit-tests the quarantined Synapse Android client; and starts the app/worker against disposable PostgreSQL 16 with local USGS/EONET fixtures and an email stub.
 
 ## Application configuration
 
@@ -49,7 +49,7 @@ The production Railway Function has not been updated by this repository change. 
 
 ## Unified integrations and project command
 
-The authenticated ATLAS command console includes a searchable integration registry view backed by `GET /api/integrations`. It displays pinned source metadata and reviewed dispositions for the 27 catalogue projects plus the separately tracked Vantage Sentinel component. It does not execute or deploy upstream projects.
+The authenticated ATLAS command console includes a searchable integration registry view backed by `GET /api/integrations`. It displays pinned source metadata, review links and quarantined snapshot links for the 27 catalogue projects plus the separately tracked Vantage Sentinel component. Twenty-one of the 27 catalogue source trees are copied into `vendor/upstream/` (22 quarantined snapshots including Vantage Sentinel); six remain withheld for documented security, privacy, content-rights or completeness gates. No upstream project is executed or deployed.
 
 - Review matrix: [docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md](docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md)
 - Service adapter contract: [docs/ATLAS_SERVICE_ADAPTER_CONTRACT.md](docs/ATLAS_SERVICE_ADAPTER_CONTRACT.md)
@@ -77,4 +77,4 @@ The launch-readiness endpoint deliberately keeps incomplete controls blocked. Do
 
 A React Native / Expo client is being introduced under `apps/mobile`. The first release foundation is read-only and consumes live public ATLAS endpoints for system health, USGS earthquakes, news, NASA EONET events and the persisted knowledge graph. It uses strict TypeScript, React Navigation, safe-area handling, virtualized lists and explicit source-unavailable states. See [apps/mobile/README.md](apps/mobile/README.md).
 
-Native sign-in is intentionally gated: the existing API uses Secure, HttpOnly browser cookies. A reviewed native session exchange with revocation, rotation and auditability is required before exposing authenticated analyst workflows in the mobile app.
+Synapse OS is also preserved as a quarantined Android client source snapshot. Its debug APK build and unit-test job pass in CI, but it is not released or connected to production. Native sign-in in the Expo client is intentionally gated: the existing API uses Secure, HttpOnly browser cookies. A reviewed native session exchange with revocation, rotation and auditability is required before exposing authenticated analyst workflows in the mobile app.
