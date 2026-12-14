@@ -102,3 +102,12 @@ A read-only Cloudflare API inspection at 2026-12-14 00:40 UTC confirmed that the
 The isolated Neon staging database is already at migration version 6. The source branch has now been updated so both Worker entry points require schema version 6, and regression tests assert that requirement. Until the updated bundles are deployed and their database health/ingestion guards are verified, the deployed Workers are intentionally treated as incompatible with the current database. The ingestion Worker must fail closed rather than write against an unexpected schema.
 
 The current branch has passing ingestion and mobile checks; disposable-PostgreSQL app integration is still running at the time of this note. Deployment remains a separate manual workflow with a confirmation input. No Worker deployment, secret change, binding change, production change or traffic switch was made by this inspection.
+
+## Additional release-safety hardening
+
+- The ATLAS OpenAPI document now advertises a same-origin relative server URL instead of embedding the production Railway hostname. The disposable-PostgreSQL integration test verifies that the published spec contains no `railway.app` target.
+- The API staging deployment workflow now validates the database health response is operational, explicitly staging, and schema version 6 after deployment.
+- The ingestion deployment workflow now verifies both method rejection (`GET /run` → 405) and unauthenticated mutation rejection (`POST /run` → 401) without sending a token or invoking ingestion.
+- CI run [49187159193](https://github.com/brandedglamory/Atlas/actions/runs/49187159193) passed all three jobs after the OpenAPI same-origin change. The subsequent readiness-copy updates are under validation in runs 49187242484/49187247488.
+
+These workflow changes improve the post-deploy verification gate; they do not themselves deploy either Worker. The current deployed Worker versions remain unchanged until the manual staging workflows are explicitly run.
