@@ -39,6 +39,13 @@ jobs:
         run: |
           node -e 'const fs=require("fs"); const s=fs.readFileSync("cloudflare/wrangler.staging-connectivity.jsonc","utf8"); for (const v of ["atlas-staging","66f7687aaa804ebe9b9b4bbe8a7edd7c","HYPERDRIVE","ATLAS_ENV"]) if (!s.includes(v)) throw new Error("Staging config missing expected marker: "+v); if (s.includes("production")) throw new Error("Refusing production target");'
 
+      - name: Validate staging isolation-check credential
+        env:
+          ATLAS_STAGING_CHECK_TOKEN: ${{ secrets.ATLAS_STAGING_CHECK_TOKEN }}
+        run: |
+          test -n "$ATLAS_STAGING_CHECK_TOKEN"
+          test "${#ATLAS_STAGING_CHECK_TOKEN}" -ge 32
+
       - name: Dry-run staging Worker bundle
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -54,6 +61,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler@4 deploy --config cloudflare/wrangler.staging-connectivity.jsonc
 
+      - name: Configure staging isolation-check secret
+        env:
+          ATLAS_STAGING_CHECK_TOKEN: ${{ secrets.ATLAS_STAGING_CHECK_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: printf '%s' "$ATLAS_STAGING_CHECK_TOKEN" | bunx wrangler@4 secret put ATLAS_STAGING_CHECK_TOKEN --config cloudflare/wrangler.staging-connectivity.jsonc
+
       - name: Verify public health endpoint
         run: |
           for attempt in 1 2 3 4 5; do
@@ -64,3 +78,10 @@ jobs:
           done
           echo "Staging health check failed" >&2
           exit 1
+
+      - name: Verify isolated database identity and grants
+        env:
+          ATLAS_STAGING_CHECK_TOKEN: ${{ secrets.ATLAS_STAGING_CHECK_TOKEN }}
+        run: |
+          response="$(curl --fail --silent --show-error --connect-timeout 5 --max-time 15 -H "Authorization: Bearer $ATLAS_STAGING_CHECK_TOKEN" https://atlas-staging.brandedglamory-atlas.workers.dev/_internal/staging/db-isolation)"
+          printf '%s' "$response" | node -e 'let body="";process.stdin.on("data",chunk=>body+=chunk);process.stdin.on("end",()=>{const result=JSON.parse(body);if(result.status!=="PASS"||result.environment!=="staging"||result.writeTestPerformed!==false)process.exit(1);console.log(JSON.stringify({status:result.status,environment:result.environment,checks:result.checks}));});'
