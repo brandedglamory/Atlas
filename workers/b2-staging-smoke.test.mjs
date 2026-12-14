@@ -29,6 +29,7 @@ test("B2 smoke test refuses production and incomplete environment", () => {
   assert.throws(() => validateB2SmokeEnvironment({ ...env, ATLAS_B2_SMOKE_TEST: "false" }), /restricted/);
   assert.throws(() => validateB2SmokeEnvironment({ ...env, S3_ENDPOINT: "http://s3.us-east-005.backblazeb2.com" }), /HTTPS regional/);
   assert.throws(() => validateB2SmokeEnvironment({ ...env, S3_REGION: "us-west-004" }), /HTTPS regional/);
+  assert.throws(() => validateB2SmokeEnvironment({ ...env, S3_ENDPOINT: "https://s3.us-east-005.backblazeb2.com:8443" }), /HTTPS regional/);
 });
 
 test("B2 smoke test uploads, checks AES256 and checksum, then deletes exact version", async () => {
