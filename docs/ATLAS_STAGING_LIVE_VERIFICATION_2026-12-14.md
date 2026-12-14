@@ -2,7 +2,7 @@
 
 ## Scope
 
-Read-only verification of the connected Cloudflare account, Railway environments and the latest GitHub Actions validation run. This is operational evidence, not a production readiness declaration.
+Read-only verification of the connected Cloudflare account, Railway environments and GitHub Actions validation, followed by two source-control-only corrections to staging deployment safeguards. This is operational evidence, not a production readiness declaration.
 
 ## Cloudflare Worker inventory
 
@@ -36,14 +36,25 @@ The separate Railway `ATLAS` project contains a `production` environment with li
 
 ## CI evidence
 
-GitHub Actions pull-request run [49244704915](https://github.com/brandedglamory/Atlas/actions/runs/49244704915) completed with conclusion `success`. All four jobs passed:
+GitHub Actions pull-request run [49245377651](https://github.com/brandedglamory/Atlas/actions/runs/49245377651) completed with conclusion `success`. All four jobs passed:
 
 - `ingestion-validation`
 - `mobile-validation`
 - `synapse-android-validation` (includes Synapse OS unit tests and debug APK assembly)
 - `app-integration` (disposable PostgreSQL and local email stub)
 
-Passing CI validates the tested source and build paths. It does not prove the deployed Workers are running the tested schema-6 bundles, nor does it establish end-to-end production readiness.
+This run validated the evidence commit immediately before the two follow-up workflow corrections below. No CI run/status was available for the latest correction commit at the time this document was updated. Passing CI validates the tested source and build paths; it does not prove the deployed Workers are running the tested schema-6 bundles or establish end-to-end production readiness.
+
+## Staging deployment workflow corrections
+
+Two source-control-only corrections were made on the isolated branch `atlas/r2-activation-evidence-2026-12-14`:
+
+1. `.github/workflows/atlas-live-source-smoke.yml` now requires `schemaVersion == 6`, matching the isolated staging database migration 6 and the API Worker source's `LATEST_MIGRATION_VERSION` guard. The previous schema-5 assertion would have rejected a valid schema-6 deployment.
+2. `.github/workflows/atlas-staging-ingest-deploy.yml` now checks that unauthenticated `POST /run` returns HTTP 401 after deployment, in addition to verifying that `GET /run` returns HTTP 405. The Worker unit test already covered the missing-bearer-token case; the deployment smoke check now verifies it against the deployed endpoint too.
+
+Commits: [019d35d](https://github.com/brandedglamory/Atlas/commit/019d35d360e4b045b78bb55285b0e80f7896782e) and [f2592f7](https://github.com/brandedglamory/Atlas/commit/f2592f7c2f1fd4405e34ca717989bd8609a17d43).
+
+These are workflow-source changes only. Neither deployment workflow was dispatched, and no Worker was deployed. The latest commit has no reported CI run/status yet.
 
 ## Outstanding deployment and service gates
 
@@ -55,7 +66,8 @@ Passing CI validates the tested source and build paths. It does not prove the de
 
 ## Change and release safety
 
-- All checks described here were read-only.
+- Cloudflare, Railway and database checks described above were read-only.
+- GitHub changes were limited to workflow source and documentation on the isolated evidence branch.
 - No Worker was uploaded, deployed, or rolled back.
 - No secret value was read, changed, or created.
 - No database migration or grant was changed.
@@ -66,7 +78,7 @@ Passing CI validates the tested source and build paths. It does not prove the de
 ## Evidence references
 
 - Cloudflare account API: Worker scripts, script settings, Hyperdrive configurations, Worker version lists, deployment histories, and workers.dev subdomain status, checked 2026-12-14.
-- GitHub Actions run [49244704915](https://github.com/brandedglamory/Atlas/actions/runs/49244704915), completed successfully.
+- GitHub Actions run [49245377651](https://github.com/brandedglamory/Atlas/actions/runs/49245377651), completed successfully before the two follow-up workflow corrections.
 - Railway read-only inventory of the isolated `ATLAS-staging` project and the separate `ATLAS` production environment, checked 2026-12-14.
 - ATLAS staging release issue [#52](https://github.com/brandedglamory/Atlas/issues/52), including the recorded Neon migration-6 and runtime provisioning evidence.
 - R2 activation evidence PR [#55](https://github.com/brandedglamory/Atlas/pull/55).
