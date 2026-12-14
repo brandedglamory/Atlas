@@ -8,6 +8,7 @@ on:
       - "jarvis/**"
       - "src/**"
       - "apps/mobile/**"
+      - "apps/web/**"
       - "tests/**"
       - "migrations/**"
       - "integrations/**"
@@ -36,6 +37,18 @@ jobs:
           node-version: "22"
       - name: Run deterministic ingestion tests
         run: npm test
+      - name: Audit isolated OmniGPT web dependencies without running package scripts
+        continue-on-error: true
+        run: |
+          cd apps/web/omnigpt-web
+          npm audit --json > /tmp/omnigpt-npm-audit.json || true
+      - name: Upload OmniGPT dependency audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: omnigpt-dependency-audit
+          path: /tmp/omnigpt-npm-audit.json
+          if-no-files-found: error
+          retention-days: 3
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
