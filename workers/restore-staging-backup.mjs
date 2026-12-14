@@ -1,0 +1,70 @@
+import postgres from "postgres";
+import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import { gunzipSync } from "node:zlib";
+import { LATEST_MIGRATION_VERSION, assertMigrationsCurrent } from "../src/migrations.mjs";
+import { RESTORE_CONFIRMATION, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
+
+const env = Bun.env;
+let sql;
+let s3;
+try {
+  validateRestoreTarget({
+    environment: env.ATLAS_ENV,
+    confirmation: env.ATLAS_RESTORE_CONFIRM,
+    databaseUrl: env.ATLAS_RESTORE_DATABASE_URL,
+    allowedHost: env.ATLAS_RESTORE_ALLOWED_HOST,
+  });
+  if (env.ATLAS_RESTORE_CONFIRM !== RESTORE_CONFIRMATION) throw new Error("Restore confirmation missing");
+  if (!env.S3_ENDPOINT || !env.S3_BUCKET || !env.S3_REGION || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
+    throw new Error("Staging object-storage configuration is incomplete");
+  }
+  const key = env.ATLAS_RESTORE_OBJECT_KEY || "";
+  if (!key.startsWith("atlas/db/") || key.includes("..") || key.includes("\\") || key.startsWith("/")) {
+    throw new Error("A valid backup key under atlas/db/ is required");
+  }
+
+  s3 = new S3Client({
+    region: env.S3_REGION,
+    endpoint: env.S3_ENDPOINT,
+    forcePathStyle: false,
+    credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY },
+  });
+  const object = await s3.send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
+  const compressed = Buffer.from(await object.Body.transformToByteArray());
+  const snapshot = JSON.parse(gunzipSync(compressed).toString("utf8"));
+  validateSnapshot(snapshot, LATEST_MIGRATION_VERSION);
+
+  sql = postgres(env.ATLAS_RESTORE_DATABASE_URL, { max: 1, connect_timeout: 10, ssl: "require" });
+  await assertMigrationsCurrent(sql);
+
+  const restored = await sql.begin(async tx => {
+    const lockNames = [...RESTORE_TABLES, "schema_migrations"];
+    await tx.unsafe("LOCK TABLE " + lockNames.join(", ") + " IN ACCESS EXCLUSIVE MODE");
+    for (const table of RESTORE_TABLES) {
+      const rows = await tx.unsafe("SELECT count(*)::int AS count FROM " + table);
+      if (Number(rows[0].count) !== 0) throw new Error("Restore target is not empty: " + table);
+    }
+    const counts = {};
+    for (const table of RESTORE_TABLES) {
+      const rows = snapshot.tables[table];
+      if (rows.length === 0) { counts[table] = 0; continue; }
+      const inserted = await tx.unsafe(
+        "INSERT INTO " + table + " SELECT * FROM jsonb_populate_recordset(NULL::" + table + ", $1::jsonb) RETURNING 1",
+        [JSON.stringify(rows)],
+      );
+      counts[table] = inserted.length;
+      if (inserted.length !== rows.length) throw new Error("Restore row-count mismatch: " + table);
+    }
+    return counts;
+  });
+
+  const totalRows = Object.values(restored).reduce((sum, count) => sum + count, 0);
+  console.log(JSON.stringify({ status: "success", objectKey: key, schemaVersion: LATEST_MIGRATION_VERSION, restoredRows: totalRows, tableCounts: restored }));
+} catch (error) {
+  const safeMessage = String(error?.message || "Restore failed").replace(/[\\r\\n]/g, " ").slice(0, 240);
+  console.error(JSON.stringify({ status: "failed", error: safeMessage }));
+  process.exitCode = 1;
+} finally {
+  if (sql) await sql.end({ timeout: 5 }).catch(() => {});
+  if (s3) s3.destroy();
+}
