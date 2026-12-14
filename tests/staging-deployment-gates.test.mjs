@@ -40,5 +40,6 @@ test("staging Worker configs share only the dedicated staging Hyperdrive binding
   assert.equal(api.hyperdrive[0].binding, "HYPERDRIVE");
   assert.equal(ingest.hyperdrive[0].binding, "HYPERDRIVE");
   assert.equal(api.hyperdrive[0].id, ingest.hyperdrive[0].id);
+  assert.doesNotMatch(JSON.stringify(api) + JSON.stringify(ingest), /ATLAS_INGEST_TOKEN|OPENROUTER_API_KEY/);
   assert.doesNotMatch(api.name + ingest.name, /production/i);
 });
