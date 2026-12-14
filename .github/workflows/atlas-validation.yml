@@ -140,6 +140,7 @@ jobs:
       - name: Run app, SSRF and OMNIS overlay tests against disposable PostgreSQL
         env:
           DATABASE_URL: postgres://atlas:atlas_test_password@localhost:5432/atlas_test
+          OMNIS_DISPOSABLE_DATABASE_URL: postgres://atlas:atlas_test_password@localhost:5432/atlas_test
         run: node --test tests/app-integration.integration.mjs tests/ssrf-safe-fetch.integration.mjs tests/omnis-migration-043.integration.mjs
 
   mobile-validation:
