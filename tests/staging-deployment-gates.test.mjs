@@ -47,15 +47,15 @@ test("staging Worker configs share only the dedicated staging Hyperdrive binding
 
 test("Hyperdrive connectivity deployment is branch-pinned, token-gated, and verifies live staging DB isolation", async () => {
   const workflow = await readFile(new URL(connectivityPath, import.meta.url), "utf8");
-  assert.match(workflow, /workflow_dispatch:/);
+  assert.ok(workflow.includes("workflow_dispatch:"));
   assert.match(workflow, /confirm_staging_deploy:[\\s\\S]*required: true[\\s\\S]*type: boolean[\\s\\S]*default: false/);
-  assert.match(workflow, /github\\.ref == 'refs\\/heads\\/atlas\\/source-import-staging'/);
-  assert.match(workflow, /ref: \\$\\{\\{ github\\.sha \\}\\}/);
-  assert.match(workflow, /ATLAS_STAGING_CHECK_TOKEN/);
-  assert.match(workflow, /ATLAS_STAGING_CHECK_TOKEN must be at least 32 characters/);
-  assert.match(workflow, /wrangler@4 secret put ATLAS_STAGING_CHECK_TOKEN/);
-  assert.match(workflow, /environment == "staging" and \\.service == "ATLAS staging connectivity probe"/);
-  assert.match(workflow, /identity\\.currentUser == "atlas_worker" and \\.identity\\.currentDatabase == "atlas_staging"/);
-  assert.match(workflow, /writeTestPerformed == false/);
+  assert.ok(workflow.includes("github.ref == 'refs/heads/atlas/source-import-staging'"));
+  assert.ok(workflow.includes("ref: ${{ github.sha }}"));
+  assert.ok(workflow.includes("ATLAS_STAGING_CHECK_TOKEN"));
+  assert.ok(workflow.includes("ATLAS_STAGING_CHECK_TOKEN must be at least 32 characters"));
+  assert.ok(workflow.includes("wrangler@4 secret put ATLAS_STAGING_CHECK_TOKEN"));
+  assert.ok(workflow.includes('.status == "ok" and .environment == "staging" and .service == "ATLAS staging connectivity probe"'));
+  assert.ok(workflow.includes('.identity.currentUser == "atlas_worker" and .identity.currentDatabase == "atlas_staging"'));
+  assert.ok(workflow.includes(".writeTestPerformed == false"));
   assert.doesNotMatch(workflow, /production|main\\s*:/i);
 });
