@@ -66,12 +66,12 @@ Do not mark storage ready until all applicable checks pass.
 
 - B2 account console: operator reports access.
 - Master Application Key: exposed in chat; rotate/revoke before further use. Do not reuse it.
-- Dedicated staging Application Key: operator confirms created and restricted; scope/capabilities have not been independently verified.
+- Dedicated staging Application Key: operator confirms created and restricted; scope/capabilities have not been independently verified. Do not infer key scope from the presence of the environment variable.
 - Staging bucket: operator confirms created; private ACL/configuration has not been independently verified.
 - Operator supplied endpoint: `https://s3.us-east-005.backblazeb2.com`; signing region: `us-east-005` (operator supplied endpoint; confirm against bucket details before use).
-- ATLAS staging secrets: not configured or verified. Credentials have not been provided to or configured by this workflow.
+- ATLAS staging shared variables: operator has configured all five expected names in Railway project `ATLAS-staging`, environment `staging` (`S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`). Railway environment inventory independently confirms the five names are present; values are not readable through the connected integration and have not been validated. The environment currently has zero services, so no worker can consume them yet.
 - S3 SDK dependency/lockfile: missing from current repository manifest/lockfile.
-- B2 upload/read-back: not tested.
+- B2 upload/read-back: not tested; no staging service exists to execute the test.
 - Encryption header compatibility: not tested.
 - Restore drill: not performed.
-- Production: unchanged; no production credentials or storage resources created.
+- Production: unchanged; the five variables were confirmed only in the separate `ATLAS-staging` / `staging` environment. No production credentials or storage resources were created.
