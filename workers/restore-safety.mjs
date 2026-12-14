@@ -1,5 +1,15 @@
 export const RESTORE_CONFIRMATION = "RESTORE_TO_DISPOSABLE_STAGING";
 
+export const RESTORE_SEQUENCE_TABLES = [
+  "audit_events",
+  "source_checks",
+  "endpoint_monitor_checks",
+  "watchlist_alerts",
+  "knowledge_edges",
+  "backup_runs",
+  "email_verification_tokens",
+];
+
 export const RESTORE_TABLES = [
   "users",
   "sessions",
