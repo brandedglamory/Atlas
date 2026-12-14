@@ -8,7 +8,7 @@ This runbook does not authorize production storage changes, production credentia
 
 ## Bucket and endpoint configuration
 
-Create one private staging bucket, for example `atlas-staging-objects`. Keep public access disabled. Use the exact S3-compatible endpoint and region displayed for that bucket in the B2 console; do not guess the region or endpoint. Use TLS.
+The operator now confirms that the private staging bucket and dedicated restricted application key have been created. The operator supplied `https://s3.us-east-005.backblazeb2.com`; use `us-east-005` as the signing region. These are operator-reported facts, not independently verified by this repository workflow. Keep public access disabled and use TLS.
 
 The worker currently uses virtual-hosted addressing (`forcePathStyle: false`). Verify that the bucket's S3 endpoint supports this addressing mode; if not, test and document a path-style configuration change in staging before adoption.
 
@@ -66,10 +66,10 @@ Do not mark storage ready until all applicable checks pass.
 
 - B2 account console: operator reports access.
 - Master Application Key: exposed in chat; rotate/revoke before further use. Do not reuse it.
-- Dedicated staging Application Key: not yet confirmed.
-- Staging bucket: not yet confirmed.
-- Operator supplied endpoint: `https://s3.us-east-005.backblazeb2.com`; inferred signing region: `us-east-005`. Confirm both against the created bucket's B2 details before configuring credentials.
-- ATLAS staging secrets: not configured or verified.
+- Dedicated staging Application Key: operator confirms created and restricted; scope/capabilities have not been independently verified.
+- Staging bucket: operator confirms created; private ACL/configuration has not been independently verified.
+- Operator supplied endpoint: `https://s3.us-east-005.backblazeb2.com`; signing region: `us-east-005` (operator supplied endpoint; confirm against bucket details before use).
+- ATLAS staging secrets: not configured or verified. Credentials have not been provided to or configured by this workflow.
 - S3 SDK dependency/lockfile: missing from current repository manifest/lockfile.
 - B2 upload/read-back: not tested.
 - Encryption header compatibility: not tested.
