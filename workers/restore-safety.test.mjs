@@ -20,6 +20,8 @@ test("restore target requires staging, explicit confirmation, exact host and res
 
 test("restore target rejects malformed URLs and missing credentials", () => {
   assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: "not-a-url" }), /invalid/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("postgres://", "https://") }), /PostgreSQL connection URL/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas_disposable_restore%2Fother") }), /database name is invalid/);
   assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: "postgres://@ep-test.neon.tech/atlas_disposable_restore" }), /credentials/);
 });
 
