@@ -4,6 +4,7 @@ import { gunzipSync } from "node:zlib";
 import { LATEST_MIGRATION_VERSION, assertMigrationsCurrent } from "../src/migrations.mjs";
 import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
 import { decodeBackupEncryptionKey, decryptBackupPayload } from "./backup-encryption.mjs";
+import { safeBackupErrorCode } from "./backup-outcome.mjs";
 
 const env = Bun.env;
 let sql;
@@ -70,8 +71,8 @@ try {
 
   const totalRows = Object.values(restored).reduce((sum, count) => sum + count, 0);
   console.log(JSON.stringify({ status: "success", objectKey: key, schemaVersion: LATEST_MIGRATION_VERSION, restoredRows: totalRows, tableCounts: restored }));
-} catch {
-  console.error(JSON.stringify({ status: "failed", error: "RESTORE_FAILED" }));
+} catch (error) {
+  console.error(JSON.stringify({ status: "failed", error: safeBackupErrorCode(error) }));
   process.exitCode = 1;
 } finally {
   if (sql) await sql.end({ timeout: 5 }).catch(() => {});
