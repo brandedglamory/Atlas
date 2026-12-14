@@ -1,69 +1,68 @@
 # ATLAS production release gates
 
-Status date: 2026-12-11
-Current state: **not production-ready**. The live Railway services have not been modified by this review branch.
+Status date: 2026-12-14  
+Current state: **not production-ready**. Production Railway services, databases, DNS and traffic have not been changed by this review branch.
 
 ## Engineering gates
 
-| Gate | Current evidence | Required before release |
+| Gate | Current evidence | Still required before release |
 |---|---|---|
-| App/worker compile | Bun 1.4.4 CI compile passed; committed `bun.lock` and frozen install pass | Reproduce Railway function-image start command and runtime startup |
-| Feed ingestion | Deterministic validation tests pass | Staging PostgreSQL integration, provider failures, freshness and idempotency |
-| Endpoint monitor SSRF | DNS-pinned request module and unit tests pass | Live staging HTTPS/TLS test, redirects, mixed DNS, timeout and body cap |
-| Request bodies | Streaming 1 MiB parser and unit tests pass | Staging requests with chunked/oversized payloads and 400/413/415 verification |
-| Email verification | One-time hashed token flow and mocked Resend tests pass | Configure verified sender, deliver real email, consume token, test expiry/resend/rate limits |
-| Database migrations | Four ordered migrations and fake-DB tests pass | Apply to disposable staging DB, test clean install/upgrade/rollback/restore |
-| Archive ingestion | Source handler exists; historical 404s remain unexplained | Controlled authenticated staging test for 401/403/400/success and audit writes |
-| Backups | Prior custom backup and isolated restore drill evidence exists | Verify latest snapshot, schedule, retention, and a current restore drill |
-| Security | Static source guardrails pass | Independent security review and live integration tests |
-| Monitoring | Worker candidate logs provider outcomes | Staging scheduler run, degraded-state alert, freshness and log review |
+| App/worker build | Bun 1.4.4 frozen-lockfile install and worker compile pass in CI. Synapse Android unit tests and debug APK assembly passed in run [49374236127](https://github.com/brandedglamory/Atlas/actions/runs/49374236127), after removing an unused Foojay resolver plugin. | Latest full CI for the current backup, restore, origin-isolation and tenant-test changes must finish green; reproduce Railway function-image startup and health checks. |
+| Feed ingestion | Deterministic ingestion validation passes; latest run [49377789679](https://github.com/brandedglamory/Atlas/actions/runs/49377789679) ingestion job passed. | Live staging provider failures, freshness, idempotency, quota and scheduler verification. |
+| Endpoint monitor SSRF | DNS-pinned request module and negative tests cover redirects, address pinning, TLS and response bounds. | Live staging HTTPS/TLS, redirect, mixed-DNS, timeout and body-cap drills. |
+| Request bodies and API boundaries | Streaming body limits and integration coverage for 400/413/415, authentication, role restrictions and cross-origin writes. | Complete latest PostgreSQL integration run and independent security review. |
+| Tenant isolation | Integration tests now exercise analyst-owned watchlists and agent jobs, including administrator cross-tenant read/delete/run attempts. | Latest integration test must pass; independently review every route and object identifier. |
+| Email verification | One-time hashed token flow and mocked email tests pass. | Configure verified sender, deliver real email, consume token, and test expiry/resend/rate limits. |
+| Database migrations | Six ordered migrations; schema version 6. Disposable PostgreSQL integration tests run in CI. | Apply schema 6 to an isolated live staging database; verify clean install, upgrade, rollback and restore. |
+| Archive ingestion | Authenticated archive-ingest route has integration coverage for unauthenticated, viewer, cross-origin, malformed, successful and oversized requests. | Live staging verification and audit-log review. |
+| Backups and retention | B2-compatible worker code now declares/locks the AWS S3 SDK, uses consistent read-only `REPEATABLE READ` snapshots, client-side AES-256-GCM encryption, B2 SSE-B2, upload read-back/decrypt validation and version-aware retention by exact version ID. | Configure `ATLAS_BACKUP_ENCRYPTION_KEY` in the staging secret manager; verify B2 bucket privacy and key scope; run live upload/read-back, SSE-B2 response, retention and disposable restore drills. None of those live B2 operations has yet been performed. |
+| Restore tooling | `bun run restore:staging` requires staging mode, explicit confirmation, exact PostgreSQL host allowlist, staging/disposable DB name, current schema, empty target, transaction, row-count checks and bigserial sequence resets. | Provision a separate disposable Neon branch/database and complete a real encrypted restore. Tooling is not restore evidence. |
+| Backup launch gate | Production readiness now requires a successful backup record whose detail proves client-side AES-256-GCM upload read-back, plus a separately recorded restore drill. | Complete and document both operational tests; do not set the restore-tested flag before a real restore. |
+| Environment isolation | OpenAPI uses a same-origin URL; monitor self-check has no hard-coded production fallback and pins staging to an exact approved HTTPS host; J.A.R.V.I.S. requires explicit `ATLAS_ORIGIN` and exact staging-host validation. Regression tests cover these rules. | Configure the environment-specific host variables on a real staging service and verify no staging request can reach production. |
+| Cloudflare Workers | Live inventory confirms `atlas-api-staging` version 5, `atlas-staging-ingest` version 2 and `atlas-staging` connectivity probe version 4, all deployed 2026-12-11 and bound to the staging Hyperdrive configuration. | Deploy and verify current schema-6 API/ingest bundles through the guarded staging workflows; run health, auth and database-isolation checks. The current deployed versions predate the latest source changes. |
+| Monitoring runtime | Worker source, backup/retention code and observability configuration exist. | Provision a staging service, run the scheduler, verify degraded-state alerts, freshness and log redaction. |
+| Staging application runtime | Railway inventory confirms the separate `ATLAS-staging` / `staging` environment has `ATLAS_ENV=staging` and the five expected B2 variable names. | There are currently zero Railway staging services because service creation is blocked by the workspace resource limit. This prevents live B2 and application-runtime verification. |
 
 ## Operator and compliance gates
 
 - Register the operating entity and confirm its legal name and physical address.
 - Appoint and configure the Information Officer and monitored privacy/support contact.
-- Complete South African POPIA review, privacy notice, terms, retention schedule, cross-border processing review, and incident process.
+- Complete South African POPIA review, privacy notice, terms, retention schedule, cross-border processing review and incident process.
 - Configure and verify an email sender domain for Resend.
-- Configure the public app URL and custom domain, DNS, TLS, and support contact.
+- Configure the public app URL and custom domain, DNS, TLS and support contact.
 - Verify ownership and authority for any user-submitted endpoint monitor targets.
 - Confirm payment/financial capabilities are out of scope unless separately reviewed.
 
-## Required environment variables
+These are operator/legal tasks and cannot be certified by CI or by source-code changes.
 
-See `.env.example`. Keep secrets only in Railway variables or an approved secrets manager. Do not paste API keys into GitHub, logs, or chat.
+## Required staging secrets and variables
 
-## Release controls
+Keep secrets only in Railway variables or an approved secrets manager. Do not paste API keys or encryption keys into GitHub, logs or chat.
 
-1. Keep production on the current known-good Railway function image until the repository build and start command are reproducible.
-2. Use an isolated staging environment and staging database; do not test migrations against production.
-3. Do not merge or deploy the draft PR until every required gate above has evidence.
-4. Obtain explicit approval before production migration, source switch, deployment, DNS change, or traffic cutover.
-5. Verify rollback path and post-deployment health before enabling public registration.
+- Existing B2 shared variable names in Railway staging: `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Values have not been read or independently validated.
+- New required secret: `ATLAS_BACKUP_ENCRYPTION_KEY`, canonical base64 encoding of exactly 32 random bytes. Store a recovery copy separately from B2. Losing it makes encrypted backups unrecoverable; the current implementation uses one active key and does not support multi-key rotation.
+- For J.A.R.V.I.S. and monitor self-check in staging: explicitly configure `ATLAS_ORIGIN` and `ATLAS_STAGING_ORIGIN_HOST` to the approved HTTPS staging host. Do not point either to production.
+- For restore drills: configure `ATLAS_RESTORE_DATABASE_URL`, `ATLAS_RESTORE_ALLOWED_HOST`, `ATLAS_RESTORE_OBJECT_KEY`, and the explicit one-shot confirmation only in a disposable staging context.
 
-A successful compile or unit test is not evidence that the application is production-ready.
+## Live configuration inventory
 
+- The existing production app inventory previously lacked `RESEND_API_KEY`, `ATLAS_FROM_EMAIL` and `ATLAS_PUBLIC_URL`; real email verification is not certified.
+- Operator identity/address, privacy contact, Information Officer, legal-review flag and custom-domain configuration were absent from the prior inventory.
+- B2 values and resource scope remain unverified; the private bucket and restricted application key are operator-reported. The previously exposed Master Application Key was rotated, per operator confirmation.
+- `ATLAS_BACKUP_ENCRYPTION_KEY` has not been generated or configured in the running staging service.
+- The Cloudflare edge gateway source is compiled and tested but is not deployed as a live gateway. The three deployed Workers listed above are the staging API, ingest and connectivity probe.
 
-## Live configuration inventory reviewed 2026-12-11
+## Pull requests and release controls
 
-The Railway variable-name inventory was inspected without exposing variable values.
+- [PR #55 — R2 blocker and staging verification](https://github.com/brandedglamory/Atlas/pull/55) remains a draft.
+- [PR #56 — Backblaze B2, encrypted backups, restore tooling and staging validation](https://github.com/brandedglamory/Atlas/pull/56) remains a draft stacked on PR #55.
+- Latest full CI run for the current source head: [49377789679](https://github.com/brandedglamory/Atlas/actions/runs/49377789679). Ingestion and mobile validation passed; PostgreSQL app integration and Synapse Android jobs were still running when this document was updated.
+- A pre-existing Railway production staged patch was observed on `atlas-command-centre`; it has not been accepted or applied.
 
-- ATLAS application has `DATABASE_URL`, bootstrap secret, restore-test flag, and Railway platform variables.
-- It does **not** currently have `RESEND_API_KEY`, `ATLAS_FROM_EMAIL`, or `ATLAS_PUBLIC_URL`.
-- Operator identity/address, privacy contact, Information Officer, legal-review flag, and custom-domain configuration are also absent from the application variable inventory.
-- The monitoring worker's expected S3-compatible backup variable names were previously inventoried; do not assume those production-side names are a staging configuration. Railway inventory now confirms the five B2 names exist as shared variables only in the separate `ATLAS-staging` / `staging` environment. Their values are withheld and unvalidated; that environment has zero services.
+1. Keep production on its current known-good Railway function image until repository build and start command are reproducible.
+2. Use an isolated staging environment and staging database; never test migrations against production.
+3. Do not merge or deploy draft PRs until every required gate has evidence.
+4. Obtain explicit approval before production migration, source switch, deployment, DNS change or traffic cutover.
+5. Verify rollback and post-deployment health before enabling public registration.
 
-Consequently, the email verification flow cannot send real verification emails yet, and the legal/operator/domain release gates remain unmet. No variables were added or changed.
-
-
-## Backblaze B2 staging backup gate — operator update 2026-12-14
-
-The operator reports that the private staging bucket and dedicated restricted application key have been created. The supplied S3 endpoint is `https://s3.us-east-005.backblazeb2.com` and the signing region is `us-east-005`. The previously exposed Master Application Key has been rotated, per operator confirmation. Railway inventory independently confirms all five expected shared-variable names exist in the separate `ATLAS-staging` / `staging` environment; secret values and B2 resource scope have not been independently verified. That environment currently has zero services.
-
-The storage gate remains **open**: the five expected variable names are configured as staging shared variables, but their values have not been validated; bucket privacy and key scope have not been independently verified; `@aws-sdk/client-s3@3.1189.0` is now declared and locked in the isolated staging branch, with a reproducibility assertion and no external compile exemption; latest CI for those changes is still pending. B2 upload/read-back/checksum, live SSE-B2 response verification, backup round-trip, version-aware retention, and disposable-database restore tests remain outstanding. Do not infer production backup readiness from resource creation alone.
-
-
-## Backblaze B2 retention semantics — 2026-12-14
-
-Backblaze documents that B2 buckets are versioned by default. Deleting an object by key hides the latest version while older versions remain stored. The previous ATLAS worker implementation used `ListObjectsV2` and key-only `DeleteObjects`, which did not prove permanent object-version deletion. The current staging branch now uses `ListObjectVersions` pagination and explicit `VersionId` values for expired backup versions, with unit coverage for prefix isolation, cutoff selection, pagination and fail-closed delete errors. Live B2 permissions and an end-to-end retention drill remain required before backup retention can be considered complete. See [Backblaze S3 API overview](https://www.backblaze.com/apidocs/introduction-to-the-s3-compatible-api).
-
-Backblaze's S3 PutObject documentation explicitly supports `AES256` as the SSE-B2 request value, and new uploads receive SSE-B2 by default when encryption headers are omitted. The existing worker's explicit `ServerSideEncryption: "AES256"` is provider-supported in principle; retain the live staging upload/response verification as an outstanding operational test. See [Backblaze S3 PutObject](https://www.backblaze.com/apidocs/s3-put-object).
+A successful compile or unit test is not evidence that the application is production-ready. Live object storage, restore, schema-6 Worker deployment, a running staging application, independent security review and legal/operator gates remain outstanding.
