@@ -33,3 +33,13 @@ test("backup key decoder accepts only canonical 32-byte base64 keys", () => {
   assert.throws(() => decodeBackupEncryptionKey(Buffer.alloc(16).toString("base64")), /canonical base64|exactly 32 bytes/);
   assert.throws(() => decodeBackupEncryptionKey("not base64"), /canonical base64/);
 });
+
+
+test("monitor worker encrypts snapshots before B2 upload and decrypts read-back", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("./atlas-monitor-worker.ts", import.meta.url), "utf8");
+  assert.match(worker, /ATLAS_BACKUP_ENCRYPTION_KEY/);
+  assert.match(worker, /encryptBackupPayload\(compressed, encryptionKey\)/);
+  assert.match(worker, /decryptBackupPayload\(encryptedRoundTrip, encryptionKey\)/);
+  assert.match(worker, /\.json\.gz\.enc/);
+});
