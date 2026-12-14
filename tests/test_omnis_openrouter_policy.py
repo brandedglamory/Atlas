@@ -19,6 +19,7 @@ class OpenRouterOriginPolicyTests(unittest.TestCase):
             target = Path(directory) / "omnis" / "config.py"
             target.parent.mkdir(parents=True)
             target.write_text(upstream.read_text(encoding="utf-8"), encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=directory, check=True)
             result = subprocess.run(
                 ["git", "apply", "--check", "-"],
                 cwd=directory,
