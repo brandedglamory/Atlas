@@ -124,6 +124,13 @@ BEGIN
 END;
 $preflight$;
 
+-- The legacy 032 source checks accept owner/repository only. Remove them
+-- inside this same locked transaction so the verified host-prefixed mapping
+-- can be applied; migration 042 installs the stricter provider checks before commit.
+ALTER TABLE omnis.tenant_circleci_pipeline_dispatch
+    DROP CONSTRAINT IF EXISTS tenant_circleci_pipeline_dispatch_checkout_source_check,
+    DROP CONSTRAINT IF EXISTS tenant_circleci_pipeline_dispatch_config_source_check;
+
 ALTER TABLE omnis.tenant_circleci_pipeline_dispatch
     DISABLE TRIGGER tenant_circleci_pipeline_dispatch_transition;
 
