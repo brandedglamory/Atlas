@@ -121,3 +121,17 @@ The bundled Worker entry points are schema-version 6:
 - `atlas-staging-ingest.js`: SHA-256 `4b2a8fc3c025216671118d31573df227299545440ad6d178a00a65f366da9aa2`.
 
 The build artifact contains compiled code only, not Worker secrets. It is available for three days. The deployed Worker versions remain unchanged pending the explicit staging deployment workflow confirmation; production is not in scope.
+
+## Continued integration work — 2026-12-14
+
+The isolated branch now contains ATLAS-owned UI copies and additional security gates:
+
+- **OmniGPT Web:** copied to `apps/web/omnigpt-web`; tenant credentials are bound to an exact build-time HTTPS origin allowlist, identity must confirm the tenant before messages can be sent, cookies are omitted, and the credential remains in module memory. The legacy incomplete Express server and persistent client were excluded. Axios is pinned to 1.22.0; CI validates the lock with `npm ci --ignore-scripts` and a strict `npm audit` zero-vulnerability gate.
+- **OMNIS Command:** copied to `apps/web/omnis-command`; endpoint binding, session-generation invalidation, redirect rejection, cookie omission and non-executing code analysis are retained. ATLAS adds `noindex` and an empty origin allowlist; credentialed requests remain blocked until the host injects an exact approved origin and matching CSP `connect-src`.
+- **OMNIS inference egress:** prepared an ATLAS overlay that pins `OPENROUTER_BASE_URL` to `https://openrouter.ai/api/v1`, rejects arbitrary hosts and URL components, and explicitly disables HTTPX redirects. The patch is tested against the pinned upstream files but has not been applied.
+- **OMNIS migration 043:** added a disposable-PostgreSQL integration test using the pinned migration-042 transition function and a minimal fixture. It verifies prerequisite failure, trigger attachment, idempotency, valid/invalid transitions, immutable-field rejection and conflicting-trigger rejection. This is not a full run of upstream migrations 001–042 or an RLS/role-grant certification.
+- **Synapse OS:** static review confirms Android Keystore AES-GCM credential encryption, disabled backup/cleartext, HTTPS validation and redirect blocking. The source snapshot lacks a Gradle wrapper and does not clear credentials on 401/403 from ordinary API calls; it remains blocked from build/release.
+
+CI run [49191959733](https://github.com/brandedglamory/Atlas/actions/runs/49191959733) passed all three jobs, including the new UI security-contract tests, strict dependency audit, Python OpenRouter policy/patch tests, and the disposable-PostgreSQL migration-043 integration test. The subsequent documentation/registry-only head `ca7fa81451c94e536778f0441cd337b42d94adb1` is being revalidated in run [49192114850](https://github.com/brandedglamory/Atlas/actions/runs/49192114850).
+
+No OMNIS API or inference endpoint was contacted. No upstream application was deployed. Production `main` remains unchanged; PR #54 remains an isolated draft. The release verdict remains **not production ready**.
