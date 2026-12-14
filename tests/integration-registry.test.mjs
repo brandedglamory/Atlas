@@ -45,6 +45,9 @@ test("integration policy is fail-closed", () => {
   assert.equal(registry.additional_components[0].atlas_integration.execution_enabled, false);
   assert.equal(registry.additional_components[0].source_repository, "Leonydis137/all-projects");
   assert.equal(registry.review.catalog_projects_with_disposition, 27);
+  assert.equal(registry.review.catalog_projects_vendored, 21);
+  assert.equal(registry.review.source_snapshots_total, 22);
+  assert.equal(registry.review.catalog_projects_not_vendored, 6);
   assert.equal(registry.review.review_depth, "preliminary_static_source_review");
   assert.equal(registry.review.additional_components_with_disposition, 1);
   assert.equal(registry.additional_components[0].atlas_integration.status, "blocked_production_coupling_and_public_data");
