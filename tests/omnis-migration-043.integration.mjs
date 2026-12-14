@@ -10,7 +10,7 @@ if (!disposableDatabaseUrl) {
   throw new Error("OMNIS_DISPOSABLE_DATABASE_URL is required; refusing to use a general DATABASE_URL");
 }
 const parsedDatabaseUrl = new URL(disposableDatabaseUrl);
-const databaseName = decodeURIComponent(parsedDatabaseUrl.pathname.replace(/^\\//, ""));
+const databaseName = decodeURIComponent(parsedDatabaseUrl.pathname.slice(1));
 if (!["localhost", "127.0.0.1", "::1"].includes(parsedDatabaseUrl.hostname) || databaseName !== "atlas_test") {
   throw new Error("Refusing destructive OMNIS overlay test: expected local disposable database atlas_test");
 }
