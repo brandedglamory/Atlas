@@ -35,41 +35,45 @@ The staging branch contains:
 
 Adapter approval is metadata-only. It does not start services, expose applications, enable write/execute capabilities, or grant production access.
 
-## Database migration evidence
+## Database migration evidence — corrected staging state
 
-Migration 6, `governed_integration_registrations`, was applied to the isolated Neon staging database under the migration advisory lock. Verification confirmed:
+Migration 6, `governed_integration_registrations`, was tested on a **disposable Neon staging branch**. The temporary branch was discarded after verifying the table, foreign keys, constraints, indexes, and restricted-role behavior.
 
-- `schema_migrations` is at version 6.
-- `integration_registrations` exists.
-- The restricted `atlas_worker` role has the expected SELECT, INSERT, UPDATE, and DELETE table privileges.
+**The isolated Neon staging parent remains at migration version 5. Migration 6 has NOT been applied to the parent.** The earlier wording in this document that described the parent as version 6 was incorrect and is superseded by this explicit state.
+
+The staging Hyperdrive configuration `atlashyperdrive` points to the isolated Neon staging database. The staging API and ingestion Workers currently enforce schema version 5. Applying migration 6 to the parent and updating those Workers remain gated actions; no migration or Worker deployment is authorized by this report.
 
 No production database was connected to or modified.
 
 ## CI verification
 
-GitHub Actions run [49183908713](https://github.com/brandedglamory/Atlas/actions/runs/49183908713) completed successfully on the staging candidate:
+Latest GitHub Actions run [49184539843](https://github.com/brandedglamory/Atlas/actions/runs/49184539843) completed successfully on commit `8ef17bf3ed48be82c42023e33e5f445ec39217a0`:
 
 - Node deterministic tests: 102 passed, 0 failed.
-- Cloudflare staging API tests: 7 passed, 0 failed.
+- Cloudflare staging/public-source and ingestion validation: 7 passed, 0 failed.
 - Application integration against disposable PostgreSQL 16 and a local email stub: 2 passed, 0 failed.
 - Mobile dependency compatibility, TypeScript check, and staging API contract tests passed.
-- ATLAS app, monitor worker, J.A.R.V.I.S., and Cloudflare workers compiled/bundled without deployment.
+- ATLAS app, monitor worker, J.A.R.V.I.S., and Cloudflare Worker bundles compiled without deployment; Wrangler checks were dry-run only.
 
 These tests validate ATLAS and its adapter workflow. They do not validate every imported upstream project, live provider delivery, or production-equivalent runtime behavior.
 
 ## Railway staging blocker
 
-The Railway `ATLAS-staging` project currently has no services. A staging service could not be provisioned because Railway returned: `Free plan resource provision limit exceeded. Please upgrade to provision more resources!`
+The Railway `ATLAS-staging` project currently has an empty staging environment. A staging service could not be provisioned because Railway returned: `Free plan resource provision limit exceeded. Please upgrade to provision more resources!`
 
 No deployment was triggered. No production Railway service, production variable, domain, traffic route, or database was changed.
 
 ## Remaining release gates
 
-1. Provision sufficient Railway staging capacity and reproduce the exact ATLAS build, start command, health checks, variables, and rollback path.
-2. Complete live Resend verification with an authorized API key, verified sender, and staging public URL.
-3. Run builds and contract tests for each imported application only after its security review; do not execute quarantined code.
-4. Review the four files withheld by secret-pattern screening and complete a full secret scan before considering any restoration.
-5. Complete independent security review, backup/restore acceptance, domain/TLS checks, South African legal/POPIA review, and operator/contact details.
-6. Keep production blocked until all gates pass and the owner explicitly approves a release.
+1. Explicitly approve applying migration 6 to the isolated Neon staging parent; verify ledger version 6 and `atlas_worker` grants afterward.
+2. Update the Cloudflare API and ingestion Workers to the reviewed staging source/schema and verify their health endpoints.
+3. Provision sufficient Railway staging capacity and reproduce the exact ATLAS build, start command, health checks, variables, and rollback path.
+4. Enable Cloudflare R2 in the dashboard, create a staging backup bucket, and complete a real backup/restore drill.
+5. Complete live Resend verification with an authorized API key, verified sender, and staging public URL.
+6. Run live-provider smoke tests and staging security tests, including tenant isolation, audit, SSRF/DNS pinning, request-size, timeout, redirect, rate-limit, and failure-recovery checks.
+7. Run builds and contract tests for each imported application only after its security review; do not execute quarantined code.
+8. Review the four files withheld by secret-pattern screening and complete a full secret scan before considering any restoration.
+9. Complete independent security review, domain/TLS checks, South African legal/POPIA review, and owner/operator/contact details.
+10. Keep production blocked until all gates pass and the owner explicitly approves a separate release.
 
 **Current release verdict: not production ready.** Production `main` remains unchanged. The integration and source archive remain isolated on `atlas/source-import-staging`.
