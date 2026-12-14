@@ -1,22 +1,16 @@
-# ATLAS Tigris staging object-storage runbook — 2026-12-14
+# ATLAS Backblaze B2 staging object-storage runbook — 2026-12-14
 
 ## Purpose and boundary
 
-Tigris is the phase-one S3-compatible object-storage candidate for isolated ATLAS staging after Cloudflare R2 account activation was blocked. This runbook does not authorize production storage changes, production credentials, public buckets, or deployment.
+Backblaze B2 is the preferred S3-compatible object-storage candidate for isolated ATLAS staging because the operator rejected providers that require billing details at setup. Backblaze's published signup information states that no credit card is required to sign up. Its free allowance is limited (currently 10 GB storage); usage beyond free allowances can incur charges. This is not an unlimited-free-service guarantee.
 
-Use one private staging bucket named `atlas-staging-objects`. Keep the bucket private. Do not enable public access, public custom domains, object-lock/legal-hold settings, or automatic deletion policies until separately reviewed.
+This runbook does not authorize production storage changes, production credentials, public buckets, or deployment. Production remains untouched.
 
-## Provider connection values
+## Bucket and endpoint configuration
 
-Use the canonical Tigris S3 endpoint and global signing region:
+Create one private staging bucket, for example `atlas-staging-objects`. Keep public access disabled. Use the exact S3-compatible endpoint and region displayed for that bucket in the B2 console; do not guess the region or endpoint. Use TLS.
 
-- Endpoint: `https://t3.storage.dev`
-- Region: `auto`
-- Addressing: virtual-hosted style (`forcePathStyle: false`)
-- Bucket: `atlas-staging-objects`
-- TLS: required
-
-Tigris documents S3 compatibility and the endpoint/region configuration. See https://www.tigrisdata.com/ and https://fly.io/docs/tigris/ (provider documentation).
+The worker currently uses virtual-hosted addressing (`forcePathStyle: false`). Verify that the bucket's S3 endpoint supports this addressing mode; if not, test and document a path-style configuration change in staging before adoption.
 
 ## Existing ATLAS integration discovered
 
@@ -28,44 +22,56 @@ Tigris documents S3 compatibility and the endpoint/region configuration. See htt
 - `S3_ACCESS_KEY_ID`
 - `S3_SECRET_ACCESS_KEY`
 
-The worker uploads a gzip-compressed logical snapshot, reads it back, validates the snapshot format/schema and required table arrays, records the backup outcome, lists backup objects, and applies a 30-day age-based cleanup. This is not yet a completed backup/restore drill.
+The worker uploads a gzip-compressed logical snapshot, reads it back, validates snapshot format/schema and required table arrays, records the backup outcome, lists backup objects, and applies a 30-day age-based cleanup. This is not yet a completed backup/restore drill.
 
 ### Dependency blocker
 
-The worker dynamically imports `@aws-sdk/client-s3`, but the repository's current `package.json` and `bun.lock` do not declare that package. A clean reproducible build must add the dependency and regenerate the lockfile using the repository's pinned Bun toolchain before this backup path can be considered deployable. Do not work around this by committing generated binaries or hand-editing an unverifiable lockfile.
+The worker dynamically imports `@aws-sdk/client-s3`, but the repository's `package.json` and `bun.lock` do not declare that package. A clean reproducible build must add the dependency and regenerate the lockfile using the repository's pinned Bun 1.4.4 toolchain. Do not work around this by committing generated binaries or hand-editing an unverifiable lockfile. The current reproducibility test explicitly verifies the dependency graph and must be extended to cover the S3 SDK.
 
-### Encryption compatibility blocker
+### B2 encryption compatibility blocker
 
-The current worker sends `ServerSideEncryption: "AES256"` on PutObject. Verify that Tigris accepts this request before relying on the path. Tigris-managed encryption at rest and application-level encryption are separate controls; do not silently remove or assume support for the header. If unsupported, document the provider behavior and implement an approved application-side envelope-encryption design before storing sensitive backup content.
+The current worker sends `ServerSideEncryption: "AES256"` on PutObject. Verify this exact request against the B2 S3-compatible API before relying on it. B2 documents server-side encryption at rest; do not assume that every AWS S3 encryption header has identical compatibility. Do not silently remove the header. If the request is unsupported, document the provider behavior and approve a secure alternative before storing sensitive backup content.
 
-## Secret handling
+## Secret handling — critical
 
-Create a dedicated staging-only access key in the Tigris console and scope it to the staging bucket and only the operations the worker requires: object put, get, list and delete. Do not reuse a personal or production key. Do not paste either credential into chat, issues, pull requests, source files, build logs or screenshots.
+A Master Application Key has account-wide capabilities and must never be used by ATLAS. A master key that has been pasted into a chat or otherwise exposed must be rotated/revoked immediately in the B2 console.
 
-Store the five runtime values in the staging service's secret manager only. Never configure these values on the Railway production project or production services. The access key ID is also treated as sensitive configuration.
+Create a dedicated Application Key for ATLAS staging only:
+- Restrict it to the single staging bucket.
+- Grant only the minimum object capabilities required by the worker (read, write, list; delete only if retention cleanup is enabled and tested).
+- Use a narrow name prefix such as `atlas/` if supported by the B2 console.
+- Do not grant bucket administration, key administration, governance bypass, or account-wide listing.
+- Store the key ID and application key only in the isolated staging service's secret manager. Never paste credentials into chat, issues, pull requests, source files, build logs or screenshots.
+
+The secret value is displayed only once. Keep it private. Do not configure these values on the Railway production project or production services.
 
 ## Required validation before closing the storage gate
 
 1. Confirm the bucket exists and remains private.
-2. Confirm the access key is scoped to this bucket and the required operations only.
-3. Add `@aws-sdk/client-s3` through the pinned Bun package workflow and commit the regenerated lockfile.
-4. Run a clean frozen-lockfile install and the repository test suite.
-5. From the isolated staging worker, perform a uniquely named test object upload, read-back, byte-for-byte or SHA-256 verification, list, and delete.
-6. Verify a second bucket cannot be read or modified with this key.
-7. Verify the existing gzip backup round-trip and inspect the backup outcome record.
-8. Perform a separate restore drill into a disposable staging database and verify row counts/integrity; a successful upload/read-back alone is not a restore drill.
-9. Verify logs do not contain credentials, signed URLs or backup contents.
-10. Record timestamps, object keys, checksums, test results and redacted configuration as release evidence.
+2. Confirm the exact regional S3 endpoint and signing region from the B2 console.
+3. Confirm the Application Key is scoped to the staging bucket and required object operations only.
+4. Add `@aws-sdk/client-s3` through the pinned Bun package workflow and commit the regenerated lockfile.
+5. Run a clean frozen-lockfile install and the repository test suite.
+6. From the isolated staging worker, perform a uniquely named test object upload, read-back, byte-for-byte or SHA-256 verification, list, and delete.
+7. Verify the key cannot read or modify another bucket.
+8. Verify the AES256 PutObject header behavior against B2; record the result.
+9. Verify the existing gzip backup round-trip and inspect the backup outcome record.
+10. Perform a separate restore drill into a disposable staging database and verify row counts/integrity; upload/read-back alone is not a restore drill.
+11. Verify logs do not contain credentials, signed URLs or backup contents.
+12. Record timestamps, object keys, checksums, test results and redacted configuration as release evidence.
 
 Do not mark storage ready until all applicable checks pass.
 
 ## Current status
 
-- Tigris account sign-in: operator reports connected.
-- Bucket creation: awaiting operator confirmation; the supplied console view shows the create-bucket action but no created bucket.
-- Staging access key: not yet confirmed.
+- B2 account console: operator reports access.
+- Master Application Key: exposed in chat; rotate/revoke before further use. Do not reuse it.
+- Dedicated staging Application Key: not yet confirmed.
+- Staging bucket: not yet confirmed.
+- Exact regional endpoint/signing region: not yet confirmed.
 - ATLAS staging secrets: not configured or verified.
-- SDK dependency/lockfile: missing from current repository manifest/lockfile.
-- Tigris upload/read-back: not tested.
+- S3 SDK dependency/lockfile: missing from current repository manifest/lockfile.
+- B2 upload/read-back: not tested.
+- Encryption header compatibility: not tested.
 - Restore drill: not performed.
 - Production: unchanged; no production credentials or storage resources created.
