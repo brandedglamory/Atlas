@@ -83,14 +83,10 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
   const rolledBackRole = await db.unsafe("SELECT 1 FROM pg_roles WHERE rolname = 'omnis_validation_circleci_exchange'");
   assert.equal(rolledBackRole.length, 0);
 
-  await db.unsafe("ALTER TABLE omnis.tenant_circleci_pipeline_dispatch ADD COLUMN principal_id UUID");
-  await db.unsafe("LOCK TABLE omnis.tenant_circleci_pipeline_dispatch IN ACCESS EXCLUSIVE MODE");
-  // The pre-existing migration-032 transition trigger rejects same-state
-  // metadata updates, so a reviewed principal backfill must disable only that
-  // trigger under the exclusive maintenance lock, then re-enable it immediately.
-  await db.unsafe("ALTER TABLE omnis.tenant_circleci_pipeline_dispatch DISABLE TRIGGER tenant_circleci_pipeline_dispatch_transition");
-  await db.unsafe("UPDATE omnis.tenant_circleci_pipeline_dispatch SET principal_id = '88888888-8888-4888-8888-888888888888' WHERE attempt_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'");
-  await db.unsafe("ALTER TABLE omnis.tenant_circleci_pipeline_dispatch ENABLE TRIGGER tenant_circleci_pipeline_dispatch_transition");
+  await db.unsafe("CREATE TEMP TABLE omnis_circleci_principal_backfill (tenant_id UUID NOT NULL, attempt_id UUID NOT NULL, principal_id UUID NOT NULL, PRIMARY KEY (tenant_id, attempt_id))");
+  await db.unsafe("INSERT INTO pg_temp.omnis_circleci_principal_backfill (tenant_id, attempt_id, principal_id) VALUES ('77777777-7777-4777-8777-777777777777', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '88888888-8888-4888-8888-888888888888')");
+  const reconciliationRunbook = await readFile(new URL("../scripts/omnis-migration-042-reconcile.sql", import.meta.url), "utf8");
+  await db.unsafe(reconciliationRunbook);
   await db.unsafe(migration042);
 
   const reconciled = await db.unsafe("SELECT principal_id FROM omnis.tenant_circleci_pipeline_dispatch WHERE attempt_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'");
