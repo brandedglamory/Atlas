@@ -88,6 +88,7 @@ let ok=0,failed=(usgsCheck.ok?0:1)+(eonetCheck.ok?0:1)+watchlistFailures+agentJo
 for(const m of monitors){try{const target=await validateMonitorTarget(m.url),t=Date.now(),r=await requestPinned(target,{timeoutMs:8000,maxResponseBytes:1024*1024,headers:{"User-Agent":"ATLAS-Authorized-Endpoint-Monitor/1.0","Accept":"*/*"}}),latency=Date.now()-t,healthy=r.statusCode>=200&&r.statusCode<300;await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,status_code,ok,latency_ms,detail) VALUES($1,$2,$3,$4,$5)",[m.id,r.statusCode,healthy,latency,healthy?"HTTP "+r.statusCode:"Unexpected HTTP "+r.statusCode]);if(healthy)ok++;else failed++}catch(e){await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,false,$2)",[m.id,String(e).slice(0,300)]);failed++}}
 let backupResult=Bun.env.ATLAS_TEST_MODE==="true"?{status:"skipped",reason:"Test mode"}:{status:"failed",error:"Backup bucket credentials are not configured"};
 if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun.env.S3_ACCESS_KEY_ID&&Bun.env.S3_SECRET_ACCESS_KEY){
+ let s3Client;
  try{
   const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectVersionsCommand,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
   const last=await sql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
@@ -96,16 +97,16 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun
    const snapshot=await sql.begin(async tx=>{await tx.unsafe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");const data={};for(const table of tables)data[table]=await tx.unsafe("SELECT * FROM "+table);return {format:"ATLAS-DB-JSON-SNAPSHOT",schemaVersion:1,createdAt:new Date().toISOString(),tables:data}});
    const payload=gzipSync(Buffer.from(JSON.stringify(snapshot)));
    const key="atlas/db/"+new Date().toISOString().replace(/[:.]/g,"-")+".json.gz";
-   const client=new S3Client({region:Bun.env.S3_REGION||"auto",endpoint:Bun.env.S3_ENDPOINT,forcePathStyle:false,credentials:{accessKeyId:Bun.env.S3_ACCESS_KEY_ID,secretAccessKey:Bun.env.S3_SECRET_ACCESS_KEY}});
-   await client.send(new PutObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key,Body:payload,ContentType:"application/gzip",ServerSideEncryption:"AES256"}));
-   const stored=await client.send(new GetObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key}));const roundTrip=Buffer.from(await stored.Body.transformToByteArray());const verified=JSON.parse(gunzipSync(roundTrip).toString("utf8"));if(verified.format!=="ATLAS-DB-JSON-SNAPSHOT"||verified.schemaVersion!==1||!verified.tables||tables.some(name=>!Array.isArray(verified.tables[name])))throw Error("Backup round-trip verification failed");
+   s3Client=new S3Client({region:Bun.env.S3_REGION||"auto",endpoint:Bun.env.S3_ENDPOINT,forcePathStyle:false,credentials:{accessKeyId:Bun.env.S3_ACCESS_KEY_ID,secretAccessKey:Bun.env.S3_SECRET_ACCESS_KEY}});
+   await s3Client.send(new PutObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key,Body:payload,ContentType:"application/gzip",ServerSideEncryption:"AES256"}));
+   const stored=await s3Client.send(new GetObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key}));const roundTrip=Buffer.from(await stored.Body.transformToByteArray());const verified=JSON.parse(gunzipSync(roundTrip).toString("utf8"));if(verified.format!=="ATLAS-DB-JSON-SNAPSHOT"||verified.schemaVersion!==1||!verified.tables||tables.some(name=>!Array.isArray(verified.tables[name])))throw Error("Backup round-trip verification failed");
    await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,$2,'success',$3)",[key,payload.byteLength,"Logical JSON snapshot; gzip; server-side AES256"]);
    backupResult={status:"success",key,bytes:payload.byteLength};
-   const retention=await pruneExpiredObjectVersions({client,bucket:Bun.env.S3_BUCKET,prefix:"atlas/db/",ListObjectVersionsCommand,DeleteObjectsCommand,retentionDays:30});
+   const retention=await pruneExpiredObjectVersions({client:s3Client,bucket:Bun.env.S3_BUCKET,prefix:"atlas/db/",ListObjectVersionsCommand,DeleteObjectsCommand,retentionDays:30});
    backupResult={status:"success",key,bytes:payload.byteLength,retention};
-   await client.destroy();
   }else backupResult={status:"skipped",reason:"Daily backup is not due"};
  }catch(err){const errorCode=safeBackupErrorCode(err);backupResult={status:"failed",error:errorCode};await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),"Backup failed: "+errorCode])}
+ finally{if(s3Client){try{await s3Client.destroy()}catch{console.log("ATLAS backup S3 client cleanup failed")}}}
 }
 failed=countBackupFailure(failed,backupResult);
 if(backupResult.status==="failed"&&backupResult.error==="Backup bucket credentials are not configured"){
