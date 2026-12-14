@@ -34,7 +34,7 @@ The current worker sends `ServerSideEncryption: "AES256"` on PutObject. Verify t
 
 ## Secret handling — critical
 
-A Master Application Key has account-wide capabilities and must never be used by ATLAS. A master key that has been pasted into a chat or otherwise exposed must be rotated/revoked immediately in the B2 console.
+A Master Application Key has account-wide capabilities and must never be used by ATLAS. The operator confirms the previously exposed Master Application Key has been rotated. Never reuse the exposed key.
 
 Create a dedicated Application Key for ATLAS staging only:
 - Restrict it to the single staging bucket.
@@ -65,7 +65,7 @@ Do not mark storage ready until all applicable checks pass.
 ## Current status
 
 - B2 account console: operator reports access.
-- Master Application Key: exposed in chat; rotate/revoke before further use. Do not reuse it.
+- Master Application Key: operator confirms the exposed key has been rotated. Do not reuse the exposed key.
 - Dedicated staging Application Key: operator confirms created and restricted; scope/capabilities have not been independently verified. Do not infer key scope from the presence of the environment variable.
 - Staging bucket: operator confirms created; private ACL/configuration has not been independently verified.
 - Operator supplied endpoint: `https://s3.us-east-005.backblazeb2.com`; signing region: `us-east-005` (operator supplied endpoint; confirm against bucket details before use).
