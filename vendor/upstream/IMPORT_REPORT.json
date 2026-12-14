@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "status": "source_snapshot_archived_not_executed",
+  "sources": [
+    {
+      "repository": "Leonydis138/all-projects",
+      "commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "role": "canonical_catalog_and_current_source"
+    },
+    {
+      "repository": "Leonydis137/all-projects",
+      "commit": "a240464814c948ef19602cf78ea6f049b184e354",
+      "role": "historical_reference_and_vantage_sentinel"
+    }
+  ],
+  "projects": [
+    {
+      "id": "omnis-platform",
+      "archive_group": "projects",
+      "files_copied": 222,
+      "files_excluded": 16,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "vantage-ars",
+      "archive_group": "quarantine",
+      "files_copied": 481,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "omnigpt-web",
+      "archive_group": "projects",
+      "files_copied": 26,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "quantum-flow-os",
+      "archive_group": "quarantine",
+      "files_copied": 386,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "neural-sovereign",
+      "archive_group": "quarantine",
+      "files_copied": 44,
+      "files_excluded": 1,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "project-genesis",
+      "archive_group": "quarantine",
+      "files_copied": 43,
+      "files_excluded": 1,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "codeevolve-ai",
+      "archive_group": "quarantine",
+      "files_copied": 95,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "titan-omega",
+      "archive_group": "projects",
+      "files_copied": 2,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "omnis-command",
+      "archive_group": "projects",
+      "files_copied": 4,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "sa-threads",
+      "archive_group": "quarantine",
+      "files_copied": 11,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "hybrid-sat-solver-portal",
+      "archive_group": "quarantine",
+      "files_copied": 18,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "site-mirror-studio",
+      "archive_group": "quarantine",
+      "files_copied": 2913,
+      "files_excluded": 4,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "portfolio",
+      "archive_group": "projects",
+      "files_copied": 4,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "jacobsbay-site",
+      "archive_group": "projects",
+      "files_copied": 256,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "synapse-os",
+      "archive_group": "projects",
+      "files_copied": 39,
+      "files_excluded": 1,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "chatgpt-android-os",
+      "archive_group": "quarantine",
+      "files_copied": 13,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "omnigpt-mobile",
+      "archive_group": "quarantine",
+      "files_copied": 4,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "covenant",
+      "archive_group": "quarantine",
+      "files_copied": 198,
+      "files_excluded": 1,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "autonomous-ai",
+      "archive_group": "quarantine",
+      "files_copied": 18,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "aeon-engine",
+      "archive_group": "projects",
+      "files_copied": 13,
+      "files_excluded": 1,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "codegenie",
+      "archive_group": "quarantine",
+      "files_copied": 11,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "gcd-pvsnp",
+      "archive_group": "quarantine",
+      "files_copied": 11,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "circuit-lower-bounds",
+      "archive_group": "projects",
+      "files_copied": 56,
+      "files_excluded": 1,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "uuma",
+      "archive_group": "quarantine",
+      "files_copied": 63,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "omgithub",
+      "archive_group": "quarantine",
+      "files_copied": 102,
+      "files_excluded": 3,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "self-improving-code-analyzer",
+      "archive_group": "quarantine",
+      "files_copied": 6,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    },
+    {
+      "id": "discussion-bot",
+      "archive_group": "projects",
+      "files_copied": 7,
+      "files_excluded": 0,
+      "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "status": "archived_not_executed"
+    }
+  ],
+  "totals": {
+    "files_copied": 5046,
+    "files_excluded": 29,
+    "missing_sources": 0
+  }
+}

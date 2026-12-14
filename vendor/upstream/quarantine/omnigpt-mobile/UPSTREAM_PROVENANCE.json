@@ -1,0 +1,11 @@
+{
+  "project_id": "omnigpt-mobile",
+  "source_repository": "Leonydis138/all-projects",
+  "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+  "source_path": "apps/mobile/omnigpt-mobile",
+  "disposition": "not_reviewed_source_incomplete",
+  "archive_group": "quarantine",
+  "execution_enabled": false,
+  "deployment_enabled": false,
+  "secrets_imported": false
+}

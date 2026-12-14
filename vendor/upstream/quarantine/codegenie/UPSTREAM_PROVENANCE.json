@@ -1,0 +1,11 @@
+{
+  "project_id": "codegenie",
+  "source_repository": "Leonydis138/all-projects",
+  "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+  "source_path": "services/codegenie",
+  "disposition": "blocked_execution_and_startup_side_effects",
+  "archive_group": "quarantine",
+  "execution_enabled": false,
+  "deployment_enabled": false,
+  "secrets_imported": false
+}
