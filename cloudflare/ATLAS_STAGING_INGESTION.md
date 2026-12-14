@@ -1,6 +1,6 @@
 # ATLAS isolated staging knowledge ingestion
 
-This is a separate Worker. It does not reuse the production monitor worker or its `DATABASE_URL`. It binds only to the existing isolated staging Hyperdrive configuration and refuses to run unless the database identity is `atlas_worker`, database is `atlas_staging`, schema is v5, and the role has the required INSERT grants.
+This is a separate Worker. It does not reuse the production monitor worker or its `DATABASE_URL`. It binds only to the existing isolated staging Hyperdrive configuration and refuses to run unless the database identity is `atlas_worker`, database is `atlas_staging`, schema is at the latest source migration version, and the role has the required INSERT grants.
 
 ## Behaviour
 
