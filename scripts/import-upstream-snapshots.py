@@ -20,7 +20,7 @@ SOURCE_ROOTS = {
     "Leonydis137/all-projects": Path(os.environ["SOURCE_137_PATH"]).resolve(),
 }
 TARGET_ROOT = ROOT / "vendor/upstream"
-IMPORTER_VERSION = 3
+IMPORTER_VERSION = 4
 SECRET_PATTERNS = (
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
     re.compile(rb"(?i)\bsk-[A-Za-z0-9_-]{24,}"),
@@ -35,7 +35,10 @@ EXCLUDED_PATTERNS = (
     ".npmrc", ".pypirc", "*.sqlite", "*.sqlite3", "*.db", ".DS_Store",
 )
 
-def excluded(rel: Path) -> bool:
+def excluded(rel: Path, allowlisted_paths: set[str] | None = None) -> bool:
+    # Exact-path exceptions override filename deny-patterns, never content secret scanning.
+    if rel.as_posix() in (allowlisted_paths or set()):
+        return False
     if any(part in EXCLUDED_DIRS for part in rel.parts):
         return True
     return any(fnmatch.fnmatch(part.lower(), pattern.lower()) for part in rel.parts for pattern in EXCLUDED_PATTERNS)
@@ -81,6 +84,7 @@ def main() -> None:
             report["projects"].append({"id": project["id"], "status": "source_path_missing"})
             continue
 
+        allowlisted_paths = set(policy.get("allowlisted_files", {}).get(project["id"], {}).keys())
         disposition = project.get("disposition", "unreviewed")
         quarantined = any(marker in disposition for marker in policy["quarantined_status_markers"])
         group = "quarantine" if quarantined else "projects"
@@ -131,12 +135,12 @@ def main() -> None:
                 name for name in dirs
                 if name not in EXCLUDED_DIRS
                 and not (current_path / name).is_symlink()
-                and not excluded(rel_dir / name)
+                and not excluded(rel_dir / name, allowlisted_paths)
             ]
             for name in files:
                 src = current_path / name
                 rel = src.relative_to(source_dir)
-                if src.is_symlink() or not src.is_file() or excluded(rel):
+                if src.is_symlink() or not src.is_file() or excluded(rel, allowlisted_paths):
                     skipped += 1
                     continue
                 if secret_candidate(src):
