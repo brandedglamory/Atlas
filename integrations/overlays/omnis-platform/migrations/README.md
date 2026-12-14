@@ -1,0 +1,29 @@
+# ATLAS OMNIS migration overlay
+
+Pinned upstream snapshot: `Leonydis138/all-projects@fdc48f091284fdd61394f3a1556511d73a31c0be`
+
+This directory contains ATLAS-owned remediation only. The upstream archive under `vendor/upstream/projects/omnis-platform` remains unchanged.
+
+## Required order
+
+1. Review and apply upstream migrations `001` through `042` in numeric order to a **new disposable PostgreSQL database** only.
+2. Apply ATLAS overlay migration `043_circleci_dispatch_transition_guard.sql` immediately after upstream migration 042.
+3. Run the full OMNIS migration, RLS, role, tenant-isolation, and CircleCI state-transition test suite against that disposable database.
+4. Record the exact database image/version, migration ledger, role memberships, object ownership, grants, policies, trigger definitions, test output, and rollback evidence.
+
+The upstream README's ordered migration list and example commands do not consistently enumerate migration 042. Do not use that README alone as the migration manifest: enumerate the pinned `migrations/*.sql` files and reconcile all 42 upstream files before applying anything.
+
+## Migration 042 preconditions
+
+- Migration 042 creates `omnis_validation_circleci_exchange` and `omnis_validation_circleci_exchange_login`; it refuses to adopt pre-existing role names. Audit collisions rather than dropping or reusing roles automatically.
+- Every existing `tenant_circleci_pipeline_dispatch` row must already have a reconciled `principal_id`; otherwise migration 042 aborts.
+- The migration owner must satisfy the upstream SECURITY DEFINER/RLS requirements documented in the upstream migration README, including BYPASSRLS where required. Keep this owner separate from all runtime identities.
+- Runtime CircleCI exchange identities must remain non-superuser, NOCREATEDB, NOCREATEROLE, NOBYPASSRLS, and limited to the explicitly granted capability functions. Do not grant direct dispatch or tenant-table access.
+
+## Why overlay 043 exists
+
+The pinned upstream migration 042 defines `omnis.enforce_circleci_pipeline_dispatch_transition()` but does not attach it to the dispatch table. Without a trigger, its immutable-field and allowed-state-transition checks do not execute. Overlay 043 attaches the function as a `BEFORE UPDATE` trigger and fails closed if prerequisites are missing or a conflicting trigger exists.
+
+## Explicit non-actions
+
+These files are not a deployment instruction. No OMNIS migration or overlay has been executed by ATLAS. Do not use production DSNs, upstream production credentials, shared roles, or production data. Do not start OMNIS workers, schedulers, CircleCI exchanges, inference, or other autonomous processes until issue [#43](https://github.com/brandedglamory/Atlas/issues/43) is closed with reproducible evidence and separate staging approval.
