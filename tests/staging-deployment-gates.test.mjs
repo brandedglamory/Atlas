@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const apiPath = "../.github/workflows/atlas-free-staging-api.yml";
+const ingestPath = "../.github/workflows/atlas-staging-ingest-deploy.yml";
+
+test("staging API deployment is manual, confirmation-gated, and schema-6 verified", async () => {
+  const workflow = await readFile(new URL(apiPath, import.meta.url), "utf8");
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /confirm_deploy:[\s\S]*required: true[\s\S]*type: boolean[\s\S]*default: false/);
+  assert.match(workflow, /if: \$\{\{ inputs\.confirm_deploy == true \}\}/);
+  assert.match(workflow, /environment: test/);
+  assert.match(workflow, /permissions:\s+contents: read/);
+  assert.match(workflow, /atlas-api-staging\.brandedglamory-atlas\.workers\.dev/);
+  assert.match(workflow, /\.environment == "staging" and \.schemaVersion == 6/);
+  assert.doesNotMatch(workflow, /atlas-command-centre-production|workers\.dev\/api\/system\/health.*production/i);
+});
+
+test("staging ingestion deployment is manual, token-gated, and tests unauthorized writes", async () => {
+  const workflow = await readFile(new URL(ingestPath, import.meta.url), "utf8");
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /confirm_deploy:[\s\S]*required: true[\s\S]*type: boolean[\s\S]*default: false/);
+  assert.match(workflow, /if: \$\{\{ inputs\.confirm_deploy == true \}\}/);
+  assert.match(workflow, /environment: test/);
+  assert.match(workflow, /ATLAS_INGEST_TOKEN/);
+  assert.match(workflow, /ATLAS_INGEST_TOKEN must be at least 32 characters/);
+  assert.match(workflow, /atlas-staging-ingest\.brandedglamory-atlas\.workers\.dev/);
+  assert.match(workflow, /Expected unauthenticated POST \/run to return 401/);
+  assert.doesNotMatch(workflow, /atlas-command-centre-production|vantage-ars\.co\.za/i);
+});
