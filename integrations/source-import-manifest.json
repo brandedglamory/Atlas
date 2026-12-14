@@ -217,6 +217,12 @@
       "source_repository": "Leonydis138/all-projects",
       "source_path": "services/streamlit/discussion-bot",
       "disposition": "tutorial_only"
+    },
+    {
+      "id": "vantage-sentinel",
+      "source_repository": "Leonydis137/all-projects",
+      "source_path": "apps/edge/vantage-sentinel",
+      "disposition": "blocked_production_coupling_and_public_data"
     }
   ]
 }
