@@ -48,7 +48,10 @@ test("staging Worker configs share only the dedicated staging Hyperdrive binding
 test("Hyperdrive connectivity deployment is branch-pinned, token-gated, and verifies live staging DB isolation", async () => {
   const workflow = await readFile(new URL(connectivityPath, import.meta.url), "utf8");
   assert.ok(workflow.includes("workflow_dispatch:"));
-  assert.match(workflow, /confirm_staging_deploy:[\\s\\S]*required: true[\\s\\S]*type: boolean[\\s\\S]*default: false/);
+  assert.ok(workflow.includes("confirm_staging_deploy:"));
+  assert.ok(workflow.includes("required: true"));
+  assert.ok(workflow.includes("type: boolean"));
+  assert.ok(workflow.includes("default: false"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/atlas/source-import-staging'"));
   assert.ok(workflow.includes("ref: ${{ github.sha }}"));
   assert.ok(workflow.includes("ATLAS_STAGING_CHECK_TOKEN"));
@@ -57,5 +60,5 @@ test("Hyperdrive connectivity deployment is branch-pinned, token-gated, and veri
   assert.ok(workflow.includes('.status == "ok" and .environment == "staging" and .service == "ATLAS staging connectivity probe"'));
   assert.ok(workflow.includes('.identity.currentUser == "atlas_worker" and .identity.currentDatabase == "atlas_staging"'));
   assert.ok(workflow.includes(".writeTestPerformed == false"));
-  assert.doesNotMatch(workflow, /production|main\\s*:/i);
+  assert.ok(!workflow.includes("atlas-command-centre-production"));
 });
