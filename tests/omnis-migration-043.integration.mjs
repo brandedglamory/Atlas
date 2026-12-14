@@ -3,7 +3,18 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 
-const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
+// This test drops and recreates the omnis schema. Refuse to connect unless
+// the caller explicitly supplies the local, disposable CI database.
+const disposableDatabaseUrl = process.env.OMNIS_DISPOSABLE_DATABASE_URL;
+if (!disposableDatabaseUrl) {
+  throw new Error("OMNIS_DISPOSABLE_DATABASE_URL is required; refusing to use a general DATABASE_URL");
+}
+const parsedDatabaseUrl = new URL(disposableDatabaseUrl);
+const databaseName = decodeURIComponent(parsedDatabaseUrl.pathname.replace(/^\\//, ""));
+if (!["localhost", "127.0.0.1", "::1"].includes(parsedDatabaseUrl.hostname) || databaseName !== "atlas_test") {
+  throw new Error("Refusing destructive OMNIS overlay test: expected local disposable database atlas_test");
+}
+const sql = postgres(disposableDatabaseUrl, { max: 1, onnotice: () => {} });
 after(async () => { await sql.end({ timeout: 5 }); });
 
 test("ATLAS overlay 043 attaches and enforces the migration-042 transition guard", async () => {
