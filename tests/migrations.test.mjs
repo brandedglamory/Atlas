@@ -78,6 +78,8 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(registrations, /CREATE TABLE IF NOT EXISTS integration_registrations/);
   assert.match(registrations, /UNIQUE\(user_id,service_id,environment\)/);
   assert.match(registrations, /integration_registrations_status_created_idx/);
+  assert.match(registrations, /status='submitted' AND reviewer_user_id IS NULL AND reviewed_at IS NULL/);
+  assert.match(registrations, /reviewer_user_id <> user_id/);
 });
 
 test("embedded executable migrations match the reviewed SQL files", async () => {
