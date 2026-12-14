@@ -41,8 +41,8 @@
     {
       "id": "quantum-flow-os",
       "archive_group": "quarantine",
-      "files_copied": 386,
-      "files_excluded": 0,
+      "files_copied": 384,
+      "files_excluded": 2,
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -229,11 +229,20 @@
       "files_excluded": 0,
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
+    },
+    {
+      "id": "vantage-sentinel",
+      "archive_group": "quarantine",
+      "files_copied": 10,
+      "files_excluded": 0,
+      "source_commit": "a240464814c948ef19602cf78ea6f049b184e354",
+      "status": "archived_not_executed"
     }
   ],
   "totals": {
-    "files_copied": 5046,
-    "files_excluded": 29,
+    "files_copied": 5054,
+    "files_excluded": 31,
+    "secret_candidates_excluded": 0,
     "missing_sources": 0
   }
 }
