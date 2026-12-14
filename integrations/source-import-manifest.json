@@ -48,7 +48,8 @@
     ],
     "allowlisted_files": {
       "omnis-platform": {
-        "migrations/009_tenant_bound_credentials.sql": "Reviewed migration SQL from the pinned source commit; filename matched the broad credential deny-pattern, but file content contains no credential values or secrets."
+        "migrations/009_tenant_bound_credentials.sql": "Reviewed migration SQL from the pinned source commit; filename matched the broad credential deny-pattern, but file content contains no credential values or secrets.",
+        "migrations/038_worker_credential_replay_protection.sql": "Reviewed migration SQL from the pinned source commit; filename matched the broad credential deny-pattern, but file content stores only token UUID/expiry and contains no bearer credentials or secrets."
       }
     }
   },
