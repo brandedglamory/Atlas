@@ -113,11 +113,13 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "conditional_candidate_pending_contract_tests",
+        "status": "conditional_candidate_origin_pinned_pending_contract_tests",
         "execution_enabled": false,
         "publicly_exposed": false,
-        "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "review_document": "docs/OMNIGPT_WEB_INTEGRATION_REVIEW.md",
+        "disposition_recorded_at": "2026-12-13",
+        "integration_copy_path": "apps/web/omnigpt-web",
+        "origin_allowlist_required": true
       },
       "atlas_import": {
         "status": "archived_inert",
