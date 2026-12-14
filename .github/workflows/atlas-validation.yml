@@ -41,7 +41,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Test OMNIS OpenRouter egress policy overlay
+      - name: Test OMNIS egress and static-app security overlays
         run: python -m unittest tests/test_omnis_openrouter_policy.py tests/test_static_app_security.py
       - name: Audit isolated OmniGPT web dependencies without running package scripts
         run: |
