@@ -11,7 +11,7 @@ test("TITAN Ω remains a static local workspace with execution disabled", async 
   assert.ok(runHandler, "the code editor Run handler must remain present");
   assert.match(runHandler[0], /Execution disabled/);
   assert.doesNotMatch(runHandler[0], /new Function|\beval\s*\(|\bFunction\s*\(/);
-  assert.doesNotMatch(html, /\bfetch\s*\(|\bWebSocket\b|\bXMLHttpRequest\b/);
+  assert.doesNotMatch(html, /\bfetch\s*\(|\bWebSocket\b|\bXMLHttpRequest\b|\bEventSource\b|\bsendBeacon\b|\bimportScripts\b|\bSharedWorker\b|\bnew Worker\b|navigator\.serviceWorker|document\.cookie|<iframe/i);
 });
 
 test("TITAN Ω renders terminal user input as escaped text", async () => {
