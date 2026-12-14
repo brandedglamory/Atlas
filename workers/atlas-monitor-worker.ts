@@ -114,7 +114,7 @@ if(backupResult.status==="failed"&&backupResult.error==="Backup bucket credentia
  await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["unconfigured-"+Date.now(),backupResult.error]);
 }
 const appBase=Bun.env.RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL;
-const candidates=[appBase].filter(Boolean);
+const candidates=[appBase].filter(Boolean).filter(candidate=>{try{const candidateUrl=new URL(candidate.startsWith("http://")||candidate.startsWith("https://")?candidate:"http://"+candidate);if(Bun.env.ATLAS_ENV==="staging"){const expectedHost=String(Bun.env.ATLAS_STAGING_ORIGIN_HOST||"").trim().toLowerCase();return candidateUrl.protocol==="https:"&&Boolean(expectedHost)&&candidateUrl.hostname.toLowerCase()===expectedHost;}return true}catch{return false}});
 let selfStatus="unavailable",selfDetail="No candidate URL";
 for(const candidate of candidates){try{const base=candidate.startsWith("http://")||candidate.startsWith("https://")?candidate:"http://"+candidate;const t=Date.now(),response=await fetch(new URL("/healthz",base),{signal:AbortSignal.timeout(8000)});selfStatus=response.ok?"healthy":"unhealthy";selfDetail="HTTP "+response.status+" via "+new URL(base).host;await sql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES('atlas_self',$1,$2,$3)",[response.ok,Date.now()-t,selfDetail]);if(response.ok)break}catch(err){selfDetail=String(err)}}
 if(selfStatus!=="healthy"){failed++;console.log("ATLAS self-check: "+selfDetail)}
