@@ -82,3 +82,15 @@ No production Railway service, production variable, domain, traffic route, or da
 11. Keep production blocked until all gates pass and the owner explicitly approves a separate release.
 
 **Current release verdict: not production ready.** Production `main` remains unchanged. The integration and source archive remain isolated on `atlas/source-import-staging`.
+
+## Latest registration-hardening verification
+
+After the migration-6 review-state constraints and their SQL-parity tests were added, PR head `c4f12aa4eb42833491720b63f88710022cf2f65c` completed GitHub Actions run [49186331783](https://github.com/brandedglamory/Atlas/actions/runs/49186331783) successfully on 2026-12-14:
+
+- Ingestion/infrastructure validation: passed.
+- Mobile dependency, type and staging API contract validation: passed.
+- Application integration against disposable PostgreSQL and a local email stub: passed.
+
+The registration table now also enforces consistent submitted/reviewed metadata and prevents the submitter from being the recorded reviewer. The executable migration and reviewed SQL file are kept in parity, with regression assertions in `tests/migrations.test.mjs`.
+
+This is a CI result for the ATLAS integration branch, not approval to deploy the Worker or promote the PR. The staging API/ingestion Worker deployment, R2 backup and restore drill, Railway app runtime, live-provider checks, and upstream OMNIS remediation remain separate release gates.
