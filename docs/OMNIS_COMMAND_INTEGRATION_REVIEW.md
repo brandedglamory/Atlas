@@ -43,3 +43,9 @@ The allowlist must be injected by the ATLAS host after an operator approves the 
 
 No upstream code was executed. No OMNIS API was contacted. No tenant credential, provider key, production database or worker was used. No public deployment or production change was made.
 The static security-contract tests passed in CI run [49191959733](https://github.com/brandedglamory/Atlas/actions/runs/49191959733) as part of the deterministic validation job. The disposable PostgreSQL integration and full run remain separate gates; no browser session or live OMNIS endpoint was exercised.
+
+## OMNIS static gateway finding
+
+The pinned API has an explicit `/sites/omnis-command/` route that serves a bundled `STATIC/omnis-command.html` file before the generic `StaticFiles` mounts. That route can shadow the maintained `apps/web/omnis-command/index.html` copy. The ATLAS overlay `patches/0002-secure-static-operator-gateway.patch` replaces it with a route that serves the maintained copy, serves TITAN Ω through the same protected path, injects `self` into the command origin allowlist, computes CSP SHA-256 hashes for inline scripts, blocks inline event handlers/external scripts, sets restrictive security headers, and redirects direct `index.html` requests to the protected routes.
+
+The overlay is prepared and tested for patch applicability; it is not applied to a live OMNIS service. The static pages default to same-origin API access only. External API origins remain blocked until a separate explicit host/CSP allowlist is reviewed.
