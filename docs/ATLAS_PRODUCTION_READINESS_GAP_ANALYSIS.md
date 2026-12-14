@@ -1,36 +1,38 @@
 # ATLAS production readiness gap analysis
 
 **Current verdict: NOT PRODUCTION READY.**  
-**Code branch:** `integration/all-projects-omniss-staging`  
-**Production branch:** `main` remains unchanged.  
-**Latest non-deploying validation:** [49181863536](https://github.com/brandedglamory/Atlas/actions/runs/49181863536) for project-disposition enforcement; [49181573427](https://github.com/brandedglamory/Atlas/actions/runs/49181573427) for bounded live-source responses.
+**Current integration candidate:** `atlas/source-import-staging` (PR #54)  
+**Production branch:** `main` remains unchanged at `816dff7cd85efda0512216edbd578bc24e07d0d7`.  
+**Latest non-deploying validation:** [49185318143](https://github.com/brandedglamory/Atlas/actions/runs/49185318143) passed on PR head `8f5e92c9fc45a69bdbe200a00f04ab091b04b1eb`.
 
 ## Verified engineering progress
 
 - 102 Node tests passed.
-- 7 PostgreSQL isolation tests passed.
-- 7 Cloudflare public-source API tests passed.
+- 7 Cloudflare public-source and ingestion validation tests passed.
 - 2 disposable-PostgreSQL app integration tests passed.
 - Mobile dependency/type/API validation passed.
 - ATLAS, monitor, J.A.R.V.I.S. and Cloudflare Worker bundles compiled; Wrangler operations were dry-run only.
 - Adapter registration submission, account-scoped listing, independent administrator review/rejection, strict source pinning, project disposition gating and transactional audit events are implemented.
 - The command console includes a safe-DOM registration review panel. No project can be approved until its registry status is explicitly `candidate_ready_for_staging`.
 - Live-source Workers reject redirects, require JSON/GeoJSON content types and cap upstream response bodies at 5 MiB.
-- Query-string redaction is enabled and verified on `atlas-api-staging`, `atlas-staging` and `atlas-staging-ingest`.
+- Query-string redaction was previously enabled and read back as true for `atlas-api-staging`, `atlas-staging` and `atlas-staging-ingest`.
+- 28 upstream project/component snapshots are archived inertly with provenance. This is not evidence that their applications are buildable, secure, or approved for execution.
 
 ## Infrastructure state
 
 | Component | Verified state | Release consequence |
 |---|---|---|
 | GitHub `main` | Unchanged at `816dff7cd85efda0512216edbd578bc24e07d0d7` | No production merge or deployment |
-| Integration branch | Contains the tested code and documentation | Candidate only |
-| Neon `ATLAS-staging-isolated` | Database `atlas_staging`, migration ledger v5 | Migration 6 is not applied to the parent |
-| Migration 6 | Tested on a disposable Neon branch; table/constraints/indexes verified; temporary branch discarded | Needs explicit approval before applying to staging parent |
+| Integration candidate | PR #54, `atlas/source-import-staging`; latest CI passed | Candidate only |
+| Neon `ATLAS-staging-isolated` | Live read-only query shows migration ledger versions 1–6 | Parent database migration 6 is applied |
+| Migration 6 | `integration_registrations` and indexes present; `atlas_worker` has table DML but no public-schema CREATE | Database migration gate passed; runtime integration still unverified |
 | Cloudflare Hyperdrive | `atlashyperdrive` points to isolated Neon staging | Existing connection is staging-only |
-| Cloudflare staging Workers | API/ingestion workers use schema v5 | New registration API is not deployed there |
-| Cloudflare R2 | Not activated; API returned error 10042 requiring dashboard activation | No backup bucket or restore drill |
-| Railway `ATLAS-staging` | Empty; service creation blocked by workspace Free-plan resource limit | No full application runtime |
+| Cloudflare staging Workers | Last recorded schema requirement is v5; deployed source/health still needs verification against migration 6 | Registration workflow not yet proven end to end |
+| Cloudflare R2 | Bucket-list API returns error 10042; Dashboard activation required | No backup bucket or restore drill |
+| Railway `ATLAS-staging` | One staging environment, zero services/volumes/buckets; prior service creation hit Free-plan resource quota | No full application runtime |
 | Production DNS/traffic | Unchanged | No public launch |
+
+The Neon migration facts above were checked read-only on 2026-12-14 against branch `br-fancy-lake-b6www71k`, database `atlas_staging`. The ledger records migration 6, `governed_integration_registrations`, at `2026-12-14T00:18:18.576Z`. A role query confirmed `atlas_worker` is not superuser, cannot create databases or roles, cannot CREATE in `public`, and has SELECT/INSERT/UPDATE/DELETE on `public.integration_registrations`. Earlier documentation claiming the parent was at v5 is stale and superseded by this live query.
 
 ## Required release gates
 
@@ -46,7 +48,7 @@ These values must not be guessed or filled with placeholder data.
 
 ### Staging infrastructure and operations
 
-1. Explicitly approve applying migration 6 to the isolated Neon staging parent; then verify migration ledger v6 and `atlas_worker` table grants.
+1. Reconcile application and Cloudflare staging Worker versions with the now-applied migration 6; verify health, schema checks and restricted-role behavior.
 2. Provision a complete isolated app runtime. Railway is currently blocked by the Free-plan resource limit. An alternative hosting workspace must be selected before provisioning elsewhere.
 3. Update and health-check the Cloudflare API/ingestion Workers against the reviewed staging source and schema.
 4. Enable R2 in the Cloudflare Dashboard, create a staging bucket, configure least-privilege access and retention, and verify real backup writes.
@@ -65,4 +67,4 @@ These values must not be guessed or filled with placeholder data.
 
 ## Safety record
 
-No production database, production credentials, production Worker, production DNS, production traffic or upstream repository was modified. No live upstream service was contacted during CI. The only Cloudflare write performed was enabling query-string redaction on the three staging Workers. The temporary Neon migration-test branch was discarded; the parent staging database remains at migration version 5.
+No production database, production credentials, production Worker, production DNS, production traffic or upstream repository was modified. CI used disposable PostgreSQL and local email stubs; it did not establish live provider delivery or production runtime behavior. The current Neon staging parent is at migration 6; no production database was touched. R2 remains unactivated, Railway staging remains empty, and the integration candidate remains isolated. No production release is authorized by this analysis.
