@@ -52,7 +52,7 @@ The secret value is displayed only once. Keep it private. Do not configure these
 3. Confirm the Application Key is scoped to the staging bucket and required object operations only.
 4. Confirm the exact `@aws-sdk/client-s3` dependency and generated lock entry remain synchronized.
 5. Run a clean frozen-lockfile install, the repository test suite and a monitor-worker bundle with the SDK resolved (no external exemption).
-6. From the isolated staging worker, perform a uniquely named test object upload, read-back, byte-for-byte or SHA-256 verification, list, and delete.
+6. From an isolated staging worker, set `ATLAS_ENV=staging` and temporarily set `ATLAS_B2_SMOKE_TEST=true`, then run `bun workers/b2-staging-smoke.mjs`. The guarded script performs a uniquely named upload under `atlas/healthchecks/`, verifies the AES256 response and SHA-256 read-back, finds the exact object version, deletes that version, verifies cleanup, and never prints credentials. Remove the one-shot flag after the test.
 7. Verify the key cannot read or modify another bucket.
 8. Run a live PutObject using `ServerSideEncryption: "AES256"`; verify the response reports AES256/SSE-B2 and record the result (provider documentation confirms support, but the live account path remains untested).
 9. Verify the existing gzip backup round-trip and inspect the backup outcome record.
@@ -72,7 +72,7 @@ Do not mark storage ready until all applicable checks pass.
 - Operator supplied endpoint: `https://s3.us-east-005.backblazeb2.com`; signing region: `us-east-005` (operator supplied endpoint; confirm against bucket details before use).
 - ATLAS staging shared variables: operator has configured all five expected names in Railway project `ATLAS-staging`, environment `staging` (`S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`). Railway environment inventory independently confirms the five names are present; values are not readable through the connected integration and have not been validated. The environment currently has zero services, so no worker can consume them yet.
 - S3 SDK dependency/lockfile: `@aws-sdk/client-s3@3.1189.0` is declared and locked on the staging branch; latest frozen-install/test/bundle validation is pending.
-- B2 upload/read-back: not tested; no staging service exists to execute the test.
+- B2 upload/read-back: not tested; a guarded one-shot smoke-test script is prepared, but no staging service exists to execute it.
 - AES256 SSE-B2 header: explicitly supported by Backblaze's S3 PutObject documentation; live request/response not yet tested.
 - Retention cleanup: version-aware deletion is implemented and unit-tested in source; live B2 permission and end-to-end verification remain outstanding.
 - Restore drill: not performed.
