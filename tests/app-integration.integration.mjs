@@ -116,8 +116,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(me.status, 200);
     assert.equal((await me.json()).role, "admin");
     const readiness = await fetch(base + "/api/admin/launch-readiness", { headers: { cookie: ownerCookie } });
-    assert.equal(readiness.status, 200);
-    const readinessBody = await readiness.json();
+    const readinessText = await readiness.text();
+    assert.equal(readiness.status, 200, "launch readiness endpoint failed: " + readinessText);
+    const readinessBody = JSON.parse(readinessText);
     const encryptedBackupGate = readinessBody.checks.find(check => check.name === "Encrypted backup read-back");
     assert.ok(encryptedBackupGate, "launch readiness must expose the encrypted backup gate");
     assert.equal(encryptedBackupGate.ready, false, "an empty test database cannot claim encrypted backup evidence");
