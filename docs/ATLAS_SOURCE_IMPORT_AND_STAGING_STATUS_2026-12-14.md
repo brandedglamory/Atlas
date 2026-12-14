@@ -142,3 +142,18 @@ No OMNIS API or inference endpoint was contacted. No upstream application was de
 - Added the ATLAS OMNIS Command copy at `apps/web/omnis-command`: tenant credentials remain memory-only and are blocked unless the host provides an approved origin; the copy is noindex.
 - Found that the pinned OMNIS API's explicit OMNIS Command route serves a bundled HTML file and can shadow the maintained static mount. Prepared overlay 0002 to serve the ATLAS copies through a hash-based CSP, with `connect-src 'none'` for TITAN and `connect-src 'self'` for OMNIS Command. Catch-all routes redirect direct `index.html` requests and return 404 for all other static subpaths, preventing the generic mounts from bypassing the protected routes.
 - CI run [49193477456](https://github.com/brandedglamory/Atlas/actions/runs/49193477456) passed all three jobs: deterministic Node tests, Python egress/static-app overlay tests, strict OmniGPT dependency audit, non-deploying build/edge checks, mobile validation, and the disposable PostgreSQL app-integration suite including migration 043.
+
+## Follow-up hardening — 2026-12-14
+
+The OMNIS migration-043 integration test previously dropped and recreated the `omnis` schema on whichever database was supplied through the generic `DATABASE_URL`. The test now refuses to run unless `OMNIS_DISPOSABLE_DATABASE_URL` is explicitly supplied and resolves to a local database named `atlas_test`. The CI integration job supplies that dedicated variable while retaining `DATABASE_URL` for the ATLAS app tests. This prevents an accidental invocation against a remote or production database.
+
+The Cloudflare Hyperdrive connectivity deployment workflow was also hardened:
+- It remains manual and requires an explicit confirmation input.
+- It refuses to run from any branch other than `atlas/source-import-staging` and checks out the exact dispatched commit.
+- It requires a dedicated `ATLAS_STAGING_CHECK_TOKEN` secret of at least 32 characters in the GitHub Actions `test` environment.
+- It configures that secret only on the `atlas-staging` Worker.
+- After deployment, it checks that the public health response identifies the staging probe and runs the authenticated, read-only Hyperdrive isolation check. The release check requires database role `atlas_worker`, database `atlas_staging`, a passing least-privilege/isolation verdict, and confirms that the probe performed no writes.
+
+GitHub Actions run [49242275408](https://github.com/brandedglamory/Atlas/actions/runs/49242275408) completed all three validation jobs successfully after the disposable-database guard and staging workflow hardening. This was a CI-only run: it did not dispatch the Cloudflare deployment workflow, deploy a Worker, or modify production. The additional workflow-contract assertions added afterward are awaiting their own CI result.
+
+The staging Worker remains undeployed until the owner configures the required GitHub Actions environment credentials and explicitly dispatches the confirmation-gated workflow. R2 remains a separate Dashboard activation prerequisite for backup storage and restore validation.
