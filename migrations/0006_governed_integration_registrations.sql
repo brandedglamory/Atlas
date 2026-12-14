@@ -10,7 +10,12 @@ CREATE TABLE IF NOT EXISTS integration_registrations (
   reviewed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE(user_id,service_id,environment)
+  UNIQUE(user_id,service_id,environment),
+  CHECK (
+    (status='submitted' AND reviewer_user_id IS NULL AND reviewed_at IS NULL)
+    OR (status IN ('approved','rejected') AND reviewed_at IS NOT NULL
+        AND (reviewer_user_id IS NULL OR reviewer_user_id <> user_id))
+  )
 );
 CREATE INDEX IF NOT EXISTS integration_registrations_status_created_idx
   ON integration_registrations(status,created_at DESC);
