@@ -22,7 +22,7 @@ export function validateB2SmokeEnvironment(env) {
 
   if (endpoint.protocol !== "https:"
     || endpoint.hostname !== "s3." + region + ".backblazeb2.com"
-    || endpoint.username || endpoint.password
+    || endpoint.username || endpoint.password || endpoint.port
     || endpoint.pathname !== "/" && endpoint.pathname !== ""
     || endpoint.search || endpoint.hash) {
     throw new Error("S3_ENDPOINT must be the HTTPS regional Backblaze B2 S3 endpoint");
