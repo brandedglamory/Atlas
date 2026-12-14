@@ -25,7 +25,7 @@ The imported HTML has no external JavaScript, no Google Fonts request, no WebSoc
 
 ## Static gateway hardening
 
-ATLAS prepared `integrations/overlays/omnis-platform/patches/0002-secure-static-operator-gateway.patch` and `omnis/static_app_security.py`. The overlay serves the maintained `apps/web/titan-omega/index.html` through a CSP-hardened HTML response, computes a SHA-256 source hash for the inline script, blocks inline event handlers and external scripts, sets restrictive browser headers, and prevents direct `index.html` access from bypassing the protected route. The patch is not applied to a live OMNIS service.
+ATLAS prepared `integrations/overlays/omnis-platform/patches/0002-secure-static-operator-gateway.patch` and `omnis/static_app_security.py`. The overlay serves the maintained `apps/web/titan-omega/index.html` through a CSP-hardened HTML response, computes a SHA-256 source hash for the inline script, blocks inline event handlers and external scripts, sets restrictive browser headers, and prevents direct `index.html` access from bypassing the protected route. The CSP helper and gateway patch-application tests passed in CI run [49193477456](https://github.com/brandedglamory/Atlas/actions/runs/49193477456). The patch is not applied to a live OMNIS service.
 
 ## Remaining gates
 
