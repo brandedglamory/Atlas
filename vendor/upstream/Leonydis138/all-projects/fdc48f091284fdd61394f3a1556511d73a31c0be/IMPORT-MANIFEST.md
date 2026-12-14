@@ -14,3 +14,7 @@ The original relative paths and binary assets are preserved. The upstream `.env.
 This is a quarantined Android client source snapshot, not a released application. No Gradle build, Android emulator, network request, release signing, or Play Store upload was run. No signing keystore, password, API key, or tenant credential was imported.
 
 The README describes an HTTPS-only, tenant-credential client with Android Keystore storage and redirect refusal. Those are source-level claims, not verified runtime evidence. Before release, run dependency and licence scans, static analysis, Android manifest/network review, unit/instrumented tests, backend contract tests against isolated staging, credential lifecycle tests, accessibility review, and a reproducible signed-release build using protected signing secrets. Never embed OpenRouter or shared administrator credentials in the APK.
+
+## ATLAS-local validation patch
+
+The copied `apps/mobile/synapse-os/app/src/test/java/com/example/ExampleRobolectricTest.kt` has one local-only change: Robolectric test SDK 36 was changed to SDK 35 because the pinned Robolectric runtime does not provide the requested API 36 SDK jar. The app still compiles against its configured Android API 36.1 target. This is a test-environment compatibility patch only; no upstream repository was modified.
