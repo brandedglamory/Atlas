@@ -46,7 +46,7 @@ test("integration policy is fail-closed", () => {
   assert.equal(registry.review.additional_components_with_disposition, 1);
   assert.equal(registry.additional_components[0].atlas_integration.status, "blocked_production_coupling_and_public_data");
   assert.equal(registry.additional_components[0].atlas_integration.disposition_recorded_at, "2026-12-13");
-  assert.equal(registry.projects.find((project) => project.id === "vantage-ars").atlas_integration.review_document, "docs/ATLAS_VANTAGE_ARS_CONTROL_REVIEW_ADDENDUM.md");
+  assert.equal(registry.projects.find((project) => project.id === "vantage-ars").atlas_integration.review_document, "docs/ATLAS_VANTAGE_ARS_CONTROL_REVIEW_ADDENDUM.md");\n  assert.equal(registry.projects.find((project) => project.id === "vantage-ars").atlas_integration.source_snapshot.deployment_workflows_excluded, 8);
 });
 
 
@@ -79,7 +79,7 @@ test("integration registry inline script parses and avoids HTML injection sinks"
 
 test("vendored snapshots remain pinned and quarantined", () => {
   const snapshots = [...registry.projects, ...registry.additional_components].filter((item) => item.atlas_integration?.source_snapshot);
-  assert.equal(snapshots.length, 21);
+  assert.equal(snapshots.length, 22);
   for (const item of snapshots) {
     const snapshot = item.atlas_integration.source_snapshot;
     assert.equal(snapshot.status, "vendored_quarantined");
