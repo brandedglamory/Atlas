@@ -108,7 +108,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/web/omnigpt-web",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/web/omnigpt-web",
+          "file_count": 26,
+          "source_bytes": 123111,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -144,7 +156,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/web/neural-sovereign",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/web/neural-sovereign",
+          "file_count": 44,
+          "source_bytes": 447750,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -162,7 +186,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/web/project-genesis",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/web/project-genesis",
+          "file_count": 42,
+          "source_bytes": 282516,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -180,7 +216,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/web/codeevolve-ai",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/web/codeevolve-ai",
+          "file_count": 95,
+          "source_bytes": 2296892,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -198,7 +246,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/web/titan-omega",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/web/titan-omega",
+          "file_count": 2,
+          "source_bytes": 689832,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -246,7 +306,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/web/sa-threads",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/web/sa-threads",
+          "file_count": 11,
+          "source_bytes": 23145,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -264,7 +336,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/web/hybrid-sat-solver-portal",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/web/hybrid-sat-solver-portal",
+          "file_count": 18,
+          "source_bytes": 36080,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -300,7 +384,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/sites/portfolio",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/sites/portfolio",
+          "file_count": 3,
+          "source_bytes": 980,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -404,7 +500,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "services/covenant",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/services/covenant",
+          "file_count": 194,
+          "source_bytes": 729286,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -422,7 +530,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "services/autonomous-ai",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/services/autonomous-ai",
+          "file_count": 17,
+          "source_bytes": 25146,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -440,7 +560,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "services/aeon-engine",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/services/aeon-engine",
+          "file_count": 13,
+          "source_bytes": 22786,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -458,7 +590,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "services/codegenie",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/services/codegenie",
+          "file_count": 11,
+          "source_bytes": 108820,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -476,7 +620,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "research/gcd-pvsnp",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/research/gcd-pvsnp",
+          "file_count": 10,
+          "source_bytes": 2924,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -494,7 +650,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "research/circuit-lower-bounds",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/research/circuit-lower-bounds",
+          "file_count": 53,
+          "source_bytes": 2233977,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -512,7 +680,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "research/uuma",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/research/uuma",
+          "file_count": 61,
+          "source_bytes": 136492,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -548,7 +728,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "tools/self-improving-code-analyzer",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/tools/self-improving-code-analyzer",
+          "file_count": 6,
+          "source_bytes": 2915,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     },
     {
@@ -566,7 +758,19 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "services/streamlit/discussion-bot",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/services/streamlit/discussion-bot",
+          "file_count": 7,
+          "source_bytes": 18419,
+          "license": "MIT",
+          "content_integrity": "all imported Git blob IDs match the pinned source tree",
+          "execution_enabled": false
+        }
       }
     }
   ],
