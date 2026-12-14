@@ -30,6 +30,6 @@ These files are not a deployment instruction. No OMNIS migration or overlay has 
 
 ## Inference egress overlay
 
-Before any OMNIS inference is enabled, apply `patches/0001-pin-openrouter-egress.patch` and copy `omnis/atlas_openrouter_policy.py` into the upstream `omnis/` package. This pins the configured base URL to `https://openrouter.ai/api/v1` and rejects arbitrary hosts, non-HTTPS schemes, non-default ports, userinfo, query strings and fragments. The patch and helper are ATLAS-owned; the pinned upstream archive remains unchanged.
+Before any OMNIS inference is enabled, apply `patches/0001-pin-openrouter-egress.patch` and copy `omnis/atlas_openrouter_policy.py` into the upstream `omnis/` package. This pins the configured base URL to `https://openrouter.ai/api/v1` and rejects arbitrary hosts, non-HTTPS schemes, non-default ports, userinfo, query strings and fragments. The companion `assistant.py` hunk explicitly sets HTTPX `follow_redirects=False` so a provider redirect cannot be followed with the bearer credential. The patch and helper are ATLAS-owned; the pinned upstream archive remains unchanged.
 
 The helper is tested with Python's standard library in CI. This is a prepared overlay, not an applied configuration. If a separately reviewed egress proxy is ever required, it must be a distinct explicit adapter; do not re-enable arbitrary `OPENROUTER_BASE_URL` values.
