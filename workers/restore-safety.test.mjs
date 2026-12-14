@@ -57,7 +57,11 @@ test("restore sequence reset list covers every bigserial application table", asy
   const { readFile } = await import("node:fs/promises");
   const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
   const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
-  const serialTables = migrations.split("\n").filter(line => line.includes("CREATE TABLE IF NOT EXISTS") && line.includes("id bigserial")).map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
+  const migrationLines = migrations.split("\n").filter(line => line.includes("CREATE TABLE IF NOT EXISTS"));
+  const migratedTables = migrationLines.map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
+  migratedTables.push("schema_migrations");
+  assert.deepEqual([...RESTORE_TABLES].sort(), migratedTables.filter(name => name !== "schema_migrations").sort());
+  const serialTables = migrationLines.filter(line => line.includes("id bigserial")).map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
   assert.deepEqual([...RESTORE_SEQUENCE_TABLES].sort(), serialTables.sort());
   assert.match(script, /pg_get_serial_sequence/);
 });
