@@ -442,7 +442,7 @@
           "file_count": 39,
           "source_bytes": 105198,
           "license": "MIT",
-          "content_integrity": "all 39 imported Git blob IDs match the pinned source tree",
+          "content_integrity": "38 of 39 source blobs remain exact; one test-only Robolectric SDK annotation is patched locally for API 35 compatibility",
           "environment_example_excluded": true,
           "release_build_verified": false,
           "execution_enabled": false
