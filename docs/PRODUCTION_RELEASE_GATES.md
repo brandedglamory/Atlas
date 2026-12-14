@@ -53,3 +53,10 @@ The Railway variable-name inventory was inspected without exposing variable valu
 - The monitoring worker has the expected S3-compatible backup variable names configured; values were withheld and were not inspected.
 
 Consequently, the email verification flow cannot send real verification emails yet, and the legal/operator/domain release gates remain unmet. No variables were added or changed.
+
+
+## Backblaze B2 staging backup gate — operator update 2026-12-14
+
+The operator reports that the private staging bucket and dedicated restricted application key have been created. The supplied S3 endpoint is `https://s3.us-east-005.backblazeb2.com` and the signing region is `us-east-005`. This is operator-reported setup, not independently verified infrastructure evidence.
+
+The storage gate remains **open**: credentials have not been configured in staging; bucket privacy and key scope have not been independently verified; the repository still needs the declared `@aws-sdk/client-s3` dependency and reproducible lockfile; B2 upload/read-back/checksum, encryption-header compatibility, backup round-trip, and disposable-database restore tests remain outstanding. Do not infer production backup readiness from resource creation alone.
