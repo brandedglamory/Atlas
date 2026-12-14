@@ -267,11 +267,19 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "static_host_candidate",
+        "status": "static_local_candidate_origin_and_csp_overlay_pending",
         "execution_enabled": false,
         "publicly_exposed": false,
-        "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "review_document": "docs/TITAN_OMEGA_INTEGRATION_REVIEW.md",
+        "disposition_recorded_at": "2026-12-13",
+        "integration_copy_path": "apps/web/titan-omega",
+        "noindex": true,
+        "local_storage_only": true,
+        "account_sync": false,
+        "remote_code_execution": false,
+        "local_simulations_labeled": true,
+        "external_font_cdn_removed": true,
+        "static_gateway_csp_overlay_prepared": true
       },
       "atlas_import": {
         "status": "archived_inert",
