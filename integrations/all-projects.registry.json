@@ -57,6 +57,17 @@
         "publicly_exposed": false,
         "review_document": "docs/OMNIS_STAGING_GATE_SUPPLEMENTAL_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/omnis-platform",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 221,
+        "files_excluded": 17,
+        "secret_candidates_excluded": 1,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -78,6 +89,17 @@
         "supplemental_review_documents": [
           "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md"
         ]
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/vantage-ars",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 480,
+        "files_excluded": 1,
+        "secret_candidates_excluded": 1,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -96,6 +118,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/omnigpt-web",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 26,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -114,6 +147,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/quantum-flow-os",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 384,
+        "files_excluded": 2,
+        "secret_candidates_excluded": 2,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -132,6 +176,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/neural-sovereign",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 44,
+        "files_excluded": 1,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -150,6 +205,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/project-genesis",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 43,
+        "files_excluded": 1,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -168,6 +234,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/codeevolve-ai",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 95,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -186,6 +263,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/titan-omega",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 2,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -204,6 +292,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/omnis-command",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 4,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -222,6 +321,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/sa-threads",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 11,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -240,6 +350,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/hybrid-sat-solver-portal",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 18,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -258,6 +379,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/site-mirror-studio",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 2913,
+        "files_excluded": 4,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -276,6 +408,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/portfolio",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 4,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -294,6 +437,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/jacobsbay-site",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 256,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -312,6 +466,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/synapse-os",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 39,
+        "files_excluded": 1,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -330,6 +495,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/chatgpt-android-os",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 13,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -348,6 +524,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/omnigpt-mobile",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 4,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -366,6 +553,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/covenant",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 198,
+        "files_excluded": 1,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -384,6 +582,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/autonomous-ai",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 18,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -402,6 +611,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/aeon-engine",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 13,
+        "files_excluded": 1,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -420,6 +640,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/codegenie",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 11,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -438,6 +669,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/gcd-pvsnp",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 11,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -456,6 +698,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FOURTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/circuit-lower-bounds",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 56,
+        "files_excluded": 1,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -474,6 +727,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SECOND_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/uuma",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 63,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -492,6 +756,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/omgithub",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 102,
+        "files_excluded": 3,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -510,6 +785,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/self-improving-code-analyzer",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 6,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     },
     {
@@ -528,6 +814,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/projects/discussion-bot",
+        "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+        "files_copied": 7,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     }
   ],
@@ -544,6 +841,17 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_VANTAGE_SENTINEL_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
+      },
+      "atlas_import": {
+        "status": "archived_inert",
+        "archive_path": "vendor/upstream/quarantine/vantage-sentinel",
+        "source_commit": "a240464814c948ef19602cf78ea6f049b184e354",
+        "files_copied": 10,
+        "files_excluded": 0,
+        "secret_candidates_excluded": 0,
+        "execution_enabled": false,
+        "deployment_enabled": false,
+        "secrets_imported": false
       }
     }
   ],
@@ -560,5 +868,15 @@
     "review_depth": "preliminary_static_source_review",
     "review_matrix": "docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md",
     "note": "Every catalogue entry has a current disposition. Entries labelled not_reviewed or content_rights_review_required still need deeper technical review. No project is approved for production deployment."
+  },
+  "import_status": {
+    "status": "source_snapshots_archived_not_executed",
+    "imported_projects": 28,
+    "files_copied": 5052,
+    "files_excluded": 33,
+    "secret_candidates_excluded": 4,
+    "missing_sources": 0,
+    "production_access": false,
+    "automatic_deployment": false
   }
 }
