@@ -77,3 +77,18 @@ Do not mark storage ready until all applicable checks pass.
 - Retention cleanup: version-aware deletion is implemented and unit-tested in source; live B2 permission and end-to-end verification remain outstanding.
 - Restore drill: not performed.
 - Production: unchanged; the five variables were confirmed only in the separate `ATLAS-staging` / `staging` environment. No production credentials or storage resources were created.
+
+
+## Disposable restore drill tooling — 2026-12-14
+
+A guarded restore command is now included on the isolated staging branch:
+
+- Run with `bun run restore:staging` only from the isolated staging worker/runtime.
+- Requires `ATLAS_ENV=staging`, `ATLAS_RESTORE_CONFIRM=RESTORE_TO_DISPOSABLE_STAGING`, a dedicated `ATLAS_RESTORE_DATABASE_URL`, and `ATLAS_RESTORE_ALLOWED_HOST` matching the exact database hostname.
+- The database name must contain `restore`; the command does not use the normal application `DATABASE_URL`.
+- Requires an explicit backup object key under `atlas/db/` and the existing staging-only B2 variables.
+- Validates the gzip snapshot format, every required application table, and the latest migration ledger before connecting to the restore target.
+- Requires the target schema to be migrated to the current version and all application tables to be empty. It locks the target tables and restores rows in foreign-key dependency order in one transaction. It never drops or truncates tables.
+- Reports per-table row counts and total restored rows. Credentials and object contents are not printed.
+
+The safety helper and tests passed locally (3/3) when added. CI validation is running for the latest branch head. This is restore tooling, not evidence of a completed live restore: no B2 object has been downloaded by this script and no database has been restored. Do not set the confirmation flag or run this command until an operator has provisioned and independently verified a disposable database and exact allowed host.
