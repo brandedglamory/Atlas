@@ -30,5 +30,5 @@ test("ATLAS overlay 043 is present after the pinned upstream migration sequence"
   assert.match(overlay, /CREATE TRIGGER tenant_circleci_pipeline_dispatch_transition_guard/);
   assert.match(overlay, /conflicting transition guard trigger/);
   const migrationNotes = await readFile(new URL("../integrations/overlays/omnis-platform/migrations/README.md", import.meta.url), "utf8");
-  assert.match(migrationNotes, /omits only `001`–`041`/);
+  assert.match(migrationNotes, /enumerates only `001`–`041`/);
 });
