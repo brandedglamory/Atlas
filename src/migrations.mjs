@@ -50,7 +50,14 @@ export const migrations = [
   { version: 5, name: "agent_job_leases", statements: [
   "ALTER TABLE agent_jobs ADD COLUMN IF NOT EXISTS started_at timestamptz",
   "CREATE INDEX IF NOT EXISTS agent_jobs_running_started_idx ON agent_jobs(started_at) WHERE status='running'"
-] }];
+] },
+  { version: 6, name: "governed_integration_registrations", statements: [
+    "CREATE TABLE IF NOT EXISTS integration_registrations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE, service_id text NOT NULL, environment text NOT NULL CHECK (environment IN ('local','staging')), status text NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted','approved','rejected')), registration jsonb NOT NULL, validation jsonb NOT NULL DEFAULT '{}'::jsonb, reviewer_user_id uuid REFERENCES users(id) ON DELETE SET NULL, reviewed_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE UNIQUE INDEX IF NOT EXISTS integration_registrations_user_id_service_id_environment_key ON integration_registrations(user_id, service_id, environment)",
+    "CREATE INDEX IF NOT EXISTS integration_registrations_service_idx ON integration_registrations(service_id, environment, status)",
+    "CREATE INDEX IF NOT EXISTS integration_registrations_status_created_idx ON integration_registrations(status, created_at DESC)"
+  ] }
+];
 
 export async function runMigrations(sql) {
   await sql.unsafe("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
