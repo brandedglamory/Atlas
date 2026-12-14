@@ -130,3 +130,15 @@ ATLAS should provide one authenticated navigation shell with separate applicatio
 - UUMA and autonomous research projects belong in a clearly labelled research catalogue, not privileged runtime.
 
 No project in this tranche is approved for production deployment. No code execution, database access, credential import, deployment or upstream repository write occurred.
+
+## ATLAS static-hosting security regression coverage
+
+The isolated ATLAS branch now includes `tests/titan-static-contract.test.mjs`, which checks that:
+- the TITAN Ω code editor's Run action remains disabled;
+- browser network/execution primitives (fetch, WebSocket, XMLHttpRequest, EventSource, sendBeacon, Worker APIs and iframe embedding) are absent from the imported static app;
+- terminal user-controlled text is escaped before HTML insertion;
+- localStorage-only persistence and simulated panels are disclosed.
+
+The ATLAS main application response also applies a nonce-based Content Security Policy, `frame-ancestors 'none'`, `object-src 'none'`, `X-Frame-Options: DENY`, `nosniff` and a strict referrer policy. Disposable-PostgreSQL integration tests verify the page nonce matches the CSP and inline scripts are not permitted through `unsafe-inline`.
+
+These are source/CI controls only. TITAN Ω remains a static-host candidate, not a deployed module; no account sync, encryption at rest, backup, or code execution is claimed.
