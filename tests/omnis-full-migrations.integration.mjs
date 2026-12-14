@@ -72,7 +72,7 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
   await db.unsafe("INSERT INTO omnis.tenant_membership (tenant_id, principal_id, role) VALUES ('77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888', 'owner')");
   await db.unsafe("INSERT INTO omnis.tenant_engineering_job (job_id, tenant_id, proposal, proposal_sha256, created_by) VALUES ('99999999-9999-4999-8999-999999999999', '77777777-7777-4777-8777-777777777777', '{\"patch\":\"test\"}'::jsonb, '" + "e".repeat(64) + "', '88888888-8888-4888-8888-888888888888')");
   await db.unsafe("INSERT INTO omnis.tenant_validation_dispatch (tenant_id, job_id, attempt_id, worker_id, manifest_sha256, signed_manifest) VALUES ('77777777-7777-4777-8777-777777777777', '99999999-9999-4999-8999-999999999999', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'worker-precondition', '" + "f".repeat(64) + "', jsonb_build_object('payload', jsonb_build_object('schema', 'omnis-validation-manifest-v1', 'tenant_id', '77777777-7777-4777-8777-777777777777', 'job_id', '99999999-9999-4999-8999-999999999999', 'attempt_id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'audience', 'worker-precondition', 'proposal_sha256', '" + "e".repeat(64) + "', 'patch_sha256', '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08')))");
-  await db.unsafe("INSERT INTO omnis.tenant_circleci_pipeline_dispatch (tenant_id, attempt_id, circleci_project_id, circleci_project_slug, pipeline_definition_id, checkout_source, checkout_ref, config_source, config_ref, snapshot_sha256, patch_sha256, request_fingerprint) VALUES ('77777777-7777-4777-8777-777777777777', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'gh/example/project', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'github.com/example/repo', 'refs/heads/main', 'github.com/example/repo', 'refs/heads/main', '" + "a".repeat(64) + "', '" + "b".repeat(64) + "', '" + "c".repeat(64) + "')");
+  await db.unsafe("INSERT INTO omnis.tenant_circleci_pipeline_dispatch (tenant_id, attempt_id, circleci_project_id, circleci_project_slug, pipeline_definition_id, checkout_source, checkout_ref, config_source, config_ref, snapshot_sha256, patch_sha256, request_fingerprint) VALUES ('77777777-7777-4777-8777-777777777777', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'gh/example/project', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'example/repo', 'refs/heads/main', 'example/repo', 'refs/heads/main', '" + "a".repeat(64) + "', '" + "b".repeat(64) + "', '" + "c".repeat(64) + "')");
 
   const migration042 = await readFile(new URL("042_circleci_dispatch_principal_scope.sql", migrationDir), "utf8");
   await assert.rejects(db.unsafe(migration042), /every existing CircleCI dispatch/i);
@@ -83,15 +83,17 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
   const rolledBackRole = await db.unsafe("SELECT 1 FROM pg_roles WHERE rolname = 'omnis_validation_circleci_exchange'");
   assert.equal(rolledBackRole.length, 0);
 
-  await db.unsafe("CREATE TEMP TABLE omnis_circleci_principal_backfill (tenant_id UUID NOT NULL, attempt_id UUID NOT NULL, principal_id UUID NOT NULL, PRIMARY KEY (tenant_id, attempt_id))");
-  await db.unsafe("INSERT INTO pg_temp.omnis_circleci_principal_backfill (tenant_id, attempt_id, principal_id) VALUES ('77777777-7777-4777-8777-777777777777', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '88888888-8888-4888-8888-888888888888')");
+  await db.unsafe("CREATE TEMP TABLE omnis_circleci_principal_backfill (tenant_id UUID NOT NULL, attempt_id UUID NOT NULL, principal_id UUID NOT NULL, checkout_source TEXT NOT NULL, config_source TEXT NOT NULL, PRIMARY KEY (tenant_id, attempt_id))");
+  await db.unsafe("INSERT INTO pg_temp.omnis_circleci_principal_backfill (tenant_id, attempt_id, principal_id, checkout_source, config_source) VALUES ('77777777-7777-4777-8777-777777777777', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '88888888-8888-4888-8888-888888888888', 'github.com/example/repo', 'github.com/example/repo')");
   const reconciliationRunbook = await readFile(new URL("../scripts/omnis-migration-042-reconcile.sql", import.meta.url), "utf8");
   await db.unsafe(reconciliationRunbook);
   await db.unsafe(migration042);
 
-  const reconciled = await db.unsafe("SELECT principal_id FROM omnis.tenant_circleci_pipeline_dispatch WHERE attempt_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'");
+  const reconciled = await db.unsafe("SELECT principal_id, checkout_source, config_source FROM omnis.tenant_circleci_pipeline_dispatch WHERE attempt_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'");
   assert.equal(reconciled.length, 1);
   assert.equal(reconciled[0].principal_id, "88888888-8888-4888-8888-888888888888");
+  assert.equal(reconciled[0].checkout_source, "github.com/example/repo");
+  assert.equal(reconciled[0].config_source, "github.com/example/repo");
 
   const overlay = await readFile(new URL("../integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql", import.meta.url), "utf8");
   await db.unsafe(overlay);
