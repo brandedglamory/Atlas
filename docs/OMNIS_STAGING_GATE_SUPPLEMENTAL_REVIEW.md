@@ -70,3 +70,11 @@ The production Compose manifest expects `OMNIS_DATABASE_URL`, `OMNIS_API_KEY_PEP
 ## Scope and non-actions
 
 This document records static findings only. No upstream code was executed; no migration was applied; no upstream repository was written; no production resource was accessed or modified; no public deployment or traffic switch occurred.
+
+### 6. Migration 042 defines a transition guard but never attaches it
+
+The pinned `042_circleci_dispatch_principal_scope.sql` defines `omnis.enforce_circleci_pipeline_dispatch_transition()`, a trigger-returning function intended to reject immutable-field changes and invalid CircleCI dispatch state transitions. Static inspection of the complete migration confirms there is no `CREATE TRIGGER` statement and no `EXECUTE FUNCTION` reference to that function. Consequently, the trigger logic is not active in the pinned migration as written.
+
+**ATLAS remediation overlay:** `integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql` attaches the function as a `BEFORE UPDATE` trigger. It checks the target table and function exist, accepts an already-correct trigger, and fails closed if a conflicting trigger with the same name exists. A deterministic static test verifies both the upstream omission and overlay attachment.
+
+**Gate:** do not apply OMNIS migration 042 or the ATLAS overlay to any database until the upstream CI/security findings are triaged and the full migration/role/RLS review is complete. Validate migrations 001–042 plus overlay 043 on a disposable PostgreSQL instance and test every allowed/forbidden transition, immutable-field mutation, tenant boundary, and rollback. No OMNIS code or SQL was executed as part of this static review.
