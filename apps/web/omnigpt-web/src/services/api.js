@@ -42,7 +42,7 @@ export const configureOmnis = ({ baseUrl, tenantId, credential }) => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(normalizedTenantId)) {
     throw new Error('Enter a valid OMNIS tenant UUID.');
   }
-  if (!normalizedCredential.startsWith('omnis_live_') || /\s/.test(normalizedCredential)) {
+  if (normalizedCredential.length <= 'omnis_live_'.length || !normalizedCredential.startsWith('omnis_live_') || /\s/.test(normalizedCredential)) {
     throw new Error('Enter a valid tenant-bound OMNIS live credential.');
   }
 
@@ -61,7 +61,7 @@ export const verifyOmnisIdentity = async () => {
   try {
     const response = await api.get('/v1/identity/me');
     const identity = response.data;
-    if (!identity?.tenant_id || identity.tenant_id.toLowerCase() !== connection.tenantId.toLowerCase()) {
+    if (typeof identity?.tenant_id !== 'string' || identity.tenant_id.toLowerCase() !== connection.tenantId.toLowerCase()) {
       disconnectOmnis();
       throw new Error('The authenticated identity does not belong to the selected tenant.');
     }
