@@ -37,3 +37,27 @@ The trigger overlay has a focused disposable-PostgreSQL integration test at `tes
 ## Migration inventory reconciliation
 
 The ATLAS-pinned archive must contain every numbered upstream migration from `001` through `042`, followed by this ATLAS-owned overlay `043`. The upstream `vendor/upstream/projects/omnis-platform/migrations/README.md` currently enumerates only `001`–`041` and omits `042` from its example command list, even though `042_circleci_dispatch_principal_scope.sql` is present and the upstream platform README requires `001`–`042`. Do not treat the upstream README list as complete: use the exact numbered SQL inventory and this ATLAS supplement. The source-import filter also originally omitted `009` and `038` because their filenames matched `*credential*`; both exact pinned files have been restored with narrowly scoped allowlist entries while retaining the content-based secret scanner.
+
+## Migration 042 existing-data reconciliation
+
+Migration 042 deliberately fails if any existing CircleCI dispatch lacks its scheduler principal. Do not infer a principal from a username or tenant alone: prepare an explicit mapping from reviewed scheduler/audit records, keyed by `(tenant_id, attempt_id)`, to the verified `principal_id`.
+
+Before applying migration 042 to a non-empty dispatch table:
+
+1. Take and verify a database backup; schedule a maintenance window.
+2. In one `psql` session, create and populate the temporary mapping table:
+   ```sql
+   CREATE TEMP TABLE omnis_circleci_principal_backfill (
+     tenant_id UUID NOT NULL,
+     attempt_id UUID NOT NULL,
+     principal_id UUID NOT NULL,
+     PRIMARY KEY (tenant_id, attempt_id)
+   );
+   INSERT INTO pg_temp.omnis_circleci_principal_backfill
+     (tenant_id, attempt_id, principal_id)
+   VALUES ('<verified-tenant-uuid>', '<dispatch-attempt-uuid>', '<verified-principal-uuid>');
+   ```
+3. In that same session, run `scripts/omnis-migration-042-reconcile.sql`. It locks the dispatch table, verifies a one-to-one mapping and active tenant membership, disables only the migration-032 transition trigger for the metadata backfill, re-enables it immediately, and rolls back all changes on any error.
+4. Verify every dispatch has the intended principal, then apply upstream migration 042 and ATLAS overlay 043 in order.
+
+The transition trigger rejects same-state metadata updates. Therefore, a direct `UPDATE principal_id` without the guarded maintenance procedure will fail. The runbook does not choose identities, delete dispatches, or bypass membership checks. The disposable CI rehearsal covers both the fail-closed migration and the explicit mapping path; it does not substitute for a reviewed production mapping.
