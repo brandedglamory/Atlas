@@ -26,7 +26,7 @@ The worker uploads a gzip-compressed logical snapshot, reads it back, validates 
 
 ### Dependency blocker
 
-The worker dynamically imports `@aws-sdk/client-s3`, but the repository's `package.json` and `bun.lock` do not declare that package. A clean reproducible build must add the dependency and regenerate the lockfile using the repository's pinned Bun 1.4.4 toolchain. Do not work around this by committing generated binaries or hand-editing an unverifiable lockfile. The current reproducibility test explicitly verifies the dependency graph and must be extended to cover the S3 SDK.
+The worker dynamically imports `@aws-sdk/client-s3`, but the repository's `package.json` and `bun.lock` do not declare that package. A clean reproducible build must add the dependency and regenerate the lockfile using the repository's pinned Bun 1.4.4 toolchain. Do not work around this by committing generated binaries or hand-editing an unverifiable lockfile. The current reproducibility test verifies only the `postgres` dependency. The current CI compile command marks `@aws-sdk/client-s3` as external, so a green compile does not prove that the runtime dependency is installed. The dependency and lockfile must be generated together using the pinned Bun 1.4.4 toolchain, then the external compile exemption must be removed and a frozen-lockfile build must pass. Do not hand-edit `bun.lock` or claim this gate is closed until that exact test passes.
 
 ### B2 encryption compatibility blocker
 
