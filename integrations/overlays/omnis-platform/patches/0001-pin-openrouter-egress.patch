@@ -1,9 +1,15 @@
 --- a/omnis/config.py
 +++ b/omnis/config.py
-@@
+@@ -1,5 +1,6 @@
+ # Author: Juan-Louw Greyling <juanlouw.greyling@gmail.com>
+ """Paths and settings. Everything is overridable through environment variables."""
+ import os
  from pathlib import Path
 +from omnis.atlas_openrouter_policy import validate_openrouter_base_url
-@@
+ 
+@@ -12,5 +13,5 @@
+ # Hosted inference through OpenRouter; no local Ollama process is required.
+ OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 -OPENROUTER_BASE_URL = os.environ.get(
 -    "OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"
 -).rstrip("/")
