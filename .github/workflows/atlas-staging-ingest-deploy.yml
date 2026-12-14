@@ -70,5 +70,7 @@ jobs:
             echo "Waiting for edge propagation (attempt $attempt/12)."
             sleep 5
           done
-          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$url/run")"
-          test "$status" = "405" || { echo "Expected GET /run to return 405; received $status."; exit 1; }
+          get_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$url/run")"
+          test "$get_status" = "405" || { echo "Expected GET /run to return 405; received $get_status."; exit 1; }
+          post_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 --request POST "$url/run")"
+          test "$post_status" = "401" || { echo "Expected unauthenticated POST /run to return 401; received $post_status."; exit 1; }
