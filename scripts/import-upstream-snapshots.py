@@ -9,6 +9,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -21,21 +22,12 @@ SOURCE_ROOTS = {
 TARGET_ROOT = ROOT / "vendor/upstream"
 IMPORTER_VERSION = 2
 SECRET_PATTERNS = (
-    __import__("re").compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
-    __import__("re").compile(rb"(?i)\\bsk-[A-Za-z0-9_-]{24,}"),
-    __import__("re").compile(rb"\\bgh[pousr]_[A-Za-z0-9]{30,}"),
-    __import__("re").compile(rb"\\bAKIA[A-Z0-9]{16}\\b"),
-    __import__("re").compile(rb"(?i)(?:api[_-]?key|client[_-]?secret|access[_-]?token)\\s*[:=]\\s*['\"][A-Za-z0-9_./+=-]{24,}['\"]"),
+    re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
+    re.compile(rb"(?i)\bsk-[A-Za-z0-9_-]{24,}"),
+    re.compile(rb"\bgh[pousr]_[A-Za-z0-9]{30,}"),
+    re.compile(rb"\bAKIA[A-Z0-9]{16}\b"),
+    re.compile(rb"(?i)(?:api[_-]?key|client[_-]?secret|access[_-]?token)\s*[:=]\s*['""][A-Za-z0-9_./+=-]{24,}['""]"),
 )
-
-def secret_candidate(path: Path) -> bool:
-    try:
-        sample = path.read_bytes()
-    except OSError:
-        return True
-    if b"\\x00" in sample:
-        return False
-    return any(pattern.search(sample) for pattern in SECRET_PATTERNS)
 EXCLUDED_DIRS = {".git", "node_modules", "dist", "build", "coverage", ".next", ".turbo", "__pycache__", ".gradle"}
 EXCLUDED_PATTERNS = (
     ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore",
@@ -48,12 +40,20 @@ def excluded(rel: Path) -> bool:
         return True
     return any(fnmatch.fnmatch(part.lower(), pattern.lower()) for part in rel.parts for pattern in EXCLUDED_PATTERNS)
 
+def secret_candidate(path: Path) -> bool:
+    try:
+        sample = path.read_bytes()
+    except OSError:
+        return True
+    if b"\x00" in sample:
+        return False
+    return any(pattern.search(sample) for pattern in SECRET_PATTERNS)
+
 def main() -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    if manifest.get("import_policy", {}).get("execute_imported_code") is not False:
-        raise SystemExit("Refusing import: execute_imported_code must remain false")
-    if manifest.get("import_policy", {}).get("production_access") is not False:
-        raise SystemExit("Refusing import: production_access must remain false")
+    policy = manifest.get("import_policy", {})
+    if policy.get("execute_imported_code") is not False or policy.get("production_access") is not False:
+        raise SystemExit("Refusing import: source execution and production access must remain disabled")
 
     report = {
         "schema_version": 1,
@@ -75,11 +75,12 @@ def main() -> None:
             continue
 
         disposition = project.get("disposition", "unreviewed")
-        quarantined = any(marker in disposition for marker in manifest["import_policy"]["quarantined_status_markers"])
+        quarantined = any(marker in disposition for marker in policy["quarantined_status_markers"])
         group = "quarantine" if quarantined else "projects"
         destination = TARGET_ROOT / group / project["id"]
         source_meta = next(item for item in manifest["sources"] if item["repository"] == repo)
         provenance_path = destination / "UPSTREAM_PROVENANCE.json"
+
         if provenance_path.is_file():
             try:
                 previous = json.loads(provenance_path.read_text(encoding="utf-8"))
@@ -97,6 +98,7 @@ def main() -> None:
                     "status": "already_archived_unchanged", "files_present": existing_count,
                 })
                 continue
+
         if destination.exists():
             shutil.rmtree(destination)
         copied = 0
@@ -146,15 +148,17 @@ def main() -> None:
         report["projects"].append({
             "id": project["id"], "archive_group": group,
             "files_copied": copied, "files_excluded": skipped,
+            "secret_candidates_excluded": secret_excluded,
             "source_commit": source_meta["commit"],
             "status": "archived_not_executed",
         })
         report["totals"]["files_copied"] += copied
         report["totals"]["files_excluded"] += skipped
+        report["totals"]["secret_candidates_excluded"] += len(secret_excluded)
 
     if report["totals"]["missing_sources"]:
         raise SystemExit(f"Import incomplete: {report['totals']['missing_sources']} source paths missing")
-    (TARGET_ROOT / "IMPORT_REPORT.json").parent.mkdir(parents=True, exist_ok=True)
+    TARGET_ROOT.mkdir(parents=True, exist_ok=True)
     (TARGET_ROOT / "IMPORT_REPORT.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report["totals"], sort_keys=True))
 
