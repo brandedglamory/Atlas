@@ -91,7 +91,23 @@
         "disposition_recorded_at": "2026-12-13",
         "supplemental_review_documents": [
           "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md"
-        ]
+        ],
+        "source_snapshot": {
+          "status": "vendored_quarantined",
+          "source_repository": "Leonydis138/all-projects",
+          "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+          "source_path": "apps/web/vantage-ars",
+          "destination_path": "vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/apps/web/vantage-ars",
+          "file_count": 470,
+          "source_bytes": 3849749,
+          "license": "MIT",
+          "content_integrity": "all 470 imported Git blob IDs match the pinned source tree",
+          "deployment_workflows_excluded": 8,
+          "private_omgithub_conversation_excluded": true,
+          "archive_bundle_excluded": true,
+          "upstream_production_worker_config_present_in_inert_snapshot": true,
+          "execution_enabled": false
+        }
       },
       "source_repository": "Leonydis138/all-projects"
     },
