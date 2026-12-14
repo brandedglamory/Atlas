@@ -52,7 +52,7 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
     .sort();
   assert.deepEqual(names.map((name) => name.slice(0, 3)), Array.from({ length: 42 }, (_, i) => String(i + 1).padStart(3, "0")));
 
-  for (const name of names) {
+  for (const name of names.slice(0, 41)) {
     const source = await readFile(new URL(name, migrationDir), "utf8");
     if (name.startsWith("004_")) {
       // CREATE INDEX CONCURRENTLY must be executed outside a transaction.
@@ -63,6 +63,33 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
       await db.unsafe(source);
     }
   }
+
+  // Exercise migration 042's explicit legacy-data gate. Seed a real dispatch
+  // without its new principal binding, prove the migration rolls back, then
+  // simulate the operator's reviewed principal reconciliation and retry.
+  await db.unsafe("INSERT INTO omnis.tenant (tenant_id, slug, display_name) VALUES ('77777777-7777-4777-8777-777777777777', 'legacy-test', 'Legacy Dispatch Test')");
+  await db.unsafe("INSERT INTO omnis.principal (principal_id, email, display_name) VALUES ('88888888-8888-4888-8888-888888888888', 'migration042@example.invalid', 'Migration 042 Principal')");
+  await db.unsafe("INSERT INTO omnis.tenant_membership (tenant_id, principal_id, role) VALUES ('77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888', 'owner')");
+  await db.unsafe("INSERT INTO omnis.tenant_engineering_job (job_id, tenant_id, proposal, proposal_sha256, created_by) VALUES ('99999999-9999-4999-8999-999999999999', '77777777-7777-4777-8777-777777777777', '{}'::jsonb, '" + "e".repeat(64) + "', '88888888-8888-4888-8888-888888888888')");
+  await db.unsafe("INSERT INTO omnis.tenant_validation_dispatch (tenant_id, job_id, attempt_id, worker_id, manifest_sha256, signed_manifest) VALUES ('77777777-7777-4777-8777-777777777777', '99999999-9999-4999-8999-999999999999', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'worker-precondition', '" + "f".repeat(64) + "', '{}'::jsonb)");
+  await db.unsafe("INSERT INTO omnis.tenant_circleci_pipeline_dispatch (tenant_id, attempt_id, circleci_project_id, circleci_project_slug, pipeline_definition_id, checkout_source, checkout_ref, config_source, config_ref, snapshot_sha256, patch_sha256, request_fingerprint) VALUES ('77777777-7777-4777-8777-777777777777', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'gh/example/project', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'example/repo', 'refs/heads/main', 'example/repo', 'refs/heads/main', '" + "a".repeat(64) + "', '" + "b".repeat(64) + "', '" + "c".repeat(64) + "')");
+
+  const migration042 = await readFile(new URL("042_circleci_dispatch_principal_scope.sql", migrationDir), "utf8");
+  await assert.rejects(db.unsafe(migration042), /every existing CircleCI dispatch/i);
+  await db.unsafe("ROLLBACK");
+
+  const rolledBackColumn = await db.unsafe("SELECT 1 FROM information_schema.columns WHERE table_schema = 'omnis' AND table_name = 'tenant_circleci_pipeline_dispatch' AND column_name = 'principal_id'");
+  assert.equal(rolledBackColumn.length, 0);
+  const rolledBackRole = await db.unsafe("SELECT 1 FROM pg_roles WHERE rolname = 'omnis_validation_circleci_exchange'");
+  assert.equal(rolledBackRole.length, 0);
+
+  await db.unsafe("ALTER TABLE omnis.tenant_circleci_pipeline_dispatch ADD COLUMN principal_id UUID");
+  await db.unsafe("UPDATE omnis.tenant_circleci_pipeline_dispatch SET principal_id = '88888888-8888-4888-8888-888888888888' WHERE attempt_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'");
+  await db.unsafe(migration042);
+
+  const reconciled = await db.unsafe("SELECT principal_id FROM omnis.tenant_circleci_pipeline_dispatch WHERE attempt_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'");
+  assert.equal(reconciled.length, 1);
+  assert.equal(reconciled[0].principal_id, "88888888-8888-4888-8888-888888888888");
 
   const overlay = await readFile(new URL("../integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql", import.meta.url), "utf8");
   await db.unsafe(overlay);
