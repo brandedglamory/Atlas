@@ -12,8 +12,9 @@ test("static gateway patch serves maintained ATLAS operator app copies", () => {
   assert.match(patch, /_secure_static_operator_app\("omnis-command", allow_same_origin=True\)/);
   assert.match(patch, /Content-Security-Policy/);
   assert.match(patch, /RedirectResponse/);
-  assert.match(patch, /\/sites\/titan-omega\/index\.html/);
-  assert.match(patch, /\/sites\/omnis-command\/index\.html/);
+  assert.match(patch, /\/sites\/titan-omega\/\{asset_path:path\}/);
+  assert.match(patch, /asset_path\.strip\("\/"\) == "index\.html"/);
+  assert.match(patch, /\/sites\/omnis-command\/\{asset_path:path\}/);
   assert.match(patch, /Cache-Control/);
 });
 
