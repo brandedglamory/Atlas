@@ -1,11 +1,19 @@
 --- a/omnis/api.py
 +++ b/omnis/api.py
-@@ -13,1 +13,1 @@
+@@ -10,7 +10,7 @@
+ 
+ from fastapi import Depends, FastAPI, Header, HTTPException, Request
+ from fastapi.middleware.cors import CORSMiddleware
 -from fastapi.responses import FileResponse, JSONResponse
 +from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
-@@ -18,1 +18,2 @@
+ from fastapi.staticfiles import StaticFiles
+ from starlette.concurrency import run_in_threadpool
+ from pydantic import BaseModel, Field, field_validator
+@@ -18,3 +18,4 @@
  from . import __version__, assistant, catalog, config, governance, inventory, mathops, sources, stats
 +from .static_app_security import secure_static_app_html
+ from .audit import audit as memory_audit
+ from .postgres_audit import AuditIntegrityError, PostgresAuditLog
 @@ -1319,10 +1320,47 @@
 -@app.get("/sites/omnis-command/", include_in_schema=False)
 -def omnis_command() -> FileResponse:
