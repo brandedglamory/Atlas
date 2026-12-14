@@ -1,0 +1,43 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+MODULE_PATH = Path(__file__).parents[1] / "integrations" / "overlays" / "omnis-platform" / "omnis" / "atlas_openrouter_policy.py"
+SPEC = importlib.util.spec_from_file_location("atlas_openrouter_policy", MODULE_PATH)
+POLICY = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(POLICY)
+
+
+class OpenRouterOriginPolicyTests(unittest.TestCase):
+    def test_accepts_only_canonical_https_origin_and_api_path(self):
+        for value in (
+            "https://openrouter.ai/api/v1",
+            "https://openrouter.ai:443/api/v1",
+            " HTTPS://OPENROUTER.AI/api/v1/ ",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    POLICY.validate_openrouter_base_url(value),
+                    "https://openrouter.ai/api/v1",
+                )
+
+    def test_rejects_unapproved_hosts_and_schemes(self):
+        for value in (
+            "",
+            "http://openrouter.ai/api/v1",
+            "https://openrouter.ai.attacker.example/api/v1",
+            "https://attacker.example/api/v1",
+            "https://openrouter.ai:8443/api/v1",
+            "https://user:secret@openrouter.ai/api/v1",
+            "https://openrouter.ai/api/v2",
+            "https://openrouter.ai/api/v1?next=https://attacker.example",
+            "https://openrouter.ai/api/v1#fragment",
+            "https://openrouter.ai:bad/api/v1",
+        ):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    POLICY.validate_openrouter_base_url(value)
+
+
+if __name__ == "__main__":
+    unittest.main()
