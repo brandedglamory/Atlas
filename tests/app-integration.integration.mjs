@@ -143,7 +143,6 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(viewerVerified.status, 200);
     const viewerCookie = cookieFrom(viewerVerified);
     const viewerMe = await fetch(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
-    assert.equal((await viewerMe.json()).role, "viewer");
     const viewerProfile = await viewerMe.json();
     assert.equal(viewerProfile.role, "viewer");
     const promoted = await fetch(base + "/api/admin/users/" + viewerProfile.id + "/role", {
