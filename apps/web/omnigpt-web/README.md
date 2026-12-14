@@ -18,6 +18,8 @@ Set the approved API origin in the build environment. `VITE_OMNIS_ALLOWED_ORIGIN
 ```env
 VITE_OMNIS_API_BASE_URL=https://your-approved-api.example.com
 VITE_OMNIS_ALLOWED_ORIGINS=https://your-approved-api.example.com
+
+The `.example.com` values above are placeholders only and will not connect. Replace both with the same real, operator-approved HTTPS OMNIS origin. Do not commit `.env.local` or any tenant credential.
 ```
 
 The URL is public configuration, not a secret. The application requires HTTPS.
