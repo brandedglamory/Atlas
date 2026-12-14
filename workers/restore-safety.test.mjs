@@ -31,3 +31,14 @@ test("snapshot requires all application tables and the current migration ledger"
   assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, schema_migrations: [{ version: 5 }] } }, 6), /migration ledger/);
   assert.throws(() => validateSnapshot({ ...snapshot, schemaVersion: 2 }, 6), /format or version/);
 });
+
+
+test("restore command is guarded and never drops or truncates target data", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.ok(script.indexOf("validateRestoreTarget({") < script.indexOf("sql = postgres("), "target checks must run before opening a database connection");
+  assert.match(script, /ATLAS_RESTORE_DATABASE_URL/);
+  assert.match(script, /ATLAS_RESTORE_ALLOWED_HOST/);
+  assert.match(script, /ATLAS_RESTORE_OBJECT_KEY/);
+  assert.doesNotMatch(script, /\\b(?:DROP|TRUNCATE)\\s+(?:TABLE|SCHEMA)\\b/i);
+});
