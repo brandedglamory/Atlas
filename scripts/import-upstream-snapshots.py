@@ -78,6 +78,10 @@ def main() -> None:
         quarantined = any(marker in disposition for marker in policy["quarantined_status_markers"])
         group = "quarantine" if quarantined else "projects"
         destination = TARGET_ROOT / group / project["id"]
+        other_group = "projects" if group == "quarantine" else "quarantine"
+        stale_destination = TARGET_ROOT / other_group / project["id"]
+        if stale_destination.exists():
+            shutil.rmtree(stale_destination)
         source_meta = next(item for item in manifest["sources"] if item["repository"] == repo)
         provenance_path = destination / "UPSTREAM_PROVENANCE.json"
 
