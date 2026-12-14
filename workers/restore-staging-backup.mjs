@@ -53,7 +53,9 @@ try {
         [JSON.stringify(rows)],
       );
       counts[table] = inserted.length;
-      if (inserted.length !== rows.length) throw new Error("Restore row-count mismatch: " + table);
+      if (inserted.length !== rows.length) throw new Error("Restore insert-count mismatch: " + table);
+      const verified = await tx.unsafe("SELECT count(*)::int AS count FROM " + table);
+      if (Number(verified[0].count) !== rows.length) throw new Error("Restore verification-count mismatch: " + table);
     }
     return counts;
   });
