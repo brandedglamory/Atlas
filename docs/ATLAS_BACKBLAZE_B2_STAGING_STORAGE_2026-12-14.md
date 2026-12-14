@@ -57,7 +57,7 @@ The secret value is displayed only once. Keep it private. Do not configure these
 8. Run a live PutObject using `ServerSideEncryption: "AES256"`; verify the response reports AES256/SSE-B2 and record the result (provider documentation confirms support, but the live account path remains untested).
 9. Verify the existing gzip backup round-trip and inspect the backup outcome record.
 10. Perform a separate restore drill into a disposable staging database and verify row counts/integrity; upload/read-back alone is not a restore drill.
-11. Verify version-aware retention cleanup removes expired object versions, handles pagination/delete markers, and does not delete current backups prematurely.
+11. Verify version-aware retention cleanup removes expired object versions, handles pagination, intentionally leaves delete markers untouched, and does not delete current backups prematurely.
 12. Verify logs do not contain credentials, signed URLs or backup contents.
 13. Record timestamps, object keys, checksums, test results and redacted configuration as release evidence.
 
