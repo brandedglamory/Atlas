@@ -7,7 +7,7 @@
  from pathlib import Path
 +from omnis.atlas_openrouter_policy import validate_openrouter_base_url
  
-@@ -12,5 +13,5 @@
+@@ -12,6 +13,6 @@
  # Hosted inference through OpenRouter; no local Ollama process is required.
  OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 -OPENROUTER_BASE_URL = os.environ.get(
@@ -16,3 +16,4 @@
 +OPENROUTER_BASE_URL = validate_openrouter_base_url(
 +    os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 +)
+ OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openrouter/free").strip()
