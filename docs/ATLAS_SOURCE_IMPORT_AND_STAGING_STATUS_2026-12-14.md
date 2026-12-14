@@ -94,3 +94,11 @@ After the migration-6 review-state constraints and their SQL-parity tests were a
 The registration table now also enforces consistent submitted/reviewed metadata and prevents the submitter from being the recorded reviewer. The executable migration and reviewed SQL file are kept in parity, with regression assertions in `tests/migrations.test.mjs`.
 
 This is a CI result for the ATLAS integration branch, not approval to deploy the Worker or promote the PR. The staging API/ingestion Worker deployment, R2 backup and restore drill, Railway app runtime, live-provider checks, and upstream OMNIS remediation remain separate release gates.
+
+## Cloudflare staging runtime compatibility check
+
+A read-only Cloudflare API inspection at 2026-12-14 00:40 UTC confirmed that the deployed `atlas-api-staging` Worker is still version 5 and `atlas-staging-ingest` is still version 2. Both remain bound to the isolated Hyperdrive configuration and have query-string redaction enabled. Their deployed bundles still require database schema version 5.
+
+The isolated Neon staging database is already at migration version 6. The source branch has now been updated so both Worker entry points require schema version 6, and regression tests assert that requirement. Until the updated bundles are deployed and their database health/ingestion guards are verified, the deployed Workers are intentionally treated as incompatible with the current database. The ingestion Worker must fail closed rather than write against an unexpected schema.
+
+The current branch has passing ingestion and mobile checks; disposable-PostgreSQL app integration is still running at the time of this note. Deployment remains a separate manual workflow with a confirmation input. No Worker deployment, secret change, binding change, production change or traffic switch was made by this inspection.
