@@ -93,6 +93,121 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const verified = await post("/api/auth/verify", { token });
     assert.equal(verified.status, 200);
     const ownerCookie = cookieFrom(verified);
+
+    const unauthenticatedIntegrations = await fetch(base + "/api/integrations");
+    assert.equal(unauthenticatedIntegrations.status, 401);
+
+    const integrationsResponse = await fetch(base + "/api/integrations", {
+      headers: { cookie: ownerCookie }
+    });
+    assert.equal(integrationsResponse.status, 200);
+    const integrations = await integrationsResponse.json();
+    assert.equal(integrations.projects.length, 27);
+    assert.equal(integrations.sourceRepositories.length, 2);
+    assert.equal(integrations.additionalComponents[0].id, "vantage-sentinel");
+    assert.equal(integrations.policy.production_access, false);
+    assert.equal(integrations.policy.secrets_imported, false);
+    assert.ok(integrations.projects.every(project =>
+      project.atlas_integration.execution_enabled === false &&
+      project.atlas_integration.publicly_exposed === false
+    ));
+    assert.match(integrations.validationNote, /not ATLAS verification evidence/);
+
+    const readinessResponse = await fetch(base + "/api/admin/launch-readiness", {
+      headers: { cookie: ownerCookie }
+    });
+    assert.equal(readinessResponse.status, 200);
+    const readiness = await readinessResponse.json();
+    assert.equal(readiness.readyForProduction, false);
+    assert.equal(readiness.operations.lastBackupAt, null);
+    assert.equal(readiness.operations.lastBackupStatus, null);
+    assert.equal(readiness.operations.knowledgeGraphNodes, 0);
+    const readinessByName = new Map(readiness.checks.map(check => [check.name, check]));
+    for (const name of [
+      "Versioned database migrations",
+      "Isolated staging application runtime",
+      "Governed integration release",
+      "Live provider and ingestion smoke tests",
+      "Backup object storage"
+    ]) {
+      assert.equal(readinessByName.get(name)?.ready, false, name + " must remain a release gate");
+    }
+
+    const registrationPayload = {
+      service_id: "omnis-platform",
+      contract_version: "1.0",
+      source: {
+        repository: integrations.sourceRepositories[0].full_name,
+        commit: integrations.sourceRepositories[0].snapshot_commit
+      },
+      environment: "staging",
+      audience: "atlas-staging",
+      health: {
+        state: "operational",
+        observed_at: "2026-12-14T00:00:00Z",
+        evidence_source: "isolated-ci-test"
+      },
+      capabilities: [{ name: "catalog.read", access: "read" }],
+      data: {
+        classification: "internal",
+        tenant_scope: "server-verified",
+        retention_days: 30,
+        external_processors: []
+      },
+      required_permissions: ["integration:read"],
+      human_approval_required: true,
+      contract_test: {
+        status: "passed",
+        last_success_at: "2026-12-14T00:00:00Z",
+        artifact_ref: "ci://atlas/adapter-contract"
+      }
+    };
+    const unauthenticatedRegistration = await post("/api/integrations/registrations", registrationPayload);
+    assert.equal(unauthenticatedRegistration.status, 401);
+
+    const invalidRegistration = await post("/api/integrations/registrations", {
+      ...registrationPayload,
+      provider_api_key: "this-field-must-be-rejected"
+    }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
+    assert.equal(invalidRegistration.status, 400);
+
+    const quarantinedRegistration = await fetch(base + "/api/integrations/registrations", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify({ ...registrationPayload, service_id: "autonomous-ai" })
+    });
+    assert.equal(quarantinedRegistration.status, 400);
+
+    const submittedRegistration = await fetch(base + "/api/integrations/registrations", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify(registrationPayload)
+    });
+    assert.equal(submittedRegistration.status, 201, await submittedRegistration.clone().text());
+    const submitted = await submittedRegistration.json();
+    assert.equal(submitted.status, "submitted");
+    assert.equal(submitted.stagingEligible, false);
+    assert.equal(submitted.executionEnabled, undefined);
+    const registrationId = submitted.id;
+
+    const duplicateRegistration = await fetch(base + "/api/integrations/registrations", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify(registrationPayload)
+    });
+    assert.equal(duplicateRegistration.status, 409);
+
+    const selfApproval = await post("/api/integrations/registrations/" + registrationId + "/approve", {}, {
+      "content-type": "application/json", cookie: ownerCookie, origin: base
+    });
+    assert.equal(selfApproval.status, 403);
+
+    const ownRegistrations = await fetch(base + "/api/integrations/registrations", {
+      headers: { cookie: ownerCookie }
+    });
+    assert.equal(ownRegistrations.status, 200);
+    assert.equal((await ownRegistrations.json()).items.length, 1);
+
     const me = await fetch(base + "/api/auth/me", { headers: { cookie: ownerCookie } });
     assert.equal(me.status, 200);
     assert.equal((await me.json()).role, "admin");
@@ -116,10 +231,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(viewerVerified.status, 200);
     const viewerCookie = cookieFrom(viewerVerified);
     const viewerMe = await fetch(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
-    assert.equal((await viewerMe.json()).role, "viewer");
-
-    const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
-    assert.equal(noSession.status, 401);
+    const viewerProfile = await viewerMe.json();
+    assert.equal(viewerProfile.role, "viewer");
 
     const viewerIngest = await fetch(base + "/api/knowledge/archive-ingest", {
       method: "POST",
@@ -127,6 +240,53 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       body: JSON.stringify({ items: [{ identifier: "viewer-forbidden" }] })
     });
     assert.equal(viewerIngest.status, 403);
+
+    const viewerRegistrations = await fetch(base + "/api/integrations/registrations", {
+      headers: { cookie: viewerCookie }
+    });
+    assert.equal(viewerRegistrations.status, 200);
+    assert.equal((await viewerRegistrations.json()).items.length, 0);
+    const viewerAudit = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    assert.equal(viewerAudit.status, 403);
+
+    const promoteReviewer = await fetch(base + "/api/admin/users/" + viewerProfile.id + "/role", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify({ role: "admin" })
+    });
+    assert.equal(promoteReviewer.status, 200);
+
+    const adminRegistrations = await fetch(base + "/api/integrations/registrations", {
+      headers: { cookie: viewerCookie }
+    });
+    assert.equal(adminRegistrations.status, 200);
+    assert.equal((await adminRegistrations.json()).items.length, 1);
+
+    const blockedApproval = await post("/api/integrations/registrations/" + registrationId + "/approve", {}, {
+      "content-type": "application/json", cookie: viewerCookie, origin: base
+    });
+    assert.equal(blockedApproval.status, 409);
+    const blocked = await blockedApproval.json();
+    assert.ok(blocked.stagingGateErrors.some(error => error.includes("candidate_ready_for_staging")));
+
+    const rejectedRegistration = await post("/api/integrations/registrations/" + registrationId + "/reject", {
+      reason: "OMNIS security gates remain open"
+    }, {
+      "content-type": "application/json", cookie: viewerCookie, origin: base
+    });
+    assert.equal(rejectedRegistration.status, 200, await rejectedRegistration.clone().text());
+    assert.equal((await rejectedRegistration.json()).status, "rejected");
+
+    const registrationAudit = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    assert.equal(registrationAudit.status, 200);
+    const auditEvents = (await registrationAudit.json()).items.filter(event => event.entity_id === registrationId);
+    assert.deepEqual(auditEvents.map(event => event.action).sort(), [
+      "integration.registration.rejected",
+      "integration.registration.submitted"
+    ]);
+
+    const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
+    assert.equal(noSession.status, 401);
 
     const crossOriginWrite = await fetch(base + "/api/knowledge/archive-ingest", {
       method: "POST",
