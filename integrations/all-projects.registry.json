@@ -113,7 +113,7 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "conditional_candidate_origin_pinned_pending_contract_tests",
+        "status": "conditional_candidate_origin_pinned_pending_live_contract_tests",
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/OMNIGPT_WEB_INTEGRATION_REVIEW.md",
