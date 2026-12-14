@@ -5,12 +5,25 @@ export function countBackupFailure(failedCount, backupResult) {
 }
 
 
-// Keep raw provider messages, request headers and URLs out of database records and logs.
+// Map storage failures to a fixed safe vocabulary; never persist provider messages or arbitrary codes.
+const SAFE_BACKUP_ERROR_NAMES = new Set([
+  "AccessDenied",
+  "NoSuchBucket",
+  "NoSuchKey",
+  "InvalidAccessKeyId",
+  "SignatureDoesNotMatch",
+  "SlowDown",
+  "NetworkingError",
+  "TimeoutError",
+  "AbortError",
+  "InternalError",
+  "ServiceUnavailable",
+]);
+
 export function safeBackupErrorCode(error) {
-  const candidate = [error?.Code, error?.code, error?.name]
-    .find((value) => typeof value === "string" && value.length > 0);
-  const safe = typeof candidate === "string"
-    ? candidate.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 64)
-    : "";
-  return safe || "StorageError";
+  const status = Number(error?.$metadata?.httpStatusCode);
+  if (Number.isInteger(status) && status >= 400 && status <= 599) {
+    return "HTTP_" + status;
+  }
+  return SAFE_BACKUP_ERROR_NAMES.has(error?.name) ? error.name : "StorageError";
 }
