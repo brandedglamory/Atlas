@@ -2987,6 +2987,7 @@
             </div>
             <div class="topbar-section" id="topbar-center">
                 <span class="tb-clock font-mono" id="topbar-clock">--:--:--</span>
+                <span class="atlas-local-badge" title="Browser-local workspace only. Demo panels are simulations, not live services. No account sync or encryption at rest.">LOCAL · SIMULATED</span>
             </div>
             <div class="topbar-section" id="topbar-right"></div>
         </header>
@@ -12277,7 +12278,28 @@ console.log(\`Hello, \${hello}!\`);
                 });
 
                 function exportHtml() {
-                    const html = `<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><title>Export</title><style>body{font-family:system-ui;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.7}h1,h2,h3{border-bottom:1px solid #eee;padding-bottom:8px}code{background:#f4f4f4;padding:2px 6px;border-radius:4px}pre{background:#f4f4f4;padding:16px;border-radius:8px;overflow-x:auto}blockquote{border-left:4px solid #ddd;padding:4px 16px;color:#666}</style></head>\n<body>${renderMd(textarea.value)}</body>\n</html>`;
+                    const html = `<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><title>Export</title><style>body{font-family:system-ui;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.7}h1,h2,h3{border-bottom:1px solid #eee;padding-bottom:8px}code{background:#f4f4f4;padding:2px 6px;border-radius:4px}pre{background:#f4f4f4;padding:16px;border-radius:8px;overflow-x:auto}blockquote{border-left:4px solid #ddd;padding:4px 16px;color:#666}
+        .atlas-local-badge {
+            display: inline-flex;
+            align-items: center;
+            margin-left: 8px;
+            padding: 2px 7px;
+            border: 1px solid rgba(224, 169, 78, 0.42);
+            border-radius: var(--r-pill);
+            color: var(--amber);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: .07em;
+            white-space: nowrap;
+        }
+        @media (max-width: 480px) {
+            .atlas-local-badge {
+                margin-left: 4px;
+                padding: 1px 4px;
+                font-size: 8px;
+            }
+        }
+</style></head>\n<body>${renderMd(textarea.value)}</body>\n</html>`;
                     const blob = new Blob([html], { type: "text/html" });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement("a"); a.href = url; a.download = "export.html"; a.click();
