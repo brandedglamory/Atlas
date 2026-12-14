@@ -113,4 +113,4 @@ BEGIN
 END;
 $postflight$;
 
-COMMIT;
+-- Intentionally no COMMIT. Apply migration 042 immediately in this session.
