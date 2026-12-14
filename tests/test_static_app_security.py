@@ -36,7 +36,7 @@ class StaticAppSecurityTests(unittest.TestCase):
         self.assertEqual(secured, html)
         self.assertIn("script-src 'sha256-", policy)
         self.assertNotIn("'unsafe-inline'", policy.split("script-src ", 1)[1].split(";", 1)[0])
-        self.assertIn("connect-src 'self'", policy)
+        self.assertIn("connect-src 'none'", policy)
         self.assertIn("script-src-attr 'none'", policy)
         self.assertNotIn("fonts.googleapis.com", html)
         self.assertNotIn("fonts.gstatic.com", html)
