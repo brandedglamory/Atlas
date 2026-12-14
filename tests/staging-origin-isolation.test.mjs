@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const productionHost = "atlas-command-centre-production-1a1a37f6.up.railway.app";
+
+test("OpenAPI advertises the same origin rather than a production hostname", async () => {
+  const source = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
+  assert.match(source, /servers:\[\{url:"\/"\}\]/);
+  assert.equal(source.includes(productionHost), false);
+});
+
+test("monitor worker has no hard-coded production or cross-environment self-check fallback", async () => {
+  const source = await readFile(new URL("../workers/atlas-monitor-worker.ts", import.meta.url), "utf8");
+  assert.match(source, /const candidates=\[appBase\]\.filter\(Boolean\)/);
+  assert.equal(source.includes(productionHost), false);
+  assert.equal(source.includes("atlas-command-centre.railway.internal"), false);
+});
+
+test("J.A.R.V.I.S. requires an explicit ATLAS_ORIGIN and fails closed when missing", async () => {
+  const source = await readFile(new URL("../jarvis/index.ts", import.meta.url), "utf8");
+  assert.match(source, /const ORIGIN=Bun\.env\.ATLAS_ORIGIN\|\|""/);
+  assert.match(source, /if\(!ORIGIN\)return Response\.json\(\{error:"ATLAS_ORIGIN is not configured; upstream access is disabled\."\}/);
+  assert.equal(source.includes(productionHost), false);
+});
