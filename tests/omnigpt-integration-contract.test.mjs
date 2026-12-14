@@ -10,6 +10,7 @@ test("ATLAS OmniGPT client pins tenant credentials to build-approved HTTPS origi
   const app = await readFile(new URL(root + "src/App.jsx", import.meta.url), "utf8");
   const entry = await readFile(new URL(root + "src/main.jsx", import.meta.url), "utf8");
   const readme = await readFile(new URL(root + "README.md", import.meta.url), "utf8");
+  const indexHtml = await readFile(new URL(root + "index.html", import.meta.url), "utf8");
 
   assert.match(api, /assertApprovedOmnisBaseUrl/);
   assert.match(api, /VITE_OMNIS_ALLOWED_ORIGINS/);
@@ -22,6 +23,8 @@ test("ATLAS OmniGPT client pins tenant credentials to build-approved HTTPS origi
   assert.doesNotMatch(api + app, /localStorage\.(setItem|getItem)|sessionStorage\.(setItem|getItem)|document\.cookie\s*=|OPENAI_API_KEY|VITE_OPENAI/);
   assert.match(entry, /import App from ["']\.\/App\.jsx["']/);
   assert.match(readme, /VITE_OMNIS_ALLOWED_ORIGINS.*mandatory/);
+  assert.match(indexHtml, /name="robots" content="noindex, nofollow"/);
+  assert.match(indexHtml, /<title>ATLAS · OmniGPT<\/title>/);
 });
 
 test("ATLAS OmniGPT copy excludes the incomplete legacy server and persistent client", async () => {
