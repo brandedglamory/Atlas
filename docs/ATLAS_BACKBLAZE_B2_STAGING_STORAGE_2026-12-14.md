@@ -24,11 +24,11 @@ The worker currently uses virtual-hosted addressing (`forcePathStyle: false`). B
 
 The worker uploads a gzip-compressed logical snapshot, reads it back, validates snapshot format/schema and required table arrays, records the backup outcome, lists backup objects, and attempts a 30-day age-based cleanup. Important: Backblaze B2 buckets are versioned by default. A normal delete by key hides the current version; it does not permanently remove the stored version. The worker now uses `ListObjectVersions` pagination and passes explicit `VersionId` values to `DeleteObjects` for expired `atlas/db/` versions. A dedicated unit test covers cutoff selection, prefix isolation, pagination and fail-closed delete errors. Live B2 permission and retention verification is still required; delete markers are not explicitly purged. See [Backblaze S3 API overview](https://www.backblaze.com/apidocs/introduction-to-the-s3-compatible-api). This is not yet a completed backup/restore drill.
 
-### Dependency blocker
+### Dependency integration — source change completed; CI gate pending
 
-The worker dynamically imports `@aws-sdk/client-s3`, but the repository's `package.json` and `bun.lock` do not declare that package. A clean reproducible build must add the dependency and regenerate the lockfile using the repository's pinned Bun 1.4.4 toolchain. Do not work around this by committing generated binaries or hand-editing an unverifiable lockfile. The current reproducibility test verifies only the `postgres` dependency. The current CI compile command marks `@aws-sdk/client-s3` as external, so a green compile does not prove that the runtime dependency is installed. The dependency and lockfile must be generated together using the pinned Bun 1.4.4 toolchain, then the external compile exemption must be removed and a frozen-lockfile build must pass. Do not hand-edit `bun.lock` or claim this gate is closed until that exact test passes.
+The staging branch now declares `@aws-sdk/client-s3` at exact version `3.1189.0` in `package.json`, and `bun.lock` contains the matching root dependency and resolved package graph. The reproducibility test now asserts the exact manifest and lock entries. The monitor-worker compile command no longer marks the S3 SDK as external, so the build must resolve and bundle the real dependency. The latest CI run must pass the frozen-lockfile install, test suite and monitor-worker bundle before this gate is considered complete. Do not hand-edit `bun.lock`.
 
-### B2 encryption compatibility blocker
+### B2 encryption compatibility — provider support confirmed
 
 The current worker sends `ServerSideEncryption: "AES256"` on PutObject. Backblaze's S3 PutObject documentation explicitly supports `x-amz-server-side-encryption: AES256` for SSE-B2, and new uploads are encrypted at rest by default when the header is omitted. The current explicit header is therefore provider-supported; retain a live request/response smoke test and verify the returned encryption header before closing the gate. See [Backblaze S3 PutObject](https://www.backblaze.com/apidocs/s3-put-object) and [default encryption announcement](https://www.backblaze.com/blog/backblaze-b2-to-encrypt-new-uploads-by-default/).
 
@@ -50,8 +50,8 @@ The secret value is displayed only once. Keep it private. Do not configure these
 1. Confirm the bucket exists and remains private.
 2. Confirm the exact regional S3 endpoint and signing region from the B2 console.
 3. Confirm the Application Key is scoped to the staging bucket and required object operations only.
-4. Add `@aws-sdk/client-s3` through the pinned Bun package workflow and commit the regenerated lockfile.
-5. Run a clean frozen-lockfile install and the repository test suite.
+4. Confirm the exact `@aws-sdk/client-s3` dependency and generated lock entry remain synchronized.
+5. Run a clean frozen-lockfile install, the repository test suite and a monitor-worker bundle with the SDK resolved (no external exemption).
 6. From the isolated staging worker, perform a uniquely named test object upload, read-back, byte-for-byte or SHA-256 verification, list, and delete.
 7. Verify the key cannot read or modify another bucket.
 8. Run a live PutObject using `ServerSideEncryption: "AES256"`; verify the response reports AES256/SSE-B2 and record the result (provider documentation confirms support, but the live account path remains untested).
@@ -71,7 +71,7 @@ Do not mark storage ready until all applicable checks pass.
 - Staging bucket: operator confirms created; private ACL/configuration has not been independently verified.
 - Operator supplied endpoint: `https://s3.us-east-005.backblazeb2.com`; signing region: `us-east-005` (operator supplied endpoint; confirm against bucket details before use).
 - ATLAS staging shared variables: operator has configured all five expected names in Railway project `ATLAS-staging`, environment `staging` (`S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`). Railway environment inventory independently confirms the five names are present; values are not readable through the connected integration and have not been validated. The environment currently has zero services, so no worker can consume them yet.
-- S3 SDK dependency/lockfile: missing from current repository manifest/lockfile.
+- S3 SDK dependency/lockfile: `@aws-sdk/client-s3@3.1189.0` is declared and locked on the staging branch; latest frozen-install/test/bundle validation is pending.
 - B2 upload/read-back: not tested; no staging service exists to execute the test.
 - AES256 SSE-B2 header: explicitly supported by Backblaze's S3 PutObject documentation; live request/response not yet tested.
 - Retention cleanup: version-aware deletion is implemented and unit-tested in source; live B2 permission and end-to-end verification remain outstanding.
