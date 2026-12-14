@@ -83,6 +83,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.ok(csp.includes("default-src 'self'"));
     assert.ok(csp.includes("frame-ancestors 'none'"));
     assert.ok(csp.includes("object-src 'none'"));
+    const scriptPolicy = csp.split(";").find(part => part.trim().startsWith("script-src")) || "";
+    assert.ok(scriptPolicy.includes("'nonce-"));
+    assert.ok(!scriptPolicy.includes("'unsafe-inline'"));
     assert.ok(nonce && page.includes(`nonce="${nonce}"`));
     assert.equal(pageResponse.headers.get("x-frame-options"), "DENY");
     assert.equal(pageResponse.headers.get("x-content-type-options"), "nosniff");
