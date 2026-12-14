@@ -14,7 +14,7 @@
 +from .static_app_security import secure_static_app_html
  from .audit import audit as memory_audit
  from .postgres_audit import AuditIntegrityError, PostgresAuditLog
-@@ -1319,10 +1320,47 @@
+@@ -1319,10 +1320,51 @@
 -@app.get("/sites/omnis-command/", include_in_schema=False)
 -def omnis_command() -> FileResponse:
 -    """Serve the self-contained operator UI from the function's bundled assets."""
@@ -58,14 +58,18 @@
 +    return _secure_static_operator_app("omnis-command", allow_same_origin=True)
 +
 +
-+@app.get("/sites/titan-omega/index.html", include_in_schema=False)
-+def titan_omega_index() -> RedirectResponse:
-+    return RedirectResponse("/sites/titan-omega/", status_code=308)
++@app.get("/sites/titan-omega/{asset_path:path}", include_in_schema=False)
++def titan_omega_asset(asset_path: str) -> RedirectResponse:
++    if asset_path.strip("/") == "index.html":
++        return RedirectResponse("/sites/titan-omega/", status_code=308)
++    raise HTTPException(404, "TITAN Omega static assets are not exposed")
 +
 +
-+@app.get("/sites/omnis-command/index.html", include_in_schema=False)
-+def omnis_command_index() -> RedirectResponse:
-+    return RedirectResponse("/sites/omnis-command/", status_code=308)
++@app.get("/sites/omnis-command/{asset_path:path}", include_in_schema=False)
++def omnis_command_asset(asset_path: str) -> RedirectResponse:
++    if asset_path.strip("/") == "index.html":
++        return RedirectResponse("/sites/omnis-command/", status_code=308)
++    raise HTTPException(404, "OMNIS Command static assets are not exposed")
  
  
  for _name, _dir in config.STATIC_SITES.items():
