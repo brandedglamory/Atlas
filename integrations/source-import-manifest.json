@@ -40,7 +40,11 @@
       "not_reviewed",
       "prototype",
       "demo_metrics",
-      "utility_only"
+      "utility_only",
+      "research_quarantine",
+      "not_buildable",
+      "tutorial_only",
+      "content_rights_review_required"
     ]
   },
   "sources": [
