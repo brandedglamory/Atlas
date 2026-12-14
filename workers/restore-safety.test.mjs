@@ -14,7 +14,8 @@ test("restore target requires staging, explicit confirmation, exact host and res
   assert.throws(() => validateRestoreTarget({ ...safeTarget, environment: "production" }), /only when ATLAS_ENV=staging/);
   assert.throws(() => validateRestoreTarget({ ...safeTarget, confirmation: "" }), /confirmation/);
   assert.throws(() => validateRestoreTarget({ ...safeTarget, allowedHost: "production.neon.tech" }), /allowlist/);
-  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas") }), /must contain 'restore'/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas") }), /must identify a staging or disposable restore target/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas_restore") }), /must identify a staging or disposable restore target/);
 });
 
 test("restore target rejects malformed URLs and missing credentials", () => {
