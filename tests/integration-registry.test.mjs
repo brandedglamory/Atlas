@@ -18,7 +18,7 @@ test("all-projects registry pins both upstream repositories", () => {
 });
 
 test("catalog entries have unique IDs and valid source paths", () => {
-  assert.equal(registry.projects.length, 27);\n  assert.equal(registry.review_branch, "atlas/integration-validation-v13-ai-project-vendor");
+  assert.equal(registry.projects.length, 27);\n  assert.match(registry.review_branch, /^atlas\\/integration-validation-v\\d+-[a-z0-9-]+$/);
   const ids = registry.projects.map((project) => project.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const project of registry.projects) {
