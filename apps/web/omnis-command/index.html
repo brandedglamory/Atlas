@@ -83,7 +83,7 @@
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const approvedTenantOrigins=new Set((document.querySelector('meta[name="atlas-omnis-allowed-origins"]')?.content||'').split(',').map(raw=>{try{const u=new URL(raw.trim()),local=['localhost','127.0.0.1','[::1]'].includes(u.hostname);if((u.protocol!=='https:'&&!local)||u.username||u.password||u.pathname!=='/'||u.search||u.hash)return '';return u.origin}catch{return ''}}).filter(Boolean));
+const approvedTenantOrigins=new Set((document.querySelector('meta[name="atlas-omnis-allowed-origins"]')?.content||'').split(',').map(raw=>{const value=raw.trim();if(value==='self')return location.origin;try{const u=new URL(value),local=['localhost','127.0.0.1','[::1]'].includes(u.hostname);if((u.protocol!=='https:'&&!local)||u.username||u.password||u.pathname!=='/'||u.search||u.hash)return '';return u.origin}catch{return ''}}).filter(Boolean));
 const defaultBase=()=>{if(location.protocol!=='http:'&&location.protocol!=='https:')return 'http://127.0.0.1:8080';if(location.hostname.endsWith('.vercel.app'))return 'https://omnis-api-p51m.onrender.com';return location.origin};const state={base:defaultBase(),token:'',tenantToken:'',tenantId:'',tenantBase:'',tenantEpoch:0,permissions:[],identity:null,catalog:null,jobs:[]};
 $('apiBase').value=state.base;
 function endpoint(path){const base=state.base.trim().replace(/\/+$/,'');if(!base)throw Error('API base URL is required');const u=new URL(base);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash)throw Error('API base URL must be HTTP(S) without credentials, query or fragment');return new URL(path.replace(/^\//,''),u.href.replace(/\/$/,'')+'/').href}
