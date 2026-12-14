@@ -17,3 +17,11 @@
 +    os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 +)
  OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openrouter/free").strip()
+--- a/omnis/assistant.py
++++ b/omnis/assistant.py
+@@ -63,3 +63,3 @@
+     }
+     try:
+-        async with httpx.AsyncClient(timeout=config.OPENROUTER_TIMEOUT_SECONDS) as client:
++        async with httpx.AsyncClient(timeout=config.OPENROUTER_TIMEOUT_SECONDS, follow_redirects=False) as client:
+             response = await client.post(
