@@ -29,6 +29,8 @@ The assistant constructs its request URL from `OPENROUTER_BASE_URL` and sends th
 
 **Gate:** staging must hard-pin the official HTTPS OpenRouter endpoint or a separately reviewed egress proxy. Reject arbitrary base URLs. Document outbound prompt/history categories, data retention and provider policy; apply request budgets/rate limits. Do not send private tenant data before privacy/legal approval.
 
+**ATLAS remediation prepared:** `integrations/overlays/omnis-platform/patches/0001-pin-openrouter-egress.patch` plus `integrations/overlays/omnis-platform/omnis/atlas_openrouter_policy.py` enforce the exact official `https://openrouter.ai/api/v1` origin and reject non-HTTPS, alternate hosts/ports, userinfo, query strings and fragments. The helper is covered by a standard-library Python test in CI. The patch is not applied; no inference request was sent.
+
 ### 3. Migration inventory and migration README disagree
 
 The pinned migration directory contains **42 numbered SQL migrations** (001–042). The migration README enumerates only 001–041. Migration 042, `042_circleci_dispatch_principal_scope.sql`, is present but omitted from the README's ordered migration list and example commands.
