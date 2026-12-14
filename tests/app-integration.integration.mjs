@@ -144,6 +144,50 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const viewerCookie = cookieFrom(viewerVerified);
     const viewerMe = await fetch(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
     assert.equal((await viewerMe.json()).role, "viewer");
+    const viewerProfile = await viewerMe.json();
+    assert.equal(viewerProfile.role, "viewer");
+    const promoted = await fetch(base + "/api/admin/users/" + viewerProfile.id + "/role", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify({ role: "analyst" })
+    });
+    assert.equal(promoted.status, 200);
+
+    const analystWatchResponse = await fetch(base + "/api/watchlists", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
+      body: JSON.stringify({ name: "Private analyst watch", query: "test-only", kind: "news" })
+    });
+    assert.equal(analystWatchResponse.status, 200);
+    const analystWatch = await analystWatchResponse.json();
+    const ownerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
+    assert.equal((await ownerWatchlists.json()).items.length, 0, "administrator must not see another tenant's watchlists");
+    const analystWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: viewerCookie } });
+    assert.equal((await analystWatchlists.json()).items.length, 1);
+    const crossTenantAlerts = await fetch(base + "/api/watchlists/" + analystWatch.id + "/alerts", { headers: { cookie: ownerCookie } });
+    assert.equal(crossTenantAlerts.status, 404);
+    const crossTenantDelete = await fetch(base + "/api/watchlists/" + analystWatch.id, {
+      method: "DELETE",
+      headers: { cookie: ownerCookie, origin: base }
+    });
+    assert.equal(crossTenantDelete.status, 404);
+
+    const analystJobResponse = await fetch(base + "/api/agent-jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
+      body: JSON.stringify({ agent: "research", prompt: "tenant isolation integration test" })
+    });
+    assert.equal(analystJobResponse.status, 200);
+    const analystJob = await analystJobResponse.json();
+    const ownerJobs = await fetch(base + "/api/agent-jobs", { headers: { cookie: ownerCookie } });
+    assert.equal((await ownerJobs.json()).items.length, 0, "administrator must not see another tenant's agent jobs");
+    const crossTenantRun = await fetch(base + "/api/agent-jobs/" + analystJob.id + "/run", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: "{}"
+    });
+    assert.equal(crossTenantRun.status, 404);
+
 
     const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
     assert.equal(noSession.status, 401);
