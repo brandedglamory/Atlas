@@ -56,7 +56,11 @@
         "execution_enabled": false,
         "publicly_exposed": false,
         "review_document": "docs/OMNIS_STAGING_GATE_SUPPLEMENTAL_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "disposition_recorded_at": "2026-12-13",
+        "openrouter_egress_overlay_prepared": true,
+        "openrouter_egress_patch_path": "integrations/overlays/omnis-platform/patches/0001-pin-openrouter-egress.patch",
+        "migration_043_overlay_prepared": true,
+        "migration_043_overlay_path": "integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql"
       },
       "atlas_import": {
         "status": "archived_inert",
