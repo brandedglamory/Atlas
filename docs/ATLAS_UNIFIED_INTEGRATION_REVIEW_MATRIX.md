@@ -8,7 +8,7 @@ Purpose: current disposition of every 27 catalogued project and the additional V
 
 | # | Project | Kind | Current disposition | Next gate |
 |---:|---|---|---|---|
-| 1 | OMNIS Platform | Python | **Conditional platform candidate** | Close inference egress/privacy; reconcile 42 migrations; apply and test ATLAS overlay 043 for the unattached transition guard; prove tenant and DB isolation |
+| 1 | OMNIS Platform | Python | **Conditional platform candidate** | Apply/test the OpenRouter egress overlay; reconcile 42 migrations; apply/test ATLAS migration overlay 043 for the unattached transition guard; prove tenant and DB isolation and close privacy gates |
 | 2 | Vantage-ARS | Node | **Production-sensitive; excluded from ATLAS workflows** | Separate disposable staging; redact raw production scheduler responses from public Actions logs; retain migration/build and autonomy gates |
 | 3 | OmniGPT Web | Node | **Conditional UI candidate; ATLAS copy origin-pinned, not deployed** | Configure real approved OMNIS origin; tenant revocation/cross-tenant/CORS tests; close OMNIS inference egress/privacy gates; exclude incomplete legacy server and persistent client |
 | 4 | Quantum Flow OS | Node | **Quarantined** | Static review daemon/dashboard capabilities; no autonomous entry point |
