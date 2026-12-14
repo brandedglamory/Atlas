@@ -75,6 +75,19 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.deepEqual(openApi.servers, [{ url: "/" }]);
     assert.ok(!JSON.stringify(openApi).includes("railway.app"));
 
+    const pageResponse = await fetch(base + "/");
+    assert.equal(pageResponse.status, 200);
+    const page = await pageResponse.text();
+    const csp = pageResponse.headers.get("content-security-policy") || "";
+    const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
+    assert.ok(csp.includes("default-src 'self'"));
+    assert.ok(csp.includes("frame-ancestors 'none'"));
+    assert.ok(csp.includes("object-src 'none'"));
+    assert.ok(nonce && page.includes(`nonce="${nonce}"`));
+    assert.equal(pageResponse.headers.get("x-frame-options"), "DENY");
+    assert.equal(pageResponse.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(pageResponse.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+
     const register = await post("/api/auth/register", {
       email: "owner@example.test",
       password: "StrongPassword123!",
