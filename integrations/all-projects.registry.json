@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "registry_status": "staging_candidate",
-  "generated_at": "2026-12-13T21:30:00Z",
+  "generated_at": "2026-12-14T02:11:38.388Z",
   "policy": {
     "source_repositories_read_only": true,
     "upstream_code_execution_enabled": false,
@@ -857,7 +857,10 @@
     "additional_components_with_disposition": 1,
     "review_depth": "preliminary_static_source_review",
     "review_matrix": "docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md",
-    "note": "Every catalogue entry has a current disposition. Entries labelled not_reviewed or content_rights_review_required still need deeper technical review. No project is approved for production deployment."
+    "note": "Every catalogue entry has a current disposition. Entries labelled not_reviewed or content_rights_review_required still need deeper technical review. No project is approved for production deployment.",
+    "catalog_projects_vendored": 21,
+    "source_snapshots_total": 22,
+    "catalog_projects_not_vendored": 6
   },
   "review_branch": "atlas/integration-validation-v14-vantage-ars-vendor"
 }
