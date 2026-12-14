@@ -6,7 +6,7 @@
 @@ -18,1 +18,2 @@
  from . import __version__, assistant, catalog, config, governance, inventory, mathops, sources, stats
 +from .static_app_security import secure_static_app_html
-@@ -1319,10 +1320,42 @@
+@@ -1319,10 +1320,47 @@
 -@app.get("/sites/omnis-command/", include_in_schema=False)
 -def omnis_command() -> FileResponse:
 -    """Serve the self-contained operator UI from the function's bundled assets."""
