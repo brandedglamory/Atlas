@@ -1,8 +1,11 @@
 import { test, describe, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
-import atlas from "./atlas-api-staging.ts";
+import atlas, { REQUIRED_SCHEMA_VERSION } from "./atlas-api-staging.ts";
 
 describe("ATLAS free-tier staging API", () => {
+  test("requires the governed registration schema version", () => {
+    assert.equal(REQUIRED_SCHEMA_VERSION, 6);
+  });
   let originalFetch;
   beforeEach(() => { originalFetch = globalThis.fetch; });
   afterEach(() => { globalThis.fetch = originalFetch; });
