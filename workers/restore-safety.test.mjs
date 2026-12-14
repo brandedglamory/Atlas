@@ -42,3 +42,11 @@ test("restore command is guarded and never drops or truncates target data", asyn
   assert.match(script, /ATLAS_RESTORE_OBJECT_KEY/);
   assert.doesNotMatch(script, /\\b(?:DROP|TRUNCATE)\\s+(?:TABLE|SCHEMA)\\b/i);
 });
+
+
+test("restore command does not print raw database or provider error details", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.match(script, /error: "RESTORE_FAILED"/);
+  assert.doesNotMatch(script, /error\?\.message|String\(error\)|safeMessage/);
+});
