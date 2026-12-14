@@ -72,3 +72,5 @@ jobs:
           done
           status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$url/run")"
           test "$status" = "405" || { echo "Expected GET /run to return 405; received $status."; exit 1; }
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST --connect-timeout 5 --max-time 15 "$url/run")"
+          test "$status" = "401" || { echo "Expected unauthenticated POST /run to return 401; received $status."; exit 1; }
