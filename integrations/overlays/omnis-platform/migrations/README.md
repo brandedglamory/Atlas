@@ -27,3 +27,9 @@ The pinned upstream migration 042 defines `omnis.enforce_circleci_pipeline_dispa
 ## Explicit non-actions
 
 These files are not a deployment instruction. No OMNIS migration or overlay has been executed by ATLAS. Do not use production DSNs, upstream production credentials, shared roles, or production data. Do not start OMNIS workers, schedulers, CircleCI exchanges, inference, or other autonomous processes until issue [#43](https://github.com/brandedglamory/Atlas/issues/43) is closed with reproducible evidence and separate staging approval.
+
+## Inference egress overlay
+
+Before any OMNIS inference is enabled, apply `patches/0001-pin-openrouter-egress.patch` and copy `omnis/atlas_openrouter_policy.py` into the upstream `omnis/` package. This pins the configured base URL to `https://openrouter.ai/api/v1` and rejects arbitrary hosts, non-HTTPS schemes, non-default ports, userinfo, query strings and fragments. The patch and helper are ATLAS-owned; the pinned upstream archive remains unchanged.
+
+The helper is tested with Python's standard library in CI. This is a prepared overlay, not an applied configuration. If a separately reviewed egress proxy is ever required, it must be a distinct explicit adapter; do not re-enable arbitrary `OPENROUTER_BASE_URL` values.
