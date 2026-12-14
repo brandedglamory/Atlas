@@ -18,32 +18,6 @@ test("ATLAS overlay 043 attaches and enforces the migration-042 transition guard
   const commentEnd = migration043.indexOf(";", commentStart) + 1;
   assert.ok(doStart >= 0 && doEnd > doStart && commentStart > doEnd && commentEnd > commentStart);
 
-  await sql.unsafe("DROP SCHEMA IF EXISTS omnis CASCADE");
-  await sql.unsafe("CREATE SCHEMA omnis");
-  await sql.unsafe(`CREATE TABLE omnis.tenant_circleci_pipeline_dispatch (
-    dispatch_id uuid PRIMARY KEY,
-    tenant_id uuid NOT NULL,
-    principal_id uuid NOT NULL,
-    attempt_id uuid NOT NULL,
-    circleci_project_id uuid NOT NULL,
-    circleci_project_slug text NOT NULL,
-    pipeline_definition_id uuid NOT NULL,
-    checkout_source text NOT NULL,
-    checkout_ref text NOT NULL,
-    config_source text NOT NULL,
-    config_ref text NOT NULL,
-    snapshot_sha256 text NOT NULL,
-    patch_sha256 text NOT NULL,
-    request_fingerprint text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    triggering_at timestamptz,
-    triggered_at timestamptz,
-    circleci_pipeline_id uuid,
-    state text NOT NULL,
-    failure_code text
-  )`);
-  await sql.unsafe(guard[0]);
-
   const applyOverlay = async () => sql.begin(async tx => {
     await tx.unsafe(migration043.slice(doStart, doEnd + doEndMarker.length));
     await tx.unsafe(migration043.slice(commentStart, commentEnd));
