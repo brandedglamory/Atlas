@@ -27,3 +27,6 @@ This is a client-side containment control, not a substitute for server-side tena
 ## Production boundary
 
 OMNIS Command is an operator interface. It does not execute submitted repository code, run validation workers, apply patches, or write to protected branches. Proposal approval is an auditable governance decision, not permission to bypass the isolated validation and repository-write controls described in the root roadmap.
+## ATLAS host allowlist
+
+The ATLAS integration copy requires the host to populate the `atlas-omnis-allowed-origins` meta tag with exact HTTPS origins. The client refuses to send tenant or legacy API credentials unless the request origin is in that list. The host must apply a matching restrictive `connect-src` CSP. The default allowlist is empty; credentialed connections are therefore disabled until an operator approves an origin.
