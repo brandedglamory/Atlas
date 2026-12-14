@@ -58,6 +58,7 @@ The production Compose manifest expects `OMNIS_DATABASE_URL`, `OMNIS_API_KEY_PEP
 - Remote PostgreSQL connections enforce `sslmode=verify-full` and a trusted CA bundle.
 - The Compose production service uses a read-only root filesystem, drops Linux capabilities, and sets no-new-privileges.
 - Source acquisition code is documented with HTTPS-only, hostname allowlisting, DNS/IP checks, redirect rejection and response-size limits.
+- CORS configuration canonicalizes and deduplicates exact origins, rejects wildcards and non-origin URL components, disables credentialed CORS, and has tests for valid preflight plus non-reflection of unconfigured origins.
 - These are source-level observations, not proof that any deployed environment uses the controls correctly.
 
 ## Required exit criteria before staging execution
