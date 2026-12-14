@@ -440,7 +440,7 @@
       },
       "atlas_import": {
         "status": "archived_inert",
-        "archive_path": "vendor/upstream/projects/jacobsbay-site",
+        "archive_path": "vendor/upstream/quarantine/jacobsbay-site",
         "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
         "files_copied": 256,
         "files_excluded": 0,
@@ -614,7 +614,7 @@
       },
       "atlas_import": {
         "status": "archived_inert",
-        "archive_path": "vendor/upstream/projects/aeon-engine",
+        "archive_path": "vendor/upstream/quarantine/aeon-engine",
         "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
         "files_copied": 13,
         "files_excluded": 1,
@@ -701,7 +701,7 @@
       },
       "atlas_import": {
         "status": "archived_inert",
-        "archive_path": "vendor/upstream/projects/circuit-lower-bounds",
+        "archive_path": "vendor/upstream/quarantine/circuit-lower-bounds",
         "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
         "files_copied": 56,
         "files_excluded": 1,
@@ -817,7 +817,7 @@
       },
       "atlas_import": {
         "status": "archived_inert",
-        "archive_path": "vendor/upstream/projects/discussion-bot",
+        "archive_path": "vendor/upstream/quarantine/discussion-bot",
         "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
         "files_copied": 7,
         "files_excluded": 0,
