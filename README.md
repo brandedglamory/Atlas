@@ -58,6 +58,8 @@ The authenticated ATLAS command console includes a searchable integration regist
 
 All upstream project execution, public exposure and automatic deployment remain disabled. Static review dispositions are not production approvals.
 
+The 2026-12-14 source-import and migration-alignment audit records the actual vendoring status, migration v6 reconciliation, staging evidence and remaining release blockers: [source-import and migration-alignment audit](docs/ATLAS_SOURCE_IMPORT_AND_MIGRATION_ALIGNMENT_2026-12-14.md).
+
 ## Security and release gates
 
 The review branch includes streamed JSON body limits, email verification, session gating, bounded retention, safer HTML rendering, HTTP(S)-only external links, and security response headers. Static and integration tests do not replace browser security testing, a production-equivalent Railway build, live backup/restore validation, external provider verification, or South African legal/POPIA review.
