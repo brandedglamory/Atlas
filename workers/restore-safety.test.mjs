@@ -50,7 +50,7 @@ test("restore command is guarded and never drops or truncates target data", asyn
 test("restore command does not print raw database or provider error details", async () => {
   const { readFile } = await import("node:fs/promises");
   const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
-  assert.match(script, /error: "RESTORE_FAILED"/);
+  assert.match(script, /safeBackupErrorCode\(error\)/);
   assert.doesNotMatch(script, /error\?\.message|String\(error\)|safeMessage/);
 });
 
