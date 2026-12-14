@@ -2,6 +2,7 @@ import postgres from "postgres";
 import { readBoundedText } from "../workers/bounded-response.mjs";
 
 const MAX_UPSTREAM_BYTES = 5 * 1024 * 1024;
+export const REQUIRED_SCHEMA_VERSION = 6;
 
 const SOURCES = {
   earthquakes: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
@@ -82,7 +83,7 @@ async function databaseHealth(env: Env) {
     const identity = rows[0];
     if (identity?.role_name !== "atlas_worker" ||
         identity?.database_name !== "atlas_staging" ||
-        identity?.schema_version !== 5) {
+        identity?.schema_version !== REQUIRED_SCHEMA_VERSION) {
       return json({ status: "unavailable", component: "database", reason: "staging_identity_or_schema_check_failed" }, 503);
     }
     return json({
