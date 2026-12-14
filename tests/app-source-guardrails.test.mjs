@@ -23,7 +23,7 @@ test("launch readiness blocks known incomplete security controls", () => {
 });
 
 test("backup readiness reads status from the latest backup row", () => {
-  assert.match(source, /SELECT created_at AS last_at,status AS last_status FROM backup_runs ORDER BY created_at DESC LIMIT 1/);
+  assert.match(source, /SELECT created_at AS last_at,status AS last_status,detail AS last_detail FROM backup_runs ORDER BY created_at DESC LIMIT 1/);
   assert.doesNotMatch(source, /SELECT max\(created_at\) AS last_at,max\(status\) AS last_status FROM backup_runs/);
 });
 
