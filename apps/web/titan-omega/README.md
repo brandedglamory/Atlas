@@ -6,14 +6,16 @@ TITAN Ω is a standalone, local-first browser desktop environment with a multi-w
 
 Open `index.html` in a modern browser, or serve this directory with any static HTTP server. It has no required backend, build step, database, or package installation.
 
-From the repository root, the OMNIS gateway can serve it at:
+After applying the reviewed OMNIS static gateway overlay, the gateway can serve it at:
 
 `/sites/titan-omega/`
+
+The overlay is not yet applied to a live service; the ATLAS copy remains unhosted.
 
 ## Data and security boundary
 
 - Workspace state is stored locally in the browser's `localStorage`. It is not currently account-synchronized, encrypted at rest, or backed up to OMNIS.
-- The application does not call a project API or open a WebSocket in this imported version. Google Fonts are loaded from Google's font CDN.
+- The ATLAS copy does not call a project API or open a WebSocket. External Google Fonts CDN requests were removed; system font fallbacks are used.
 - Markdown previews restrict links to HTTP(S)/mailto and images to HTTPS or same-origin URLs, with escaped rendered attributes.
 - The Code Editor remains available for editing, but its Run action is deliberately disabled in this integrated copy. The upstream implementation used `new Function` in the page's own origin, which could expose same-origin workspace data to arbitrary code entered there. Re-enable execution only after a separately reviewed, isolated runner with resource limits exists.
 - The terminal is a virtual filesystem and command simulator; it is not a host operating-system shell.
