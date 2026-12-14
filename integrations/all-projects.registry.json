@@ -859,5 +859,5 @@
     "review_matrix": "docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md",
     "note": "Every catalogue entry has a current disposition. Entries labelled not_reviewed or content_rights_review_required still need deeper technical review. No project is approved for production deployment."
   },
-  "review_branch": "atlas/integration-validation-v13-ai-project-vendor"
+  "review_branch": "atlas/integration-validation-v14-vantage-ars-vendor"
 }
