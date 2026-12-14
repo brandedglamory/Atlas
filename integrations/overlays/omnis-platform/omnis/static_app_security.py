@@ -38,7 +38,7 @@ def secure_static_app_html(html: str, *, allow_same_origin: bool = False) -> tup
             1,
         )
 
-    script_sources = " ".join(["'self'", *hashes])
+    script_sources = " ".join(hashes)
     policy = "; ".join((
         "default-src 'none'",
         "base-uri 'self'",
@@ -47,10 +47,10 @@ def secure_static_app_html(html: str, *, allow_same_origin: bool = False) -> tup
         "form-action 'self'",
         "script-src " + script_sources,
         "script-src-attr 'none'",
-        "style-src 'self' 'unsafe-inline'",
+        "style-src 'unsafe-inline'",
         "img-src 'self' data: blob:",
         "font-src 'self' data:",
-        "connect-src 'self'",
+        "connect-src 'self'" if allow_same_origin else "connect-src 'none'",
         "media-src 'self' data: blob:",
         "worker-src 'self' blob:",
         "manifest-src 'self'",
