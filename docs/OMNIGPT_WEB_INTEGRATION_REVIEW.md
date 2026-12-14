@@ -40,3 +40,7 @@ The ATLAS copy under `apps/web/omnigpt-web` preserves the upstream source archiv
 ## Non-actions
 
 No upstream code was executed. No OMNIS API was contacted. No tenant credential, provider key, production database or inference endpoint was used. No public deployment or production change was made.
+
+## Dependency review
+
+The ATLAS copy pins Axios to `1.22.0` and commits the corresponding lockfile. CI run [49189770094](https://github.com/brandedglamory/Atlas/actions/runs/49189770094) completed `npm ci --ignore-scripts` and `npm audit`; the generated report contained **0 known vulnerabilities across 201 dependencies** (32 production, 170 development, 53 optional). The current validation workflow now treats any nonzero audit count or audit failure as a CI failure and preserves the JSON report as an artifact. This is an npm advisory audit, not a substitute for SBOM, licence, provenance, or manual review.
