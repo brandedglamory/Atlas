@@ -70,7 +70,8 @@
           "content_integrity": "all 236 imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "vantage-ars",
@@ -91,7 +92,8 @@
         "supplemental_review_documents": [
           "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md"
         ]
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "omnigpt-web",
@@ -121,7 +123,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "quantum-flow-os",
@@ -139,7 +142,8 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIRST_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "neural-sovereign",
@@ -169,7 +173,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "project-genesis",
@@ -199,7 +204,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "codeevolve-ai",
@@ -229,7 +235,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "titan-omega",
@@ -259,7 +266,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "omnis-command",
@@ -289,7 +297,8 @@
           "content_integrity": "all 4 imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "sa-threads",
@@ -319,7 +328,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "hybrid-sat-solver-portal",
@@ -349,7 +359,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "site-mirror-studio",
@@ -367,7 +378,8 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "portfolio",
@@ -397,7 +409,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "jacobsbay-site",
@@ -415,7 +428,8 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "synapse-os",
@@ -447,7 +461,8 @@
           "release_build_verified": false,
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "chatgpt-android-os",
@@ -465,7 +480,8 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "omnigpt-mobile",
@@ -483,7 +499,8 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_FIFTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "covenant",
@@ -513,7 +530,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "autonomous-ai",
@@ -543,7 +561,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "aeon-engine",
@@ -573,7 +592,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "codegenie",
@@ -603,7 +623,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "gcd-pvsnp",
@@ -633,7 +654,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "circuit-lower-bounds",
@@ -663,7 +685,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "uuma",
@@ -693,7 +716,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "omgithub",
@@ -711,7 +735,8 @@
         "publicly_exposed": false,
         "review_document": "docs/ATLAS_SIXTH_TRANCHE_PROJECT_REVIEW.md",
         "disposition_recorded_at": "2026-12-13"
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "self-improving-code-analyzer",
@@ -741,7 +766,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     },
     {
       "id": "discussion-bot",
@@ -771,7 +797,8 @@
           "content_integrity": "all imported Git blob IDs match the pinned source tree",
           "execution_enabled": false
         }
-      }
+      },
+      "source_repository": "Leonydis138/all-projects"
     }
   ],
   "additional_components": [
@@ -815,5 +842,6 @@
     "review_depth": "preliminary_static_source_review",
     "review_matrix": "docs/ATLAS_UNIFIED_INTEGRATION_REVIEW_MATRIX.md",
     "note": "Every catalogue entry has a current disposition. Entries labelled not_reviewed or content_rights_review_required still need deeper technical review. No project is approved for production deployment."
-  }
+  },
+  "review_branch": "atlas/integration-validation-v13-ai-project-vendor"
 }
