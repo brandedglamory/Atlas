@@ -12,7 +12,7 @@ The ATLAS source importer excluded this required migration because its filename 
 
 - Restored the exact UTF-8 SQL content for migrations 009 and 038 from the pinned source commit into `vendor/upstream/projects/omnis-platform/migrations/`.
 - Added exact-path, project-scoped allowlist entries with written rationales. The independent content-based secret scanner still runs on both files; the exceptions do not bypass secret scanning.
-- Bumped the source importer to version 4 so its provenance-aware fast path cannot silently retain the incomplete version-3 archive.
+- Bumped the source importer to version 5 so its provenance-aware fast path cannot silently retain the incomplete version-3 archive.
 - Updated the OMNIS provenance importer version and import report counts.
 - Corrected the archive totals to 5,054 copied files, 31 filename/policy exclusions, 4 content-based secret candidates excluded, and zero missing sources.
 
