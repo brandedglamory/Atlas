@@ -1,8 +1,13 @@
 import { test, describe } from "bun:test";
 import assert from "node:assert/strict";
+import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import worker from "./atlas-staging-ingest.ts";
 
 describe("ATLAS isolated staging ingestion worker", () => {
+  test("staging schema guard tracks the latest source migration", () => {
+    assert.equal(LATEST_MIGRATION_VERSION, 6);
+  });
+
   test("health endpoint identifies staging without claiming database readiness", async () => {
     const response = await worker.fetch(new Request("https://ingest.test/healthz"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 200);
