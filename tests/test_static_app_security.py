@@ -34,7 +34,7 @@ class StaticAppSecurityTests(unittest.TestCase):
         html = (ROOT / "apps" / "web" / "titan-omega" / "index.html").read_text(encoding="utf-8")
         secured, policy = SECURITY.secure_static_app_html(html)
         self.assertEqual(secured, html)
-        self.assertIn("script-src 'self' 'sha256-", policy)
+        self.assertIn("script-src 'sha256-", policy)
         self.assertNotIn("'unsafe-inline'", policy.split("script-src ", 1)[1].split(";", 1)[0])
         self.assertIn("connect-src 'self'", policy)
         self.assertIn("script-src-attr 'none'", policy)
@@ -46,7 +46,7 @@ class StaticAppSecurityTests(unittest.TestCase):
         secured, policy = SECURITY.secure_static_app_html(html, allow_same_origin=True)
         self.assertIn('name="atlas-omnis-allowed-origins" content="self"', secured)
         self.assertIn("connect-src 'self'", policy)
-        self.assertIn("script-src 'self' 'sha256-", policy)
+        self.assertIn("script-src 'sha256-", policy)
 
     def test_rejects_external_scripts_and_inline_event_handlers(self):
         with self.assertRaisesRegex(ValueError, "external scripts"):
