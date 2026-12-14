@@ -1,9 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
-
-const root = new URL("../", import.meta.url);
 const migrationDir = new URL("../vendor/upstream/projects/omnis-platform/migrations/", import.meta.url);
 
 test("pinned OMNIS source archive contains the complete numbered migration sequence", async () => {
