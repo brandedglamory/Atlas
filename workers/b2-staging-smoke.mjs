@@ -69,7 +69,6 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
   const payload = Buffer.from("ATLAS staging B2 object-storage verification\n" + randomBytes(24).toString("hex"));
   const expectedChecksum = createHash("sha256").update(payload).digest("hex");
   let versionId;
-  let completed = false;
 
   try {
     const uploaded = await client.send(new PutObjectCommand({
@@ -80,6 +79,7 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
       ServerSideEncryption: "AES256",
     }));
 
+    versionId = uploaded?.VersionId;
     if (uploaded?.ServerSideEncryption !== "AES256") {
       throw new Error("B2 upload response did not confirm AES256 server-side encryption");
     }
@@ -92,7 +92,7 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
     }
 
     const versions = await listExactKeyVersions(client, ListObjectVersionsCommand, config.bucket, key);
-    versionId = uploaded.VersionId || versions.find((item) => item.IsLatest)?.VersionId || versions[0]?.VersionId;
+    versionId = versionId || versions.find((item) => item.IsLatest)?.VersionId || versions[0]?.VersionId;
     if (typeof versionId !== "string" || versionId.length === 0) {
       throw new Error("B2 did not return an object version identifier for safe cleanup");
     }
@@ -109,7 +109,6 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
       throw new Error("B2 smoke-test object version remains after deletion");
     }
 
-    completed = true;
     return {
       status: "passed",
       bytes: payload.byteLength,
@@ -118,20 +117,25 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
       cleanup: "object version deleted and verified",
     };
   } finally {
+    let cleanupFailed = false;
+    if (!versionId) {
+      try {
+        const versions = await listExactKeyVersions(client, ListObjectVersionsCommand, config.bucket, key);
+        versionId = versions.find((item) => item.IsLatest)?.VersionId || versions[0]?.VersionId;
+      } catch {
+        cleanupFailed = true;
+      }
+    }
     if (versionId) {
       try {
-        await client.send(new DeleteObjectCommand({
-          Bucket: config.bucket,
-          Key: key,
-          VersionId: versionId,
-        }));
+        await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key, VersionId: versionId }));
       } catch {
-        throw new Error("B2 smoke-test cleanup failed; inspect the private staging healthchecks prefix");
+        cleanupFailed = true;
       }
     }
     await client.destroy();
-    if (!completed && !versionId) {
-      // No secret values or request headers are emitted on failure.
+    if (cleanupFailed) {
+      throw new Error("B2 smoke-test cleanup failed; inspect the private staging healthchecks prefix");
     }
   }
 }
