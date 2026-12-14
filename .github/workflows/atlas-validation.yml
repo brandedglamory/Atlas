@@ -42,7 +42,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Test OMNIS OpenRouter egress policy overlay
-        run: python -m unittest tests/test_omnis_openrouter_policy.py
+        run: python -m unittest tests/test_omnis_openrouter_policy.py tests/test_static_app_security.py
       - name: Audit isolated OmniGPT web dependencies without running package scripts
         run: |
           cd apps/web/omnigpt-web
