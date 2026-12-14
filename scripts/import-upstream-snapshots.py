@@ -20,7 +20,7 @@ SOURCE_ROOTS = {
     "Leonydis137/all-projects": Path(os.environ["SOURCE_137_PATH"]).resolve(),
 }
 TARGET_ROOT = ROOT / "vendor/upstream"
-IMPORTER_VERSION = 2
+IMPORTER_VERSION = 3
 SECRET_PATTERNS = (
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
     re.compile(rb"(?i)\bsk-[A-Za-z0-9_-]{24,}"),
