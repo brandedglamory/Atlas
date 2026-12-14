@@ -17,16 +17,22 @@
     {
       "id": "omnis-platform",
       "archive_group": "projects",
-      "files_copied": 222,
-      "files_excluded": 16,
+      "files_copied": 221,
+      "files_excluded": 17,
+      "secret_candidates_excluded": [
+        "FREE_MODEL_RUNTIME.md"
+      ],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
     {
       "id": "vantage-ars",
       "archive_group": "quarantine",
-      "files_copied": 481,
-      "files_excluded": 0,
+      "files_copied": 480,
+      "files_excluded": 1,
+      "secret_candidates_excluded": [
+        "src/lib/auth/preview.ts"
+      ],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -35,6 +41,7 @@
       "archive_group": "projects",
       "files_copied": 26,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -43,6 +50,10 @@
       "archive_group": "quarantine",
       "files_copied": 384,
       "files_excluded": 2,
+      "secret_candidates_excluded": [
+        "prototypes/vite-ui/QuantumFlowOS.jsx",
+        "prototypes/vite-ui/src/QuantumFlowOSS.jsx"
+      ],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -51,6 +62,7 @@
       "archive_group": "quarantine",
       "files_copied": 44,
       "files_excluded": 1,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -59,6 +71,7 @@
       "archive_group": "quarantine",
       "files_copied": 43,
       "files_excluded": 1,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -67,6 +80,7 @@
       "archive_group": "quarantine",
       "files_copied": 95,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -75,6 +89,7 @@
       "archive_group": "projects",
       "files_copied": 2,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -83,6 +98,7 @@
       "archive_group": "projects",
       "files_copied": 4,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -91,6 +107,7 @@
       "archive_group": "quarantine",
       "files_copied": 11,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -99,6 +116,7 @@
       "archive_group": "quarantine",
       "files_copied": 18,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -107,6 +125,7 @@
       "archive_group": "quarantine",
       "files_copied": 2913,
       "files_excluded": 4,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -115,6 +134,7 @@
       "archive_group": "projects",
       "files_copied": 4,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -123,6 +143,7 @@
       "archive_group": "projects",
       "files_copied": 256,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -131,6 +152,7 @@
       "archive_group": "projects",
       "files_copied": 39,
       "files_excluded": 1,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -139,6 +161,7 @@
       "archive_group": "quarantine",
       "files_copied": 13,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -147,6 +170,7 @@
       "archive_group": "quarantine",
       "files_copied": 4,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -155,6 +179,7 @@
       "archive_group": "quarantine",
       "files_copied": 198,
       "files_excluded": 1,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -163,6 +188,7 @@
       "archive_group": "quarantine",
       "files_copied": 18,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -171,6 +197,7 @@
       "archive_group": "projects",
       "files_copied": 13,
       "files_excluded": 1,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -179,6 +206,7 @@
       "archive_group": "quarantine",
       "files_copied": 11,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -187,6 +215,7 @@
       "archive_group": "quarantine",
       "files_copied": 11,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -195,6 +224,7 @@
       "archive_group": "projects",
       "files_copied": 56,
       "files_excluded": 1,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -203,6 +233,7 @@
       "archive_group": "quarantine",
       "files_copied": 63,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -211,6 +242,7 @@
       "archive_group": "quarantine",
       "files_copied": 102,
       "files_excluded": 3,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -219,6 +251,7 @@
       "archive_group": "quarantine",
       "files_copied": 6,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -227,6 +260,7 @@
       "archive_group": "projects",
       "files_copied": 7,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "archived_not_executed"
     },
@@ -235,14 +269,15 @@
       "archive_group": "quarantine",
       "files_copied": 10,
       "files_excluded": 0,
+      "secret_candidates_excluded": [],
       "source_commit": "a240464814c948ef19602cf78ea6f049b184e354",
       "status": "archived_not_executed"
     }
   ],
   "totals": {
-    "files_copied": 5054,
-    "files_excluded": 31,
-    "secret_candidates_excluded": 0,
+    "files_copied": 5052,
+    "files_excluded": 33,
+    "secret_candidates_excluded": 4,
     "missing_sources": 0
   }
 }
