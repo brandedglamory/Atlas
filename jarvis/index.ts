@@ -1,6 +1,6 @@
 import { readJson } from "../src/request-body.mjs";
-import { requestOriginAllowed, createFixedWindowLimiter, readBoundedBody } from "./security.mjs";
-const ORIGIN=Bun.env.ATLAS_ORIGIN||"";
+import { requestOriginAllowed, createFixedWindowLimiter, readBoundedBody, resolveAtlasOrigin } from "./security.mjs";
+const ORIGIN=resolveAtlasOrigin(Bun.env);
 const PORT=Number(Bun.env.PORT||8080);
 const nonce=crypto.randomUUID().replaceAll("-","");
 
