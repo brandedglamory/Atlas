@@ -10,7 +10,7 @@ This runbook does not authorize production storage changes, production credentia
 
 The operator now confirms that the private staging bucket and dedicated restricted application key have been created. The operator supplied `https://s3.us-east-005.backblazeb2.com`; use `us-east-005` as the signing region. These are operator-reported facts, not independently verified by this repository workflow. Keep public access disabled and use TLS.
 
-The worker currently uses virtual-hosted addressing (`forcePathStyle: false`). Verify that the bucket's S3 endpoint supports this addressing mode; if not, test and document a path-style configuration change in staging before adoption.
+The worker currently uses virtual-hosted addressing (`forcePathStyle: false`). Backblaze documents both virtual-hosted (`https://bucketname.s3.<region>.backblazeb2.com`) and path-style (`https://s3.<region>.backblazeb2.com/bucketname`) addressing, so the current mode is supported by the provider. Confirm the exact endpoint/bucket pairing in the B2 console and retain a live smoke test. See [Backblaze S3 endpoint documentation](https://www.backblaze.com/docs/cloud-storage-call-the-s3-compatible-api).
 
 ## Existing ATLAS integration discovered
 
@@ -22,7 +22,7 @@ The worker currently uses virtual-hosted addressing (`forcePathStyle: false`). V
 - `S3_ACCESS_KEY_ID`
 - `S3_SECRET_ACCESS_KEY`
 
-The worker uploads a gzip-compressed logical snapshot, reads it back, validates snapshot format/schema and required table arrays, records the backup outcome, lists backup objects, and applies a 30-day age-based cleanup. This is not yet a completed backup/restore drill.
+The worker uploads a gzip-compressed logical snapshot, reads it back, validates snapshot format/schema and required table arrays, records the backup outcome, lists backup objects, and attempts a 30-day age-based cleanup. Important: Backblaze B2 buckets are versioned by default. A normal delete by key hides the current version; it does not permanently remove the stored version. The worker's current `ListObjectsV2` + `DeleteObjects` cleanup does not target `VersionId`, so it does not prove physical retention cleanup or cost reclamation. Implement and test version-aware deletion (including pagination and delete markers) or a provider lifecycle policy before claiming retention is enforced. See [Backblaze S3 API overview](https://www.backblaze.com/apidocs/introduction-to-the-s3-compatible-api). This is not yet a completed backup/restore drill.
 
 ### Dependency blocker
 
@@ -30,7 +30,7 @@ The worker dynamically imports `@aws-sdk/client-s3`, but the repository's `packa
 
 ### B2 encryption compatibility blocker
 
-The current worker sends `ServerSideEncryption: "AES256"` on PutObject. Verify this exact request against the B2 S3-compatible API before relying on it. B2 documents server-side encryption at rest; do not assume that every AWS S3 encryption header has identical compatibility. Do not silently remove the header. If the request is unsupported, document the provider behavior and approve a secure alternative before storing sensitive backup content.
+The current worker sends `ServerSideEncryption: "AES256"` on PutObject. Backblaze's S3 PutObject documentation explicitly supports `x-amz-server-side-encryption: AES256` for SSE-B2, and new uploads are encrypted at rest by default when the header is omitted. The current explicit header is therefore provider-supported; retain a live request/response smoke test and verify the returned encryption header before closing the gate. See [Backblaze S3 PutObject](https://www.backblaze.com/apidocs/s3-put-object) and [default encryption announcement](https://www.backblaze.com/blog/backblaze-b2-to-encrypt-new-uploads-by-default/).
 
 ## Secret handling — critical
 
@@ -54,11 +54,12 @@ The secret value is displayed only once. Keep it private. Do not configure these
 5. Run a clean frozen-lockfile install and the repository test suite.
 6. From the isolated staging worker, perform a uniquely named test object upload, read-back, byte-for-byte or SHA-256 verification, list, and delete.
 7. Verify the key cannot read or modify another bucket.
-8. Verify the AES256 PutObject header behavior against B2; record the result.
+8. Run a live PutObject using `ServerSideEncryption: "AES256"`; verify the response reports AES256/SSE-B2 and record the result (provider documentation confirms support, but the live account path remains untested).
 9. Verify the existing gzip backup round-trip and inspect the backup outcome record.
 10. Perform a separate restore drill into a disposable staging database and verify row counts/integrity; upload/read-back alone is not a restore drill.
-11. Verify logs do not contain credentials, signed URLs or backup contents.
-12. Record timestamps, object keys, checksums, test results and redacted configuration as release evidence.
+11. Verify version-aware retention cleanup removes expired object versions, handles pagination/delete markers, and does not delete current backups prematurely.
+12. Verify logs do not contain credentials, signed URLs or backup contents.
+13. Record timestamps, object keys, checksums, test results and redacted configuration as release evidence.
 
 Do not mark storage ready until all applicable checks pass.
 
@@ -72,6 +73,7 @@ Do not mark storage ready until all applicable checks pass.
 - ATLAS staging shared variables: operator has configured all five expected names in Railway project `ATLAS-staging`, environment `staging` (`S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`). Railway environment inventory independently confirms the five names are present; values are not readable through the connected integration and have not been validated. The environment currently has zero services, so no worker can consume them yet.
 - S3 SDK dependency/lockfile: missing from current repository manifest/lockfile.
 - B2 upload/read-back: not tested; no staging service exists to execute the test.
-- Encryption header compatibility: not tested.
+- AES256 SSE-B2 header: explicitly supported by Backblaze's S3 PutObject documentation; live request/response not yet tested.
+- Retention cleanup: current worker's key-only delete does not permanently remove B2 object versions; version-aware deletion/lifecycle policy is still required.
 - Restore drill: not performed.
 - Production: unchanged; the five variables were confirmed only in the separate `ATLAS-staging` / `staging` environment. No production credentials or storage resources were created.
