@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
+import { assertApprovedOmnisBaseUrl, normalizeAllowedOrigins } from "../apps/web/omnigpt-web/src/services/origin-policy.mjs";
 
 const root = "../apps/web/omnigpt-web/";
 
@@ -10,9 +11,8 @@ test("ATLAS OmniGPT client pins tenant credentials to build-approved HTTPS origi
   const entry = await readFile(new URL(root + "src/main.jsx", import.meta.url), "utf8");
   const readme = await readFile(new URL(root + "README.md", import.meta.url), "utf8");
 
+  assert.match(api, /assertApprovedOmnisBaseUrl/);
   assert.match(api, /VITE_OMNIS_ALLOWED_ORIGINS/);
-  assert.match(api, /allowedOrigins\.includes\(parsedBaseUrl\.origin\)/);
-  assert.match(api, /parsedBaseUrl\.protocol !== 'https:'/);
   assert.match(api, /identityVerified: false/);
   assert.match(api, /connection\.identityVerified = true/);
   assert.match(api, /Verify the approved OMNIS tenant connection before sending messages/);
@@ -33,4 +33,35 @@ test("ATLAS OmniGPT copy excludes the incomplete legacy server and persistent cl
   await assert.rejects(access(new URL(root + "server/src/app.ts", import.meta.url)));
   await assert.rejects(access(new URL(root + "client/src/stores/useChatStore.ts", import.meta.url)));
   await assert.rejects(access(new URL(root + "src/App.tsx", import.meta.url)));
+});
+
+test("OmniGPT origin policy accepts only exact approved HTTPS origins", () => {
+  assert.deepEqual(
+    normalizeAllowedOrigins("https://omnis-staging.example/api, https://omnis-staging.example, http://bad.example, https://user:pass@bad.example"),
+    ["https://omnis-staging.example"],
+  );
+  assert.deepEqual(
+    assertApprovedOmnisBaseUrl("https://omnis-staging.example/api/v1/", "https://omnis-staging.example"),
+    { baseUrl: "https://omnis-staging.example/api/v1", origin: "https://omnis-staging.example" },
+  );
+  assert.throws(
+    () => assertApprovedOmnisBaseUrl("https://attacker.example/api", "https://omnis-staging.example"),
+    /not approved/,
+  );
+  assert.throws(
+    () => assertApprovedOmnisBaseUrl("http://omnis-staging.example", "http://omnis-staging.example"),
+    /clean HTTPS/,
+  );
+  assert.throws(
+    () => assertApprovedOmnisBaseUrl("https://user:pass@omnis-staging.example", "https://omnis-staging.example"),
+    /clean HTTPS/,
+  );
+  assert.throws(
+    () => assertApprovedOmnisBaseUrl("https://omnis-staging.example?token=leak", "https://omnis-staging.example"),
+    /clean HTTPS/,
+  );
+  assert.throws(
+    () => assertApprovedOmnisBaseUrl("https://omnis-staging.example", ""),
+    /not approved/,
+  );
 });
