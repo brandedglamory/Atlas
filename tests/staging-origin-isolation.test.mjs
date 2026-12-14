@@ -20,7 +20,7 @@ test("monitor worker has no hard-coded production or cross-environment self-chec
 
 test("J.A.R.V.I.S. requires an explicit ATLAS_ORIGIN and fails closed when missing", async () => {
   const source = await readFile(new URL("../jarvis/index.ts", import.meta.url), "utf8");
-  assert.match(source, /const ORIGIN=Bun\.env\.ATLAS_ORIGIN\|\|""/);
+  assert.match(source, /const ORIGIN=resolveAtlasOrigin\(Bun\.env\)/);
   assert.match(source, /if\(!ORIGIN\)return Response\.json\(\{error:"ATLAS_ORIGIN is not configured; upstream access is disabled\."\}/);
   assert.equal(source.includes(productionHost), false);
 });
