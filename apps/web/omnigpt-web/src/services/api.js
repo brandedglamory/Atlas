@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { assertApprovedOmnisBaseUrl } from './origin-policy.mjs';
 
 let connection = null;
 let conversationId = null;
@@ -8,37 +9,13 @@ let conversationId = null;
  * environment variables, localStorage, sessionStorage, URLs, or logs.
  */
 export const configureOmnis = ({ baseUrl, tenantId, credential }) => {
-  const suppliedBaseUrl = String(baseUrl || '').trim();
-  let parsedBaseUrl;
-  try { parsedBaseUrl = new URL(suppliedBaseUrl); } catch { throw new Error('Enter a valid OMNIS API URL.'); }
-  if (parsedBaseUrl.protocol !== 'https:' || parsedBaseUrl.username || parsedBaseUrl.password || parsedBaseUrl.search || parsedBaseUrl.hash) {
-    throw new Error('Use an HTTPS API URL without embedded credentials, query parameters, or fragments.');
-  }
-  const normalizedBaseUrl = parsedBaseUrl.href.replace(/\/+$/, '');
+  const { baseUrl: normalizedBaseUrl, origin: approvedOrigin } = assertApprovedOmnisBaseUrl(
+    baseUrl,
+    import.meta.env.VITE_OMNIS_ALLOWED_ORIGINS,
+  );
   const normalizedTenantId = String(tenantId || '').trim();
   const normalizedCredential = String(credential || '').trim();
-  const allowedOrigins = String(import.meta.env.VITE_OMNIS_ALLOWED_ORIGINS || '')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .map((value) => {
-      try {
-        const url = new URL(value);
-        return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
-          ? url.origin
-          : null;
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
 
-  if (!normalizedBaseUrl || !/^https:\/\//i.test(normalizedBaseUrl)) {
-    throw new Error('Enter the HTTPS URL of your OMNIS API.');
-  }
-  if (!allowedOrigins.includes(parsedBaseUrl.origin)) {
-    throw new Error('This OMNIS API origin is not approved for this ATLAS build.');
-  }
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(normalizedTenantId)) {
     throw new Error('Enter a valid OMNIS tenant UUID.');
   }
@@ -48,7 +25,7 @@ export const configureOmnis = ({ baseUrl, tenantId, credential }) => {
 
   connection = {
     baseUrl: normalizedBaseUrl,
-    origin: parsedBaseUrl.origin,
+    origin: approvedOrigin,
     tenantId: normalizedTenantId,
     credential: normalizedCredential,
     identityVerified: false,
