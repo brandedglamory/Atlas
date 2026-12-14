@@ -135,3 +135,10 @@ The isolated branch now contains ATLAS-owned UI copies and additional security g
 CI run [49191959733](https://github.com/brandedglamory/Atlas/actions/runs/49191959733) passed all three jobs, including the new UI security-contract tests, strict dependency audit, Python OpenRouter policy/patch tests, and the disposable-PostgreSQL migration-043 integration test. The subsequent documentation/registry-only head `ca7fa81451c94e536778f0441cd337b42d94adb1` is being revalidated in run [49192114850](https://github.com/brandedglamory/Atlas/actions/runs/49192114850).
 
 No OMNIS API or inference endpoint was contacted. No upstream application was deployed. Production `main` remains unchanged; PR #54 remains an isolated draft. The release verdict remains **not production ready**.
+
+### Additional static modules and gateway controls
+
+- Added the ATLAS TITAN Ω copy at `apps/web/titan-omega`: noindex, no external font CDN, persistent local/simulated warning, no remote execution, and no account-sync claim.
+- Added the ATLAS OMNIS Command copy at `apps/web/omnis-command`: tenant credentials remain memory-only and are blocked unless the host provides an approved origin; the copy is noindex.
+- Found that the pinned OMNIS API's explicit OMNIS Command route serves a bundled HTML file and can shadow the maintained static mount. Prepared overlay 0002 to serve the ATLAS copies through a hash-based CSP, with `connect-src 'none'` for TITAN and `connect-src 'self'` for OMNIS Command. Direct `index.html` requests redirect to the protected routes.
+- The Python egress/static-app overlay test step and all deterministic Node tests passed in CI run [49193477456](https://github.com/brandedglamory/Atlas/actions/runs/49193477456). The disposable PostgreSQL app-integration job was still running when this status was updated.
