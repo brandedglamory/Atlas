@@ -26,7 +26,7 @@ SECRET_PATTERNS = (
     re.compile(rb"(?i)\bsk-[A-Za-z0-9_-]{24,}"),
     re.compile(rb"\bgh[pousr]_[A-Za-z0-9]{30,}"),
     re.compile(rb"\bAKIA[A-Z0-9]{16}\b"),
-    re.compile(rb"(?i)(?:api[_-]?key|client[_-]?secret|access[_-]?token)\s*[:=]\s*['""][A-Za-z0-9_./+=-]{24,}['""]"),
+    re.compile(rb"""(?i)(?:api[_-]?key|client[_-]?secret|access[_-]?token)\s*[:=]\s*['"][A-Za-z0-9_./+=-]{24,}['"]"""),
 )
 EXCLUDED_DIRS = {".git", "node_modules", "dist", "build", "coverage", ".next", ".turbo", "__pycache__", ".gradle"}
 EXCLUDED_PATTERNS = (
