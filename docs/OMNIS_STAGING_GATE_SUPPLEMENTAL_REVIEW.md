@@ -87,3 +87,11 @@ The pinned `042_circleci_dispatch_principal_scope.sql` defines `omnis.enforce_ci
 CI now runs `tests/omnis-migration-043.integration.mjs` against the workflow's disposable PostgreSQL 16 service. The test extracts the actual transition-guard function body from pinned migration 042, creates a minimal fixture table, and applies overlay 043. It verifies missing prerequisites fail closed, the trigger attaches, repeated application is idempotent, valid `prepared → triggering → triggered` transitions succeed, immutable tenant changes and invalid transitions fail, and a conflicting same-name trigger is rejected.
 
 The integration step passed in CI run [49191959733](https://github.com/brandedglamory/Atlas/actions/runs/49191959733). **Scope limitation:** this is a focused trigger/overlay test, not execution of all 42 upstream migrations. It does not prove the full OMNIS schema, RLS policies, role grants, existing-row reconciliation or production deployment safety. Those remain release gates.
+
+## Static operator-app gateway review
+
+The pinned OMNIS API registers an explicit `/sites/omnis-command/` route that serves a bundled `STATIC/omnis-command.html` asset before the generic static-site mounts. This can shadow the maintained ATLAS copy under `apps/web/omnis-command`. The inspected API file also had no Content-Security-Policy header on this static route.
+
+ATLAS prepared `patches/0002-secure-static-operator-gateway.patch` and `omnis/static_app_security.py`. The patch serves the maintained TITAN Ω and OMNIS Command copies, uses SHA-256 hashes for reviewed inline scripts, rejects external scripts and inline event handlers, sets `connect-src 'self'`, injects same-origin-only credential approval for OMNIS Command, adds restrictive response headers, and redirects direct `index.html` requests to the protected routes. The helper rejects pages that do not meet its static-app policy. The patch-application and CSP helper tests passed in the Python CI step; the patch is not applied to a live service.
+
+The static gateway overlay is a preparation step only. It does not prove browser behavior, external-origin connectivity, CORS, or production CSP deployment. External API origins remain blocked by default.
