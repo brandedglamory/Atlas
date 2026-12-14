@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "import_policy": {
+    "target_root": "vendor/upstream",
+    "execute_imported_code": false,
+    "install_dependencies": false,
+    "automatic_deployment": false,
+    "production_access": false,
+    "import_secrets": false,
+    "exclude_patterns": [
+      ".git",
+      "node_modules",
+      "vendor",
+      "dist",
+      "build",
+      "coverage",
+      ".env",
+      ".env.*",
+      "*.pem",
+      "*.key",
+      "*.p12",
+      "*.pfx",
+      "*.jks",
+      "*.keystore",
+      "*debug.keystore*",
+      "*credential*",
+      "*secret*",
+      "id_rsa",
+      "id_ed25519",
+      ".npmrc",
+      ".pypirc",
+      "*.sqlite",
+      "*.db"
+    ],
+    "quarantined_status_markers": [
+      "blocked",
+      "quarantined",
+      "production_sensitive",
+      "research_only",
+      "not_reviewed",
+      "prototype",
+      "demo_metrics",
+      "utility_only"
+    ]
+  },
+  "sources": [
+    {
+      "repository": "Leonydis138/all-projects",
+      "commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+      "role": "canonical_catalog_and_current_source"
+    },
+    {
+      "repository": "Leonydis137/all-projects",
+      "commit": "a240464814c948ef19602cf78ea6f049b184e354",
+      "role": "historical_reference_and_vantage_sentinel"
+    }
+  ],
+  "projects": [
+    {
+      "id": "omnis-platform",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "merged/platform",
+      "disposition": "conditional_candidate_pending_security_gates"
+    },
+    {
+      "id": "vantage-ars",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/vantage-ars",
+      "disposition": "production_sensitive_excluded_from_atlas_workflows"
+    },
+    {
+      "id": "omnigpt-web",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/omnigpt-web",
+      "disposition": "conditional_candidate_pending_contract_tests"
+    },
+    {
+      "id": "quantum-flow-os",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/quantum-flow-os",
+      "disposition": "quarantined_autonomous_execution"
+    },
+    {
+      "id": "neural-sovereign",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/neural-sovereign",
+      "disposition": "blocked_auth_and_socket_controls"
+    },
+    {
+      "id": "project-genesis",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/project-genesis",
+      "disposition": "blocked_unisolated_code_execution"
+    },
+    {
+      "id": "codeevolve-ai",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/codeevolve-ai",
+      "disposition": "blocked_auth_and_provider_controls"
+    },
+    {
+      "id": "titan-omega",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/titan-omega",
+      "disposition": "static_host_candidate"
+    },
+    {
+      "id": "omnis-command",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/omnis-command",
+      "disposition": "candidate_pending_api_contract_tests"
+    },
+    {
+      "id": "sa-threads",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/sa-threads",
+      "disposition": "prototype_no_commerce_backend"
+    },
+    {
+      "id": "hybrid-sat-solver-portal",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/hybrid-sat-solver-portal",
+      "disposition": "demo_metrics_unverified"
+    },
+    {
+      "id": "site-mirror-studio",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/web/site-mirror-studio",
+      "disposition": "blocked_auth_and_ssrf"
+    },
+    {
+      "id": "portfolio",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/sites/portfolio",
+      "disposition": "static_public_only_content_review"
+    },
+    {
+      "id": "jacobsbay-site",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/sites/jacobsbay-site",
+      "disposition": "content_rights_review_required"
+    },
+    {
+      "id": "synapse-os",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/mobile/synapse-os",
+      "disposition": "mobile_candidate_pending_build_tests"
+    },
+    {
+      "id": "chatgpt-android-os",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/mobile/chatgpt-android-os",
+      "disposition": "blocked_provider_key_in_source"
+    },
+    {
+      "id": "omnigpt-mobile",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "apps/mobile/omnigpt-mobile",
+      "disposition": "not_reviewed_source_incomplete"
+    },
+    {
+      "id": "covenant",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "services/covenant",
+      "disposition": "blocked_default_credentials_and_auth"
+    },
+    {
+      "id": "autonomous-ai",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "services/autonomous-ai",
+      "disposition": "quarantined_do_not_execute"
+    },
+    {
+      "id": "aeon-engine",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "services/aeon-engine",
+      "disposition": "not_buildable_missing_app_module"
+    },
+    {
+      "id": "codegenie",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "services/codegenie",
+      "disposition": "blocked_execution_and_startup_side_effects"
+    },
+    {
+      "id": "gcd-pvsnp",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "research/gcd-pvsnp",
+      "disposition": "research_only"
+    },
+    {
+      "id": "circuit-lower-bounds",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "research/circuit-lower-bounds",
+      "disposition": "research_quarantine_synthetic_results"
+    },
+    {
+      "id": "uuma",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "research/uuma",
+      "disposition": "research_only_not_production_crypto"
+    },
+    {
+      "id": "omgithub",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "tools/omgithub",
+      "disposition": "quarantined_privileged_automation"
+    },
+    {
+      "id": "self-improving-code-analyzer",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "tools/self-improving-code-analyzer",
+      "disposition": "utility_only_catalog_mismatch"
+    },
+    {
+      "id": "discussion-bot",
+      "source_repository": "Leonydis138/all-projects",
+      "source_path": "services/streamlit/discussion-bot",
+      "disposition": "tutorial_only"
+    }
+  ]
+}
