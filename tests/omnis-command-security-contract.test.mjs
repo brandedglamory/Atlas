@@ -15,6 +15,7 @@ test("integrated OMNIS Command inline JavaScript parses", () => {
 test("ATLAS host origin allowlist defaults empty and blocks unapproved credential destinations", () => {
   assert.match(html, /name="atlas-omnis-allowed-origins" content=""/);
   assert.match(script, /approvedTenantOrigins=new Set/);
+  assert.match(script, /value==='self'\)return location\.origin/);
   assert.match(script, /credential&&!approvedTenantOrigins\.has\(u\.origin\)/);
   assert.match(script, /Credentials may be sent only to an OMNIS origin approved by the ATLAS host/);
   assert.match(html, /name="robots" content="noindex, nofollow"/);
