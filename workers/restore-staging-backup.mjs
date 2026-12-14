@@ -3,6 +3,7 @@ import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { gunzipSync } from "node:zlib";
 import { LATEST_MIGRATION_VERSION, assertMigrationsCurrent } from "../src/migrations.mjs";
 import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
+import { decodeBackupEncryptionKey, decryptBackupPayload } from "./backup-encryption.mjs";
 
 const env = Bun.env;
 let sql;
@@ -15,11 +16,12 @@ try {
     allowedHost: env.ATLAS_RESTORE_ALLOWED_HOST,
   });
   if (env.ATLAS_RESTORE_CONFIRM !== RESTORE_CONFIRMATION) throw new Error("Restore confirmation missing");
+  const encryptionKey = decodeBackupEncryptionKey(env.ATLAS_BACKUP_ENCRYPTION_KEY);
   if (!env.S3_ENDPOINT || !env.S3_BUCKET || !env.S3_REGION || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
     throw new Error("Staging object-storage configuration is incomplete");
   }
   const key = env.ATLAS_RESTORE_OBJECT_KEY || "";
-  if (!key.startsWith("atlas/db/") || key.includes("..") || key.includes("\\") || key.startsWith("/")) {
+  if (!key.startsWith("atlas/db/") || key.includes("..") || key.includes("\\") || key.startsWith("/") || !key.endsWith(".json.gz.enc")) {
     throw new Error("A valid backup key under atlas/db/ is required");
   }
 
@@ -30,7 +32,8 @@ try {
     credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY },
   });
   const object = await s3.send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
-  const compressed = Buffer.from(await object.Body.transformToByteArray());
+  const encrypted = Buffer.from(await object.Body.transformToByteArray());
+  const compressed = decryptBackupPayload(encrypted, encryptionKey);
   const snapshot = JSON.parse(gunzipSync(compressed).toString("utf8"));
   validateSnapshot(snapshot, LATEST_MIGRATION_VERSION);
 
