@@ -63,7 +63,9 @@
         "migration_043_overlay_path": "integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql",
         "openrouter_egress_patch_tested": true,
         "migration_043_overlay_tested_disposable_postgres": true,
-        "full_upstream_migrations_tested": false
+        "full_upstream_migrations_tested": false,
+        "static_gateway_csp_overlay_prepared": true,
+        "static_gateway_patch_path": "integrations/overlays/omnis-platform/patches/0002-secure-static-operator-gateway.patch"
       },
       "atlas_import": {
         "status": "archived_inert",
@@ -279,7 +281,8 @@
         "remote_code_execution": false,
         "local_simulations_labeled": true,
         "external_font_cdn_removed": true,
-        "static_gateway_csp_overlay_prepared": true
+        "static_gateway_csp_overlay_prepared": true,
+        "static_gateway_patch_path": "integrations/overlays/omnis-platform/patches/0002-secure-static-operator-gateway.patch"
       },
       "atlas_import": {
         "status": "archived_inert",
@@ -311,7 +314,9 @@
         "disposition_recorded_at": "2026-12-13",
         "integration_copy_path": "apps/web/omnis-command",
         "origin_allowlist_required": true,
-        "csp_origin_allowlist_required": true
+        "csp_origin_allowlist_required": true,
+        "static_gateway_csp_overlay_prepared": true,
+        "same_origin_only_by_default": true
       },
       "atlas_import": {
         "status": "archived_inert",
