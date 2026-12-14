@@ -13,12 +13,13 @@ SPEC.loader.exec_module(POLICY)
 class OpenRouterOriginPolicyTests(unittest.TestCase):
     def test_overlay_patch_applies_to_the_pinned_upstream_config(self):
         repository = Path(__file__).parents[1]
-        upstream = repository / "vendor" / "upstream" / "projects" / "omnis-platform" / "omnis" / "config.py"
+        upstream = repository / "vendor" / "upstream" / "projects" / "omnis-platform" / "omnis"
         patch = repository / "integrations" / "overlays" / "omnis-platform" / "patches" / "0001-pin-openrouter-egress.patch"
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / "omnis" / "config.py"
-            target.parent.mkdir(parents=True)
-            target.write_text(upstream.read_text(encoding="utf-8"), encoding="utf-8")
+            target_dir = Path(directory) / "omnis"
+            target_dir.mkdir(parents=True)
+            (target_dir / "config.py").write_text((upstream / "config.py").read_text(encoding="utf-8"), encoding="utf-8")
+            (target_dir / "assistant.py").write_text((upstream / "assistant.py").read_text(encoding="utf-8"), encoding="utf-8")
             subprocess.run(["git", "init", "-q"], cwd=directory, check=True)
             result = subprocess.run(
                 ["git", "apply", "--check", "-"],
