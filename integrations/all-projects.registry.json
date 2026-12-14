@@ -60,7 +60,10 @@
         "openrouter_egress_overlay_prepared": true,
         "openrouter_egress_patch_path": "integrations/overlays/omnis-platform/patches/0001-pin-openrouter-egress.patch",
         "migration_043_overlay_prepared": true,
-        "migration_043_overlay_path": "integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql"
+        "migration_043_overlay_path": "integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql",
+        "openrouter_egress_patch_tested": true,
+        "migration_043_overlay_tested_disposable_postgres": true,
+        "full_upstream_migrations_tested": false
       },
       "atlas_import": {
         "status": "archived_inert",
