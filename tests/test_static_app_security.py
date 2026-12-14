@@ -1,5 +1,7 @@
 import importlib.util
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).parents[1]
@@ -10,6 +12,24 @@ SPEC.loader.exec_module(SECURITY)
 
 
 class StaticAppSecurityTests(unittest.TestCase):
+    def test_static_gateway_patch_applies_to_pinned_omnis_api(self):
+        upstream = ROOT / "vendor" / "upstream" / "projects" / "omnis-platform" / "omnis" / "api.py"
+        patch = ROOT / "integrations" / "overlays" / "omnis-platform" / "patches" / "0002-secure-static-operator-gateway.patch"
+        with tempfile.TemporaryDirectory() as directory:
+            target_dir = Path(directory) / "omnis"
+            target_dir.mkdir(parents=True)
+            (target_dir / "api.py").write_text(upstream.read_text(encoding="utf-8"), encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=directory, check=True)
+            result = subprocess.run(
+                ["git", "apply", "--check", "-"],
+                cwd=directory,
+                input=patch.read_text(encoding="utf-8"),
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_titan_html_gets_hash_based_script_csp_and_no_external_connectivity(self):
         html = (ROOT / "apps" / "web" / "titan-omega" / "index.html").read_text(encoding="utf-8")
         secured, policy = SECURITY.secure_static_app_html(html)
