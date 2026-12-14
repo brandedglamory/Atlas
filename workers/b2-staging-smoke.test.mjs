@@ -33,10 +33,11 @@ test("B2 smoke test refuses production and incomplete environment", () => {
 
 test("B2 smoke test uploads, checks AES256 and checksum, then deletes exact version", async () => {
   const sent = [];
+  let uploadedBody;
   S3Client.handler = async (command) => {
     sent.push(command);
-    if (command instanceof PutObjectCommand) return { ServerSideEncryption: "AES256", VersionId: "version-1" };
-    if (command instanceof GetObjectCommand) return { Body: { async transformToByteArray() { return command.input.Key ? Buffer.from(payloadText) : Buffer.alloc(0); } } };
+    if (command instanceof PutObjectCommand) { uploadedBody = Buffer.from(command.input.Body); return { ServerSideEncryption: "AES256", VersionId: "version-1" }; }
+    if (command instanceof GetObjectCommand) return { Body: { async transformToByteArray() { return Buffer.from(uploadedBody); } } };
     if (command instanceof ListObjectVersionsCommand) {
       const alreadyDeleted = sent.some((item) => item instanceof DeleteObjectCommand);
       return { Versions: alreadyDeleted ? [] : [{ Key: command.input.Prefix, VersionId: "version-1", IsLatest: true }] };
