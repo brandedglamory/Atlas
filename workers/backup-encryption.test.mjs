@@ -39,7 +39,7 @@ test("monitor worker encrypts snapshots before B2 upload and decrypts read-back"
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("./atlas-monitor-worker.ts", import.meta.url), "utf8");
   assert.match(worker, /ATLAS_BACKUP_ENCRYPTION_KEY/);
-  assert.match(worker, /encryptBackupPayload\(compressed, encryptionKey\)/);
-  assert.match(worker, /decryptBackupPayload\(encryptedRoundTrip, encryptionKey\)/);
+  assert.match(worker, /encryptBackupPayload\(compressed,\s*encryptionKey\)/);
+  assert.match(worker, /decryptBackupPayload\(encryptedRoundTrip,\s*encryptionKey\)/);
   assert.match(worker, /\.json\.gz\.enc/);
 });
