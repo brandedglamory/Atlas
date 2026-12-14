@@ -1,0 +1,71 @@
+name: ATLAS upstream source snapshot import
+
+on:
+  push:
+    branches:
+      - atlas/source-import-staging
+    paths:
+      - .github/workflows/atlas-source-import.yml
+      - integrations/source-import-manifest.json
+      - scripts/import-upstream-snapshots.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atlas-upstream-import-staging
+  cancel-in-progress: false
+
+jobs:
+  import-pinned-source:
+    name: Archive pinned source trees without execution
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout ATLAS staging branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.ref }}
+          path: atlas
+          fetch-depth: 1
+
+      - name: Checkout canonical upstream snapshot
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Leonydis138/all-projects
+          ref: fdc48f091284fdd61394f3a1556511d73a31c0be
+          path: source-138
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Checkout historical reference snapshot
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Leonydis137/all-projects
+          ref: a240464814c948ef19602cf78ea6f049b184e354
+          path: source-137
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Archive allowlisted project trees
+        working-directory: atlas
+        env:
+          SOURCE_138_PATH: ${{ github.workspace }}/source-138
+          SOURCE_137_PATH: ${{ github.workspace }}/source-137
+        run: python3 scripts/import-upstream-snapshots.py
+
+      - name: Commit imported source snapshot
+        working-directory: atlas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/upstream
+          if git diff --cached --quiet; then
+            echo "No source snapshot changes to commit."
+            exit 0
+          fi
+          git commit -m "Import pinned upstream application source snapshots"
+          git push origin HEAD:${{ github.ref_name }}
