@@ -463,11 +463,13 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "mobile_candidate_pending_build_tests",
+        "status": "mobile_candidate_static_reviewed_build_blocked",
         "execution_enabled": false,
         "publicly_exposed": false,
-        "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "review_document": "docs/SYNAPSE_OS_INTEGRATION_REVIEW.md",
+        "disposition_recorded_at": "2026-12-13",
+        "gradle_wrapper_missing": true,
+        "revocation_tests_pending": true
       },
       "atlas_import": {
         "status": "archived_inert",
