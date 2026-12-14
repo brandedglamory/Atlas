@@ -60,6 +60,7 @@ ATLAS should be a governed control plane, not a single process that imports and 
 
 - The integration foundation and registry are isolated on the integration branch; main was deliberately restored to its pre-integration tree.
 - OMNIS Platform is now copied into `vendor/upstream/Leonydis138/all-projects/fdc48f091284fdd61394f3a1556511d73a31c0be/merged/platform/` as a quarantined 236-file MIT-licensed snapshot; its 42 upstream migrations remain unexecuted.
+- Vantage Sentinel is copied into `vendor/upstream/Leonydis137/all-projects/a240464814c948ef19602cf78ea6f049b184e354/apps/edge/vantage-sentinel/` as a quarantined 10-file MIT-licensed snapshot. Its automatic deployment workflow was excluded and its production-bound Wrangler config must not be used.
 - Five project review tranches plus a separate Vantage Sentinel review are documented.
 - Remediation issues #43–#49 are open in the ATLAS repository.
 - No upstream code was executed. No production database, D1, secrets, Cloudflare deployment, Vantage-ARS endpoint, or production DNS was accessed or modified.
