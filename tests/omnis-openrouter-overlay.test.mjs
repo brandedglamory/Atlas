@@ -8,6 +8,8 @@ test("OMNIS OpenRouter overlay pins the provider URL without changing upstream",
   const helper = await readFile(new URL("../integrations/overlays/omnis-platform/omnis/atlas_openrouter_policy.py", import.meta.url), "utf8");
   assert.match(upstream, /OPENROUTER_BASE_URL = os\.environ\.get/);
   assert.match(patch, /validate_openrouter_base_url/);
+  assert.match(patch, /^@@ -\\d+,\\d+ \\+\\d+,\\d+ @@/m);
+  assert.doesNotMatch(patch, /^@@\\s*$/m);
   assert.match(helper, /parsed\.hostname != "openrouter\.ai"/);
   assert.match(helper, /parsed\.scheme\.lower\(\) != "https"/);
   assert.match(helper, /parsed\.path\.rstrip\("\/"\) != "\/api\/v1"/);
