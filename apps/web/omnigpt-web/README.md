@@ -13,10 +13,11 @@ npm install
 npm run dev
 ```
 
-Optionally set the public API origin in a local, untracked `.env.local`:
+Set the approved API origin in the build environment. `VITE_OMNIS_ALLOWED_ORIGINS` is mandatory; the app fails closed if it is absent or if the entered endpoint is not on that HTTPS allowlist. Example values in a local, untracked `.env.local`:
 
 ```env
-VITE_OMNIS_API_BASE_URL=https://your-api.example.com
+VITE_OMNIS_API_BASE_URL=https://your-approved-api.example.com
+VITE_OMNIS_ALLOWED_ORIGINS=https://your-approved-api.example.com
 ```
 
 The URL is public configuration, not a secret. The application requires HTTPS.
@@ -43,3 +44,10 @@ npm run build
 ```
 
 The backend must have the tenant assistant migrations applied and Ollama (or the configured private inference provider) reachable before chat requests can succeed.
+
+
+## ATLAS integration boundary
+
+The ATLAS copy under `apps/web/omnigpt-web` is the only client candidate. The legacy `server/` and `client/` subtrees from the upstream snapshot are intentionally not included in the integrated app: the legacy Express server imports missing modules and exposes a separate `/api/openai` route, while the legacy client persists conversation history. The approved root client talks directly to an operator-approved OMNIS origin only.
+
+The tenant credential is held in module memory, the selected tenant ID must be a UUID, the credential must use the `omnis_live_` prefix, and message sending is disabled until the identity endpoint confirms the selected tenant. The allowlist is public build configuration, not a secret; never put a provider key in a `VITE_*` variable.
