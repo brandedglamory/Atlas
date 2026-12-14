@@ -141,3 +141,13 @@ Evidence: resource inventory, redacted configuration, TLS checks, and isolation 
 ## Release decision
 
 Production-ready means every critical gate above has evidence, no unresolved critical/high security or data-integrity defect remains, and the release owner has signed the final decision. Until then, ATLAS must be labelled pre-production and must not accept operational reliance.
+
+
+## Environment-bound upstream routing — 2026-12-14
+
+A source audit found that the OpenAPI document and two runtime components contained a production Railway hostname as a fallback. The isolated branch now:
+- advertises the API using a same-origin OpenAPI server URL (`/`);
+- limits the monitor worker's ATLAS self-check to its environment-scoped Railway service URL, with no hard-coded internal or production fallback;
+- requires J.A.R.V.I.S. to receive an explicit `ATLAS_ORIGIN`; it fails closed when missing, and staging requires `ATLAS_ENV=staging`, HTTPS, and an exact `ATLAS_STAGING_ORIGIN_HOST` match. The known production hostname is rejected in staging.
+
+Regression tests cover these routing boundaries. The latest ingestion-validation job passed after the change; the full four-job run is still in progress. This is source/CI evidence only; no Worker or Railway service was deployed or changed.
