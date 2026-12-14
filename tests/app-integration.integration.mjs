@@ -137,6 +137,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       "Backup object storage"
     ]) {
       assert.equal(readinessByName.get(name)?.ready, false, name + " must remain a release gate");
+    assert.match(readinessByName.get("Versioned database migrations").action, /schema-v6 bundles/);
+    assert.doesNotMatch(readinessByName.get("Versioned database migrations").action, /parent remains at version 5/);
     }
 
     const registrationPayload = {
