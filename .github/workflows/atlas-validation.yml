@@ -41,16 +41,13 @@ jobs:
         continue-on-error: true
         run: |
           cd apps/web/omnigpt-web
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          cp package-lock.json /tmp/omnigpt-package-lock.json
+          npm ci --ignore-scripts --no-audit --no-fund
           npm audit --json > /tmp/omnigpt-npm-audit.json || true
       - name: Upload OmniGPT dependency audit report
         uses: actions/upload-artifact@v4
         with:
           name: omnigpt-dependency-audit
-          path: |
-            /tmp/omnigpt-npm-audit.json
-            /tmp/omnigpt-package-lock.json
+          path: /tmp/omnigpt-npm-audit.json
           if-no-files-found: error
           retention-days: 3
       - name: Set up Bun
