@@ -1,4 +1,7 @@
 import postgres from "postgres";
+import { readBoundedText } from "../workers/bounded-response.mjs";
+
+const MAX_UPSTREAM_BYTES = 5 * 1024 * 1024;
 
 const USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
@@ -50,8 +53,9 @@ async function fetchSource(url: string, source: string) {
   if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
   const type = response.headers.get("content-type") || "";
   if (!/(application\/json|application\/[^;]+\+json)/i.test(type)) throw new Error(source + "_INVALID_CONTENT_TYPE");
-  const payload = await response.json() as any;
-  return payload;
+  const text = await readBoundedText(response, MAX_UPSTREAM_BYTES);
+  try { return JSON.parse(text) as any; }
+  catch { throw new Error(source + "_INVALID_JSON"); }
 }
 
 function validateUsgs(payload: any) {
