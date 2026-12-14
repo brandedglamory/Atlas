@@ -293,11 +293,14 @@
       },
       "upstream_lifecycle": "review-required",
       "atlas_integration": {
-        "status": "candidate_pending_api_contract_tests",
+        "status": "candidate_origin_pinned_not_hosted_pending_csp_and_api_contract_tests",
         "execution_enabled": false,
         "publicly_exposed": false,
-        "review_document": "docs/ATLAS_THIRD_TRANCHE_PROJECT_REVIEW.md",
-        "disposition_recorded_at": "2026-12-13"
+        "review_document": "docs/OMNIS_COMMAND_INTEGRATION_REVIEW.md",
+        "disposition_recorded_at": "2026-12-13",
+        "integration_copy_path": "apps/web/omnis-command",
+        "origin_allowlist_required": true,
+        "csp_origin_allowlist_required": true
       },
       "atlas_import": {
         "status": "archived_inert",
