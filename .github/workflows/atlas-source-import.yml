@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   import-pinned-source:
+    if: github.ref == 'refs/heads/atlas/source-import-staging'
     name: Archive pinned source trees without execution
     runs-on: ubuntu-latest
     timeout-minutes: 30
