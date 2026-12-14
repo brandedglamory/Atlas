@@ -1,4 +1,7 @@
 import postgres from "postgres";
+import { readBoundedText } from "../workers/bounded-response.mjs";
+
+const MAX_UPSTREAM_BYTES = 5 * 1024 * 1024;
 
 const SOURCES = {
   earthquakes: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
@@ -24,15 +27,26 @@ async function getJson(url: string, source: string): Promise<any> {
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const response = await fetch(url, {
-        headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
+        redirect: "error",
+        cache: "no-store",
+        headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json, application/geo+json" },
         signal: AbortSignal.timeout(6000)
       });
-      if (response.ok) return response.json();
+      if (response.ok) {
+        const contentType = response.headers.get("content-type") || "";
+        if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
+          throw new Error(source + "_INVALID_CONTENT_TYPE");
+        }
+        const text = await readBoundedText(response, MAX_UPSTREAM_BYTES);
+        try { return JSON.parse(text); }
+        catch { throw new Error(source + "_INVALID_JSON"); }
+      }
       const error = new Error(source + "_HTTP_" + response.status);
       if (response.status < 500 && response.status !== 429) throw error;
       lastError = error;
     } catch (error) {
-      if (error instanceof Error && /_HTTP_4(?!29)\d\d/.test(error.message)) throw error;
+      if (error instanceof Error && (/_HTTP_4(?!29)\d\d/.test(error.message) ||
+          /_INVALID_CONTENT_TYPE|_INVALID_JSON|size limit|UTF-8/.test(error.message))) throw error;
       lastError = error;
     }
     if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
@@ -267,7 +281,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       const message = error instanceof Error ? error.message : String(error);
       const statusMatch = message.match(/_HTTP_(\d{3})/);
       const reason = statusMatch ? "upstream_http_error" :
-        message.includes("INVALID_SCHEMA") ? "upstream_invalid_response" : "upstream_unavailable";
+        /INVALID|size limit|UTF-8/.test(message) ? "upstream_invalid_response" : "upstream_unavailable";
       return json({
         status: "unavailable",
         reason,
