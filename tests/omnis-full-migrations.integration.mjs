@@ -33,18 +33,29 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
   targetUrl.pathname = `/${targetDatabase}`;
   db = postgres(targetUrl.toString(), { max: 1, onnotice: () => {} });
 
-  // OMNIS intentionally expects these capability groups to be provisioned
-  // separately before migrations 030–040. These are disposable, non-login,
-  // non-owner roles with no passwords or elevated attributes.
-  for (const role of [
+  // Model the documented migration owner: table owner, BYPASSRLS and
+  // CREATEROLE, but deliberately NOT superuser, login-enabled or CREATEDB.
+  await admin.unsafe("CREATE ROLE omnis_migration_owner NOLOGIN BYPASSRLS CREATEROLE NOSUPERUSER NOCREATEDB NOREPLICATION");
+  await admin.unsafe("GRANT CREATE ON DATABASE atlas_omnis_migration_test TO omnis_migration_owner");
+  await db.unsafe("GRANT USAGE, CREATE ON SCHEMA public TO omnis_migration_owner");
+
+  // Capability groups are provisioned separately as required by the upstream
+  // README. The migration owner receives admin option to grant them to logins.
+  const capabilityGroups = [
     "omnis_app",
     "omnis_validation_scheduler",
     "omnis_validation_queue_consumer",
     "omnis_validation_collector",
     "omnis_validation_artifact_service",
-  ]) {
-    await db.unsafe(`CREATE ROLE ${role} NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`);
+    "omnis_validation_worker_claim",
+    "omnis_validation_dispatch_claim",
+    "omnis_validation_circleci_exchange",
+  ];
+  for (const role of capabilityGroups) {
+    await db.unsafe("CREATE ROLE " + role + " NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
   }
+  await db.unsafe("GRANT omnis_app, omnis_validation_scheduler, omnis_validation_queue_consumer, omnis_validation_collector, omnis_validation_artifact_service, omnis_validation_worker_claim, omnis_validation_dispatch_claim, omnis_validation_circleci_exchange TO omnis_migration_owner WITH ADMIN OPTION");
+  await db.unsafe("SET ROLE omnis_migration_owner");
 
   const migrationDir = new URL("../vendor/upstream/projects/omnis-platform/migrations/", import.meta.url);
   const names = (await readdir(migrationDir))
@@ -97,6 +108,17 @@ test("all OMNIS migrations 001–042 and ATLAS overlay 043 apply on a fresh disp
 
   const overlay = await readFile(new URL("../integrations/overlays/omnis-platform/migrations/043_circleci_dispatch_transition_guard.sql", import.meta.url), "utf8");
   await db.unsafe(overlay);
+  await db.unsafe("RESET ROLE");
+
+  const migrationOwner = await db.unsafe("SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = 'omnis_migration_owner'");
+  assert.equal(migrationOwner.length, 1);
+  assert.equal(migrationOwner[0].rolcanlogin, false);
+  assert.equal(migrationOwner[0].rolsuper, false);
+  assert.equal(migrationOwner[0].rolcreatedb, false);
+  assert.equal(migrationOwner[0].rolcreaterole, true);
+  assert.equal(migrationOwner[0].rolbypassrls, true);
+  const schemaOwner = await db.unsafe("SELECT pg_get_userbyid(nspowner) AS owner FROM pg_namespace WHERE nspname = 'omnis'");
+  assert.equal(schemaOwner[0]?.owner, "omnis_migration_owner");
 
   const requiredTables = [
     "tenant", "tenant_membership", "api_credential", "tenant_evidence",
