@@ -18,7 +18,8 @@ test("all-projects registry pins both upstream repositories", () => {
 });
 
 test("catalog entries have unique IDs and valid source paths", () => {
-  assert.equal(registry.projects.length, 27);\n  assert.match(registry.review_branch, /^atlas\\/integration-validation-v\\d+-[a-z0-9-]+$/);
+  assert.equal(registry.projects.length, 27);
+  assert.match(registry.review_branch, /^atlas\/integration-validation-v\d+-[a-z0-9-]+$/);
   const ids = registry.projects.map((project) => project.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const project of registry.projects) {
@@ -26,7 +27,8 @@ test("catalog entries have unique IDs and valid source paths", () => {
     assert.ok(project.summary);
     assert.ok(["node", "python", "static", "pnpm", "android", "expo"].includes(project.kind));
     assert.equal(project.atlas_integration.execution_enabled, false);
-    assert.equal(project.atlas_integration.publicly_exposed, false);\n    assert.equal(project.source_repository, "Leonydis138/all-projects");
+    assert.equal(project.atlas_integration.publicly_exposed, false);
+    assert.equal(project.source_repository, "Leonydis138/all-projects");
     assert.notEqual(project.atlas_integration.status, "catalogued_pending_review");
     assert.ok(project.atlas_integration.review_document);
     assert.equal(project.atlas_integration.disposition_recorded_at, "2026-12-13");
@@ -40,13 +42,15 @@ test("integration policy is fail-closed", () => {
   assert.equal(registry.policy.production_access, false);
   assert.equal(registry.policy.secrets_imported, false);
   assert.equal(registry.additional_components[0].id, "vantage-sentinel");
-  assert.equal(registry.additional_components[0].atlas_integration.execution_enabled, false);\n  assert.equal(registry.additional_components[0].source_repository, "Leonydis137/all-projects");
+  assert.equal(registry.additional_components[0].atlas_integration.execution_enabled, false);
+  assert.equal(registry.additional_components[0].source_repository, "Leonydis137/all-projects");
   assert.equal(registry.review.catalog_projects_with_disposition, 27);
   assert.equal(registry.review.review_depth, "preliminary_static_source_review");
   assert.equal(registry.review.additional_components_with_disposition, 1);
   assert.equal(registry.additional_components[0].atlas_integration.status, "blocked_production_coupling_and_public_data");
   assert.equal(registry.additional_components[0].atlas_integration.disposition_recorded_at, "2026-12-13");
-  assert.equal(registry.projects.find((project) => project.id === "vantage-ars").atlas_integration.review_document, "docs/ATLAS_VANTAGE_ARS_CONTROL_REVIEW_ADDENDUM.md");\n  assert.equal(registry.projects.find((project) => project.id === "vantage-ars").atlas_integration.source_snapshot.deployment_workflows_excluded, 8);
+  assert.equal(registry.projects.find((project) => project.id === "vantage-ars").atlas_integration.review_document, "docs/ATLAS_VANTAGE_ARS_CONTROL_REVIEW_ADDENDUM.md");
+  assert.equal(registry.projects.find((project) => project.id === "vantage-ars").atlas_integration.source_snapshot.deployment_workflows_excluded, 8);
 });
 
 
@@ -60,7 +64,10 @@ test("ATLAS command console renders the authenticated reviewed integration regis
   assert.match(source, /description\.textContent=item\.summary/);
   assert.match(source, /list\.replaceChildren\(\)/);
   assert.match(source, /Pinned source/);
-  assert.match(source, /Review notes/);\n  assert.match(source, /Vendored snapshot/);\n  assert.match(source, /reviewBranch/);\n  assert.match(source, /Source snapshot:/);
+  assert.match(source, /Review notes/);
+  assert.match(source, /Vendored snapshot/);
+  assert.match(source, /reviewBranch/);
+  assert.match(source, /Source snapshot:/);
   assert.match(source, /noopener noreferrer/);
   assert.ok(source.includes('replace("</footer>","</footer>"+archivePanelHtml+integrationPanelHtml)'));
 });
