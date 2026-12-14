@@ -60,9 +60,8 @@ try {
 
   const totalRows = Object.values(restored).reduce((sum, count) => sum + count, 0);
   console.log(JSON.stringify({ status: "success", objectKey: key, schemaVersion: LATEST_MIGRATION_VERSION, restoredRows: totalRows, tableCounts: restored }));
-} catch (error) {
-  const safeMessage = String(error?.message || "Restore failed").replace(/[\\r\\n]/g, " ").slice(0, 240);
-  console.error(JSON.stringify({ status: "failed", error: safeMessage }));
+} catch {
+  console.error(JSON.stringify({ status: "failed", error: "RESTORE_FAILED" }));
   process.exitCode = 1;
 } finally {
   if (sql) await sql.end({ timeout: 5 }).catch(() => {});
