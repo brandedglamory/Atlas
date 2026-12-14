@@ -5,9 +5,9 @@ import base64
 import hashlib
 import re
 
-_SCRIPT_BLOCK = re.compile(r"<script\\b([^>]*)>([\\s\\S]*?)</script\\s*>", re.IGNORECASE)
-_EXTERNAL_SCRIPT = re.compile(r"<script\\b[^>]*\\bsrc\\s*=", re.IGNORECASE)
-_INLINE_EVENT_HANDLER = re.compile(r"<[^>]+\\son[a-z]+\\s*=", re.IGNORECASE | re.DOTALL)
+_SCRIPT_BLOCK = re.compile(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", re.IGNORECASE)
+_EXTERNAL_SCRIPT = re.compile(r"<script\b[^>]*\bsrc\s*=", re.IGNORECASE)
+_INLINE_EVENT_HANDLER = re.compile(r"<[^>]+\son[a-z]+\s*=", re.IGNORECASE | re.DOTALL)
 _COMMAND_ORIGIN_META = '<meta name="atlas-omnis-allowed-origins" content="">'
 
 
@@ -24,7 +24,7 @@ def secure_static_app_html(html: str, *, allow_same_origin: bool = False) -> tup
         raise ValueError("static operator app must contain a reviewed inline script")
     hashes = []
     for attributes, body in scripts:
-        if re.search(r"\\bsrc\\s*=", attributes, re.IGNORECASE):
+        if re.search(r"\bsrc\s*=", attributes, re.IGNORECASE):
             raise ValueError("external script sources are not permitted")
         digest = base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode("ascii")
         hashes.append("'sha256-" + digest + "'")
