@@ -37,6 +37,12 @@ jobs:
           node-version: "22"
       - name: Run deterministic ingestion tests
         run: npm test
+      - name: Set up Python for isolated OMNIS overlay tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test OMNIS OpenRouter egress policy overlay
+        run: python -m unittest tests/test_omnis_openrouter_policy.py
       - name: Audit isolated OmniGPT web dependencies without running package scripts
         run: |
           cd apps/web/omnigpt-web
