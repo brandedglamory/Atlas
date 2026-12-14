@@ -17,14 +17,14 @@
     {
       "id": "omnis-platform",
       "archive_group": "projects",
-      "files_copied": 221,
-      "files_excluded": 17,
+      "files_copied": 222,
+      "files_excluded": 16,
       "secret_candidates_excluded": [
         "FREE_MODEL_RUNTIME.md"
       ],
       "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
       "status": "already_archived_unchanged",
-      "files_present": 222
+      "files_present": 223
     },
     {
       "id": "vantage-ars",
@@ -299,8 +299,8 @@
     }
   ],
   "totals": {
-    "files_copied": 5052,
-    "files_excluded": 33,
+    "files_copied": 5053,
+    "files_excluded": 32,
     "secret_candidates_excluded": 4,
     "missing_sources": 0
   }
