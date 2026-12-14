@@ -55,6 +55,13 @@ def main() -> None:
     if policy.get("execute_imported_code") is not False or policy.get("production_access") is not False:
         raise SystemExit("Refusing import: source execution and production access must remain disabled")
 
+    previous_report_path = TARGET_ROOT / "IMPORT_REPORT.json"
+    try:
+        previous_report = json.loads(previous_report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        previous_report = {}
+    previous_projects = {item.get("id"): item for item in previous_report.get("projects", [])}
+
     report = {
         "schema_version": 1,
         "status": "source_snapshot_archived_not_executed",
@@ -95,12 +102,20 @@ def main() -> None:
                     and previous.get("source_path") == project["source_path"]
                     and previous.get("archive_group") == group):
                 existing_count = sum(1 for item in destination.rglob("*") if item.is_file())
+                old = previous_projects.get(project["id"], {})
+                archived_files = old.get("files_copied", max(0, existing_count - 1))
+                excluded_files = old.get("files_excluded", 0)
+                secret_files = old.get("secret_candidates_excluded", [])
                 report["projects"].append({
                     "id": project["id"], "archive_group": group,
-                    "files_copied": 0, "files_excluded": 0,
+                    "files_copied": archived_files, "files_excluded": excluded_files,
+                    "secret_candidates_excluded": secret_files,
                     "source_commit": source_meta["commit"],
                     "status": "already_archived_unchanged", "files_present": existing_count,
                 })
+                report["totals"]["files_copied"] += archived_files
+                report["totals"]["files_excluded"] += excluded_files
+                report["totals"]["secret_candidates_excluded"] += len(secret_files)
                 continue
 
         if destination.exists():
