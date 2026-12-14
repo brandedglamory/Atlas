@@ -59,6 +59,8 @@ export const migrations = [
   ] }
 ];
 
+export const LATEST_MIGRATION_VERSION = migrations[migrations.length - 1].version;
+
 export async function runMigrations(sql) {
   await sql.unsafe("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
   await sql.begin(async tx => {
