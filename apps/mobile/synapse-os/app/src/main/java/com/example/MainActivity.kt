@@ -1,4 +1,4 @@
-package com.example
+package ai.atlas.mobile
 
 import android.content.Context
 import android.os.Bundle
@@ -24,7 +24,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ui.theme.MyApplicationTheme
+import ai.atlas.mobile.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,8 +49,8 @@ private val Muted = Color(0xFF9CB0C3)
 data class ChatLine(val role: String, val content: String)
 
 class SecureCredentialStore(context: Context) {
-    private val prefs = context.getSharedPreferences("omnis_secure_session", Context.MODE_PRIVATE)
-    private val alias = "omnis.mobile.credential.v1"
+    private val prefs = context.getSharedPreferences("atlas_secure_session", Context.MODE_PRIVATE)
+    private val alias = "atlas.mobile.credential.v1"
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -142,7 +142,7 @@ class OmnisApi(baseUrl: String, private val credential: String) {
         val result = request(
             "/v1/tenant/assistant/conversations",
             "POST",
-            JSONObject().put("title", "OMNIS Mobile")
+            JSONObject().put("title", "ATLAS Mobile")
         )
         return result.getJSONObject("conversation").getString("conversation_id")
     }
@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
 fun OmnisApp() {
     val context = LocalContext.current
     val store = remember { SecureCredentialStore(context) }
-    val prefs = remember { context.getSharedPreferences("omnis_mobile", Context.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("atlas_mobile", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
 
     var baseUrl by remember { mutableStateOf(prefs.getString("base_url", "") ?: "") }
@@ -222,7 +222,7 @@ fun OmnisApp() {
     fun connect() {
         scope.launch {
             busy = true
-            notice = "Connecting to OMNIS…"
+            notice = "Connecting to ATLAS workspace…"
             try {
                 val normalized = baseUrl.trim().trimEnd('/')
                 val parsed = android.net.Uri.parse(normalized)
@@ -311,8 +311,8 @@ fun OmnisApp() {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    Text("OMNIS", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Text("SOVEREIGN INTELLIGENCE PLATFORM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                    Text("ATLAS", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                    Text("GOVERNED MOBILE CLIENT", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
                 }
                 if (identity != null) {
                     TextButton(onClick = { disconnect() }) { Text("DISCONNECT", color = Cyan, fontSize = 10.sp) }
@@ -364,7 +364,7 @@ fun OmnisApp() {
                     }
                     "Assistant" -> Column(Modifier.weight(1f).fillMaxWidth()) {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).background(Panel, RoundedCornerShape(18.dp)).padding(12.dp)) {
-                            if (messages.isEmpty()) Text("Start a conversation with the governed OMNIS assistant. Responses use the server's configured self-hosted free model.", color = Muted, fontSize = 13.sp)
+                            if (messages.isEmpty()) Text("Start a conversation with the governed OMNIS assistant. Responses use the server-configured model and provider policy.", color = Muted, fontSize = 13.sp)
                             messages.forEach { line ->
                                 val mine = line.role == "user"
                                 Card(
@@ -380,7 +380,7 @@ fun OmnisApp() {
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f), placeholder = { Text("Message OMNIS…") }, maxLines = 4)
+                            OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f), placeholder = { Text("Message the assistant…") }, maxLines = 4)
                             Spacer(Modifier.width(8.dp))
                             Button(onClick = { sendMessage() }, enabled = !busy && draft.isNotBlank()) { Text("SEND") }
                         }
