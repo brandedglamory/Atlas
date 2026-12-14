@@ -16,7 +16,7 @@ Purpose: current disposition of every 27 catalogued project and the additional V
 | 6 | Project Genesis | Node | **Blocked** | Isolated code runner, auth, autonomous-loop off, remove synthetic win-rate fallback |
 | 7 | CodeEvolveAI | Node | **Blocked** | Auth/tenant scoping, provider privacy, response-log redaction and migrations |
 | 8 | TITAN Ω | Static | **Static-host candidate** | Keep Run disabled; label local simulations; no account-sync claims |
-| 9 | OMNIS Command | Static | **Strong operator-console candidate** | Isolated live API contract tests; server remains authority |
+| 9 | OMNIS Command | Static | **Strong operator-console candidate; ATLAS copy origin-gated** | Inject exact approved OMNIS origin and matching CSP `connect-src`; live API contract tests for tenant permissions, evidence, audit and revocation; no worker/runtime capability |
 | 10 | SA Threads | Node | **UI prototype only** | Server-side Gemini proxy, verified inventory, real checkout/payment and privacy |
 | 11 | Hybrid SAT Solver Portal | Static | **Demo only; metrics unverified** | Replace sample values with provenance-backed reproducible benchmarks |
 | 12 | Site Mirror Studio | pnpm | **Blocked** | Auth/tenant job ownership, exact CORS, DNS pinning and comprehensive SSRF defenses |
