@@ -141,4 +141,6 @@ The isolated ATLAS branch now includes `tests/titan-static-contract.test.mjs`, w
 
 The ATLAS main application response also applies a nonce-based Content Security Policy, `frame-ancestors 'none'`, `object-src 'none'`, `X-Frame-Options: DENY`, `nosniff` and a strict referrer policy. Disposable-PostgreSQL integration tests verify the page nonce matches the CSP and inline scripts are not permitted through `unsafe-inline`.
 
+- Leaflet 1.9.4 CSS and JavaScript now carry the official SHA-256 SRI hashes and `crossorigin="anonymous"`. The shell still loads `globe.gl@2.46.2` and `d3@7.9.0` from unpkg without SRI. Before public launch, self-host those pinned assets or add independently verified SRI hashes; do not copy unverified hashes.
+
 These are source/CI controls only. TITAN Ω remains a static-host candidate, not a deployed module; no account sync, encryption at rest, backup, or code execution is claimed.
