@@ -39,8 +39,15 @@ export function validateRestoreTarget({ environment, confirmation, databaseUrl, 
   } catch {
     throw new Error("Restore database URL is invalid");
   }
+  if (!["postgres:", "postgresql:"].includes(parsed.protocol)) {
+    throw new Error("Restore target must use a PostgreSQL connection URL");
+  }
   const databaseName = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
-  if (!parsed.hostname || parsed.hostname !== allowedHost) {
+  if (!/^[A-Za-z0-9_-]{1,63}$/.test(databaseName)) {
+    throw new Error("Restore database name is invalid");
+  }
+  const expectedHost = String(allowedHost).trim().toLowerCase();
+  if (!parsed.hostname || parsed.hostname.toLowerCase() !== expectedHost) {
     throw new Error("Restore database host does not match the explicit allowlist");
   }
   const normalizedDatabaseName = databaseName.toLowerCase();
