@@ -1,4 +1,6 @@
 import postgres from "postgres";
+import { readBoundedText } from "../workers/bounded-response.mjs";
+import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 
 const USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
@@ -50,7 +52,8 @@ async function fetchSource(url: string, source: string) {
   if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
   const type = response.headers.get("content-type") || "";
   if (!/(application\/json|application\/[^;]+\+json)/i.test(type)) throw new Error(source + "_INVALID_CONTENT_TYPE");
-  const payload = await response.json() as any;
+  const body = await readBoundedText(response, 5 * 1024 * 1024);
+  const payload = JSON.parse(body) as any;
   return payload;
 }
 
@@ -136,7 +139,7 @@ async function ingest(env: Env, requestId: string) {
       `;
       const row = identity[0];
       if (row?.role_name !== "atlas_worker" || row?.database_name !== "atlas_staging" ||
-          row?.schema_version !== 5 || !row?.can_insert_nodes || !row?.can_insert_edges) {
+          row?.schema_version !== LATEST_MIGRATION_VERSION || !row?.can_insert_nodes || !row?.can_insert_edges) {
         throw new Error("staging_identity_schema_or_write_grant_check_failed");
       }
 
@@ -274,5 +277,8 @@ export default {
     if (env.ATLAS_ENV !== "staging") return reply({ status: "unavailable", reason: "staging_only_worker" }, 503, requestId);
     if (!await authorized(request, env.ATLAS_INGEST_TOKEN)) return reply({ error: "Unauthorized" }, 401, requestId);
     return ingest(env, requestId);
+  },
+  async scheduled(_event: { cron: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
+    ctx.waitUntil(ingest(env, crypto.randomUUID()));
   }
 };
