@@ -265,7 +265,7 @@ async function ingest(env: Env, requestId: string) {
           'staging_knowledge_ingest.completed',
           'knowledge_graph',
           ${requestId},
-          ${JSON.stringify({
+          ${sql.json({
             requestId,
             environment: "staging",
             database: "atlas_staging",
@@ -274,7 +274,7 @@ async function ingest(env: Env, requestId: string) {
               nasaEonet: { status: eonet ? "ingested" : "unavailable", accepted: eonet?.records.length ?? 0, rejected: eonet?.rejected ?? 0 }
             },
             upsertAttempts: { nodes, edges }
-          })}::jsonb
+          })}
         )
       `;
       return { nodes, edges };
