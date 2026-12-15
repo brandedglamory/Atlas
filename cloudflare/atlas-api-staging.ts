@@ -28,12 +28,12 @@ async function getJson(url: string, source: string): Promise<any> {
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const requestedOrigin = new URL(url).origin;
-      const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
+      const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean; cacheTtlByStatus: Record<string, number> } } = {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
         redirect: "follow",
         signal: AbortSignal.timeout(timeoutMs)
       };
-      if (isGdelt) init.cf = { cacheTtl: 300, cacheEverything: true };
+      init.cf = { cacheTtl: 300, cacheEverything: true, cacheTtlByStatus: { "200-299": 300, "429": 0, "500-599": 0 } };
       const response = await fetch(url, init);
       // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
       if (new URL(response.url || url).origin !== requestedOrigin) {
@@ -51,7 +51,7 @@ async function getJson(url: string, source: string): Promise<any> {
         return JSON.parse(body);
       }
       const error = new Error(source + "_HTTP_" + response.status);
-      if (response.status < 500 && response.status !== 429) throw error;
+      if (response.status < 500) throw error;
       lastError = error;
     } catch (error) {
       if (error instanceof Error && /_HTTP_4(?!29)\d\d/.test(error.message)) throw error;
@@ -139,7 +139,7 @@ async function fetchNewsRecords(query: string) {
       language: article.language,
       sourceCountry: article.sourcecountry
     })).filter((article: any) => article.title && /^https?:\/\//i.test(article.url || ""));
-    if (items.length) return { status: "operational", source: SOURCES.news, provider: "GDELT", fetchedAt: new Date().toISOString(), items };
+    return { status: "operational", source: SOURCES.news, provider: "GDELT", fetchedAt: new Date().toISOString(), items };
   } catch {
     // GDELT can be slow or temporarily unavailable; use a clearly labelled public RSS alternative.
   }
