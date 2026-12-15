@@ -8,6 +8,10 @@
   "vars": {
     "ATLAS_ENV": "staging"
   },
+  "assets": {
+    "directory": "./atlas-ui",
+    "run_worker_first": ["/api/*", "/healthz"]
+  },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
