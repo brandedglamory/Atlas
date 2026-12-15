@@ -88,5 +88,16 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.ok(source.includes("sql.json(properties)"));
     assert.ok(!source.includes("JSON.stringify(properties)}::jsonb"));
   });
+  test("staging ingestion batches deduplicated graph upserts", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.ok(source.includes("const nodeRows = new Map"));
+    assert.ok(source.includes("const edgeRows = new Map"));
+    assert.ok(source.includes("VALUES ${tx(nodeValues,"));
+    assert.ok(source.includes("VALUES ${tx(edgeValues,"));
+    assert.ok(source.includes("uniqueNodes: nodeValues.length"));
+    assert.ok(source.includes("uniqueEdges: edgeValues.length"));
+    assert.ok(!source.includes("await putNode("));
+    assert.ok(!source.includes("await putEdge("));
+  });
 
 });
