@@ -51,6 +51,24 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.equal(response.status, 503);
   });
 
+  test("scheduled trigger runs only in staging and queues ingestion without a bearer token", async () => {
+    const queued = [];
+    await worker.scheduled(
+      { cron: "*/5 * * * *", scheduledTime: 0 },
+      { ATLAS_ENV: "production" },
+      { waitUntil: promise => queued.push(promise) }
+    );
+    assert.equal(queued.length, 0);
+
+    await worker.scheduled(
+      { cron: "*/5 * * * *", scheduledTime: 0 },
+      { ATLAS_ENV: "staging" },
+      { waitUntil: promise => queued.push(promise) }
+    );
+    assert.equal(queued.length, 1);
+    await queued[0];
+  });
+
   test("unknown routes return 404", async () => {
     const response = await worker.fetch(new Request("https://ingest.test/unknown"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
