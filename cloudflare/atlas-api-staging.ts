@@ -194,8 +194,14 @@ async function databaseIngestionStatus(env: Env) {
     `;
     const runs = await sql`
       SELECT created_at AS "completedAt",
-             details->'providers' AS providers,
-             details->'upsertAttempts' AS "upsertAttempts"
+             CASE WHEN jsonb_typeof(details) = 'string'
+               THEN ((details #>> '{}')::jsonb)->'providers'
+               ELSE details->'providers'
+             END AS providers,
+             CASE WHEN jsonb_typeof(details) = 'string'
+               THEN ((details #>> '{}')::jsonb)->'upsertAttempts'
+               ELSE details->'upsertAttempts'
+             END AS "upsertAttempts"
       FROM audit_events
       WHERE action = 'staging_knowledge_ingest.completed'
       ORDER BY created_at DESC
