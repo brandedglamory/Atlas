@@ -77,4 +77,10 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.ok(source.includes("for (let attempt = 0; attempt <= delays.length; attempt++)"));
   });
 
+  test("ingestion writes audit details as a JSONB object", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.ok(source.includes("${sql.json({"));
+    assert.ok(!source.includes("${JSON.stringify({"));
+  });
+
 });
