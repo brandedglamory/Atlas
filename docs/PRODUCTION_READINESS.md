@@ -11,6 +11,39 @@ This document is an evidence checklist, not a declaration that ATLAS is producti
 - Preserve source provenance, provider timestamps, retrieval timestamps, validation outcomes, and confidence for all intelligence records.
 - A valid empty provider feed is not an outage; an unavailable or malformed provider must be reported as degraded, never as zero activity.
 
+## Current staging evidence (verified 2026-12-15)
+
+The active pre-production path is **Cloudflare Workers + Neon**, not the empty Railway staging project described in the historical baseline below.
+
+- UI and read-only API: `atlas-api-staging` at https://atlas-api-staging.brandedglamory-atlas.workers.dev/.
+- Scheduled ingestion: `atlas-staging-ingest`, five-minute cron, with bounded retries for provider HTTP 429/5xx and same-origin-only redirects.
+- Database: isolated Neon database `atlas_staging`, accessed through the staging Hyperdrive binding. The staging API reports schema version 6. The separate staging identity/isolation workflow has passed; no production database is used.
+- Live provider smoke evidence: USGS 228 earthquake records; NASA EONET 100 natural-event records; GDELT 10 news records; Open-Meteo current conditions plus a seven-day forecast. GDELT may return HTTP 429; the API reports it as unavailable/degraded and never fabricates headlines.
+- Persisted staging graph: the ingestion gate verified 527 nodes and 560 relationships, with successful `usgs` and `nasa-eonet` source checks. The evidence came from the scheduled Worker and PostgreSQL status endpoint, not test fixtures.
+- The ingestion audit writer now uses a JSONB object parameter, and the API reader supports both legacy double-encoded rows and the corrected object form. The reader compatibility was verified; a subsequent scheduled run must confirm new audit rows have `jsonb_typeof(details) = 'object'`.
+- Cloudflare Worker telemetry is enabled. Scheduled ingestion and API requests are observable, but alert routing and on-call response are not yet configured.
+
+### Staging endpoints
+
+- UI: https://atlas-api-staging.brandedglamory-atlas.workers.dev/
+- API health: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
+- Ingestion status: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/ingestion
+- Knowledge graph: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/knowledge/graph
+- Ingestion Worker health: https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/healthz
+- Isolation probe health: https://atlas-staging.brandedglamory-atlas.workers.dev/healthz
+
+### Remaining production blockers
+
+- No active custom domain/Cloudflare zone is configured; the staging UI is workers.dev only.
+- The staging dashboard is public and read-only; production authentication, admin access policy, MFA and authorization review remain open.
+- Automated backups and a current restore drill for the Neon staging database are not verified. Backblaze B2/R2 storage must not be treated as production-ready until upload, integrity, retention and restore tests pass.
+- No independent security review/penetration test, alerting/on-call process, or disaster-recovery exercise is complete.
+- The requested 3D globe/visualization layer is not implemented; current map/graph presentation is 2D.
+- South African legal and POPIA review, operator/Information Officer details, CIPC status, privacy/terms/support contacts and cross-border processing review remain open.
+- Native mobile authentication/device builds and accessibility review remain open.
+- Production Railway services and production data remain untouched. No production release is approved.
+
+
 ## Current known blockers (verified 2026-12-11)
 
 - The Railway project `ATLAS-staging` has an empty staging environment: no services, database, volumes, or buckets.
