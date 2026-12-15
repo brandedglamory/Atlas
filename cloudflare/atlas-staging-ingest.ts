@@ -41,30 +41,54 @@ async function authorized(request: Request, expected: string | undefined) {
   return difference === 0;
 }
 
-async function fetchSource(url: string, source: string) {
+async function fetchSource(url: string, source: string): Promise<any> {
   const requestedOrigin = new URL(url).origin;
-  const response = await fetch(url, {
-    method: "GET",
-    redirect: "follow",
-    cache: "no-store",
-    headers: { accept: "application/json, application/geo+json", "user-agent": "ATLAS-Staging-Ingestion/1.0" },
-    signal: AbortSignal.timeout(8000)
-  });
-  // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
-  if (new URL(response.url || url).origin !== requestedOrigin) {
-    throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
+  const delays = [1000, 2000];
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        redirect: "follow",
+        cache: "no-store",
+        headers: { accept: "application/json, application/geo+json", "user-agent": "ATLAS-Staging-Ingestion/1.0" },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (new URL(response.url || url).origin !== requestedOrigin) {
+        throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
+      }
+      if (!response.ok) {
+        const error = new Error(source + "_HTTP_" + response.status);
+        if (response.status < 500 && response.status !== 429) throw error;
+        lastError = error;
+      } else {
+        const type = response.headers.get("content-type") || "";
+        const normalizedContentType = type.split(";")[0].trim().toLowerCase();
+        const isJsonContentType = normalizedContentType === "application/json" || normalizedContentType.endsWith("+json");
+        const isEonetJsonMislabel = source === "NASA_EONET" && normalizedContentType === "application/rss+xml";
+        if (!isJsonContentType && !isEonetJsonMislabel) {
+          throw new Error(source + "_INVALID_CONTENT_TYPE_" + normalizedContentType.slice(0, 80));
+        }
+        const body = await readBoundedText(response, 5 * 1024 * 1024);
+        try {
+          return JSON.parse(body);
+        } catch {
+          throw new Error(source + "_INVALID_JSON");
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const statusMatch = message.match(/_HTTP_(\d{3})/);
+      const status = statusMatch ? Number(statusMatch[1]) : null;
+      if ((status !== null && status < 500 && status !== 429) ||
+          message.includes("_REDIRECT_ORIGIN_NOT_ALLOWED") ||
+          message.includes("_INVALID_CONTENT_TYPE") ||
+          message.includes("_INVALID_JSON")) throw error;
+      lastError = error;
+    }
+    if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
   }
-  if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
-  const type = response.headers.get("content-type") || "";
-  const normalizedContentType = type.split(";")[0].trim().toLowerCase();
-  const isJsonContentType = normalizedContentType === "application/json" || normalizedContentType.endsWith("+json");
-  const isEonetJsonMislabel = source === "NASA_EONET" && normalizedContentType === "application/rss+xml";
-  if (!isJsonContentType && !isEonetJsonMislabel) {
-    throw new Error(source + "_INVALID_CONTENT_TYPE_" + normalizedContentType.slice(0, 80));
-  }
-  const body = await readBoundedText(response, 5 * 1024 * 1024);
-  const payload = JSON.parse(body) as any;
-  return payload;
+  throw lastError instanceof Error ? lastError : new Error(source + "_UNAVAILABLE");
 }
 
 function validateUsgs(payload: any) {
