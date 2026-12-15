@@ -106,14 +106,14 @@ jobs:
                 ok=true
                 break
               fi
-              if [ "$allow_unavailable" = "true" ] && [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and (.reason | type == "string")' "$response_file" >/dev/null; then
-                echo "WARNING: $provider is currently unavailable upstream; ATLAS correctly reports this without fixture/fallback data. Deployment health remains valid; provider availability is monitored separately."
+              if [ "$allow_unavailable" = "true" ] && [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and ((.reason == "upstream_unavailable") or (.reason == "upstream_http_error" and (.upstreamStatus | type == "number") and .upstreamStatus >= 500 and .upstreamStatus <= 599))' "$response_file" >/dev/null; then
+                echo "WARNING: $provider is temporarily unreachable or returned an upstream 5xx; ATLAS correctly reports this without fixture/fallback data. Deployment health remains valid; provider availability is monitored separately."
                 jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file"
                 rm -f "$response_file"
                 return 0
               fi
               echo "Live feed $provider attempt $attempt returned HTTP $http_code" >&2
-              jq '{status, reason, upstreamStatus, provider, error}' "$response_file" >&2 || cat "$response_file" >&2
+              jq '{status, reason, upstreamStatus, errorName, detail, provider}' "$response_file" >&2 || cat "$response_file" >&2
               sleep 3
             done
             rm -f "$response_file"
