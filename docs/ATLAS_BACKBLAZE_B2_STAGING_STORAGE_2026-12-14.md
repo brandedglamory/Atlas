@@ -107,3 +107,11 @@ The logical snapshot includes account records, password hashes, session-token ha
 - Do not rotate the key while retained backups still depend on it unless a controlled re-encryption/key-version migration has been completed. The current implementation uses one active key and does not yet provide multi-key rotation.
 
 This encryption requirement is separate from the B2 connectivity smoke test. The smoke test proves S3 upload/read/delete permissions; only a restore drill using the encryption key proves backup recovery.
+
+
+## Backup object size and read-back verification
+
+- Encrypted backup objects are capped at 256 MiB before upload and during both upload read-back and restore download.
+- Read-back and restore require a declared content length within the cap, exact ATLAS encryption/format metadata, and a confirmed `AES256` server-side-encryption response from B2.
+- The object body is consumed incrementally; the code aborts as soon as the cap is exceeded and verifies the actual streamed byte count against the declared length.
+- A request parameter asking for SSE-B2 is not considered evidence by itself. Missing or mismatched response metadata/encryption confirmation fails closed.
