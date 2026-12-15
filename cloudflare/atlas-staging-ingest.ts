@@ -41,71 +41,55 @@ async function authorized(request: Request, expected: string | undefined) {
   return difference === 0;
 }
 
-async function fetchSource(url: string, source: string) {
+async function fetchSource(url: string, source: string): Promise<any> {
   const requestedOrigin = new URL(url).origin;
-  const response = await fetch(url, {
-    method: "GET",
-    redirect: "follow",
-    cache: "no-store",
-    headers: { accept: "application/json, application/geo+json", "user-agent": "ATLAS-Staging-Ingestion/1.0" },
-    signal: AbortSignal.timeout(8000)
-  });
-  // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
-  if (new URL(response.url || url).origin !== requestedOrigin) {
-    throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
-  }
-  if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
-  const type = response.headers.get("content-type") || "";
-  const normalizedContentType = type.split(";")[0].trim().toLowerCase();
-  const isJsonContentType = normalizedContentType === "application/json" || normalizedContentType.endsWith("+json");
-  const isEonetJsonMislabel = source === "NASA_EONET" && normalizedContentType === "application/rss+xml";
-  if (!isJsonContentType && !isEonetJsonMislabel) {
-    throw new Error(source + "_INVALID_CONTENT_TYPE_" + normalizedContentType.slice(0, 80));
-  }
-  const body = await readBoundedText(response, 5 * 1024 * 1024);
-  const payload = JSON.parse(body) as any;
-  return payload;
-}
-
-function validateUsgs(payload: any) {
-  if (!payload || !Array.isArray(payload.features)) throw new Error("USGS_INVALID_SCHEMA");
-  const records: any[] = [];
-  const seen = new Set<string>();
-  for (const feature of payload.features.slice(0, 250)) {
-    const id = typeof feature?.id === "string" ? feature.id.trim() : "";
-    const title = typeof feature?.properties?.title === "string" ? feature.properties.title.trim() : "";
-    const coords = feature?.geometry?.coordinates;
-    const valid = id.length > 0 && title.length > 0 &&
-      Array.isArray(coords) && coords.length >= 3 &&
-      coords.slice(0, 3).every((n: unknown) => typeof n === "number" && Number.isFinite(n)) &&
-      Math.abs(coords[0]) <= 180 && Math.abs(coords[1]) <= 90 &&
-      (feature.properties.mag == null || (typeof feature.properties.mag === "number" && Number.isFinite(feature.properties.mag)));
-    if (valid && !seen.has(id)) {
-      seen.add(id);
-      records.push(feature);
+  const delays = [1000, 2000];
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        redirect: "follow",
+        cache: "no-store",
+        headers: { accept: "application/json, application/geo+json", "user-agent": "ATLAS-Staging-Ingestion/1.0" },
+        signal: AbortSignal.timeout(8000)
+      });
+      // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
+      if (new URL(response.url || url).origin !== requestedOrigin) {
+        throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
+      }
+      if (!response.ok) {
+        const error = new Error(source + "_HTTP_" + response.status);
+        if (response.status < 500 && response.status !== 429) throw error;
+        lastError = error;
+      } else {
+        const type = response.headers.get("content-type") || "";
+        const normalizedContentType = type.split(";")[0].trim().toLowerCase();
+        const isJsonContentType = normalizedContentType === "application/json" || normalizedContentType.endsWith("+json");
+        const isEonetJsonMislabel = source === "NASA_EONET" && normalizedContentType === "application/rss+xml";
+        if (!isJsonContentType && !isEonetJsonMislabel) {
+          throw new Error(source + "_INVALID_CONTENT_TYPE_" + normalizedContentType.slice(0, 80));
+        }
+        const body = await readBoundedText(response, 5 * 1024 * 1024);
+        try {
+          return JSON.parse(body);
+        } catch {
+          throw new Error(source + "_INVALID_JSON");
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const statusMatch = message.match(/_HTTP_(\d{3})/);
+      const status = statusMatch ? Number(statusMatch[1]) : null;
+      if ((status !== null && status < 500 && status !== 429) ||
+          message.includes("_REDIRECT_ORIGIN_NOT_ALLOWED") ||
+          message.includes("_INVALID_CONTENT_TYPE") ||
+          message.includes("_INVALID_JSON")) throw error;
+      lastError = error;
     }
+    if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
   }
-  if (payload.features.length > 0 && records.length === 0) throw new Error("USGS_NO_VALID_RECORDS");
-  return { records, rejected: Math.min(payload.features.length, 250) - records.length };
-}
-
-function validateEonet(payload: any) {
-  if (!payload || !Array.isArray(payload.events)) throw new Error("EONET_INVALID_SCHEMA");
-  const records: any[] = [];
-  const seen = new Set<string>();
-  for (const event of payload.events.slice(0, 100)) {
-    const id = typeof event?.id === "string" ? event.id.trim() : "";
-    const title = typeof event?.title === "string" ? event.title.trim() : "";
-    const valid = id.length > 0 && title.length > 0 &&
-      (event.geometry === undefined || Array.isArray(event.geometry)) &&
-      (event.categories === undefined || Array.isArray(event.categories));
-    if (valid && !seen.has(id)) {
-      seen.add(id);
-      records.push(event);
-    }
-  }
-  if (payload.events.length > 0 && records.length === 0) throw new Error("EONET_NO_VALID_RECORDS");
-  return { records, rejected: Math.min(payload.events.length, 100) - records.length };
+  throw lastError instanceof Error ? lastError : new Error(source + "_UNAVAILABLE");
 }
 
 async function ingest(env: Env, requestId: string) {
