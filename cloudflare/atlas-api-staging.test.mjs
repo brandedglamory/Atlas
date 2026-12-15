@@ -281,6 +281,6 @@ describe("ATLAS free-tier staging API", () => {
     assert.deepEqual(parseJsonColumn(JSON.stringify(JSON.stringify(properties))), properties);
     assert.deepEqual(parseJsonColumn(JSON.stringify("not-json")), {});
     assert.deepEqual(parseJsonColumn(null), {});
-  });;
+  });
 
 });
