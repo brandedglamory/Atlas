@@ -21,16 +21,20 @@ function json(data: unknown, status = 200): Response {
 }
 
 async function getJson(url: string, source: string): Promise<any> {
-  const delays = [250, 750];
+  const isGdelt = source === "GDELT";
+  const delays = isGdelt ? [1000] : [250, 750];
+  const timeoutMs = isGdelt ? 12000 : 6000;
   let lastError: unknown;
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const requestedOrigin = new URL(url).origin;
-      const response = await fetch(url, {
+      const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
         redirect: "follow",
-        signal: AbortSignal.timeout(6000)
-      });
+        signal: AbortSignal.timeout(timeoutMs)
+      };
+      if (isGdelt) init.cf = { cacheTtl: 300, cacheEverything: true };
+      const response = await fetch(url, init);
       // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
       if (new URL(response.url || url).origin !== requestedOrigin) {
         throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
@@ -50,7 +54,7 @@ async function getJson(url: string, source: string): Promise<any> {
       if (response.status < 500 && response.status !== 429) throw error;
       lastError = error;
     } catch (error) {
-      if (error instanceof Error && /_HTTP_4(?!29)\d\d/.test(error.message)) throw error;
+      if (error instanceof Error && /_HTTP_4(?!29)\\d\\d/.test(error.message)) throw error;
       lastError = error;
     }
     if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
