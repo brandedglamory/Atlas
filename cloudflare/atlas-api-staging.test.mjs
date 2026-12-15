@@ -56,6 +56,25 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(body.items[0].coordinates.latitude, -33.9);
   });
 
+  test("provider fetches cache only successful responses and bypass rate-limit/server errors", async () => {
+    let cachePolicy;
+    globalThis.fetch = async (_url, init) => {
+      cachePolicy = init.cf;
+      return new Response(JSON.stringify({ events: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 200);
+    assert.equal(cachePolicy.cacheEverything, true);
+    assert.deepEqual(cachePolicy.cacheTtlByStatus, {
+      "200-299": 300,
+      "429": 0,
+      "500-599": 0
+    });
+  });
+
   test("transient upstream 503 is retried and recovers without fixture data", async () => {
     let attempts = 0;
     globalThis.fetch = async () => {
