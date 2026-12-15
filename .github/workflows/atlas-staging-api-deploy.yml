@@ -93,10 +93,11 @@ jobs:
           verify_live_feed() {
             local path="$1"
             local provider="$2"
+            local max_attempts="${3:-3}"
             local response_file
             response_file="$(mktemp)"
             local ok=false
-            for attempt in 1 2 3; do
+            for ((attempt=1; attempt<=max_attempts; attempt++)); do
               local http_code
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' "$base$path")"
@@ -114,7 +115,7 @@ jobs:
           }
           verify_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
-          verify_live_feed "/api/intelligence/news?q=world" "GDELT"
+          verify_live_feed "/api/intelligence/news?q=world" "GDELT" 1
           verify_live_weather() {
             local response_file
             response_file="$(mktemp)"

@@ -21,16 +21,20 @@ function json(data: unknown, status = 200): Response {
 }
 
 async function getJson(url: string, source: string): Promise<any> {
-  const delays = [250, 750];
+  const isGdelt = source === "GDELT";
+  const delays = isGdelt ? [1000] : [250, 750];
+  const timeoutMs = isGdelt ? 12000 : 6000;
   let lastError: unknown;
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const requestedOrigin = new URL(url).origin;
-      const response = await fetch(url, {
+      const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
         redirect: "follow",
-        signal: AbortSignal.timeout(6000)
-      });
+        signal: AbortSignal.timeout(timeoutMs)
+      };
+      if (isGdelt) init.cf = { cacheTtl: 300, cacheEverything: true };
+      const response = await fetch(url, init);
       // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
       if (new URL(response.url || url).origin !== requestedOrigin) {
         throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
@@ -322,8 +326,8 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
           mode: "ArtList",
           format: "json",
           sort: "HybridRel",
-          maxrecords: "30",
-          timespan: "24h"
+          maxrecords: "10",
+          timespan: "12h"
         }).toString();
         const data = await getJson(target.toString(), "GDELT");
         if (!Array.isArray(data.articles)) throw new Error("GDELT_INVALID_SCHEMA");
