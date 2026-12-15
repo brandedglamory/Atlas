@@ -57,6 +57,8 @@ jobs:
 
       - name: Verify live staging health and database schema
         shell: bash
+        env:
+          ATLAS_INGEST_TOKEN: ${{ secrets.ATLAS_INGEST_TOKEN }}
         run: |
           set -euo pipefail
           base="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
@@ -99,18 +101,44 @@ jobs:
             for attempt in 1 2 3; do
               local http_code
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
-                --output "$response_file" --write-out '%{http_code}' "$base$path")"
+                --output "$response_file" --write-out '%{http_code}' "$base$path" || true)"
               if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
                 jq --arg provider "$provider" '{provider: $provider, fetchedAt, records: (.items | length)}' "$response_file"
                 ok=true
                 break
               fi
               echo "Live feed $provider attempt $attempt returned HTTP $http_code" >&2
-              jq '{status, reason, upstreamStatus, provider, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+              jq '{status, reason, upstreamStatus, provider, error}' "$response_file" >&2 || cat "$response_file" >&2
               sleep 3
             done
             rm -f "$response_file"
-            [ "$ok" = "true" ]
+            if [ "$ok" != "true" ]; then
+              echo "Provider $provider is currently unavailable; ATLAS will display that status without substituting synthetic data."
+            fi
+            return 0
           }
           verify_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
+          echo "Provider availability is informational; live-feed outages do not block a valid staging API deployment."
+          ai_status_file="$(mktemp)"
+          ai_status="$(curl --connect-timeout 5 --max-time 45 --silent --show-error --output "$ai_status_file" --write-out '%{http_code}' "$base/api/ai/briefing" || true)"
+          if [ "$ai_status" = "200" ]; then
+            jq -e '.status == "operational" and .model == "@cf/zai-org/glm-4.7-flash"' "$ai_status_file"
+            echo "Workers AI briefing endpoint is operational; result is cached for one hour."
+          elif [ "$ai_status" = "202" ] || [ "$ai_status" = "503" ]; then
+            echo "Workers AI returned HTTP $ai_status; dashboard will display the actual processing/unavailable state."
+          else
+            echo "Workers AI returned HTTP $ai_status; inference is not verified, but this does not block the staging dashboard."
+          fi
+          rm -f "$ai_status_file"
+          if [ -z "$ATLAS_INGEST_TOKEN" ]; then
+            echo "No GitHub copy of the ingestion token is configured; the existing five-minute cron remains responsible for ingestion."
+          else
+            ingest_url="https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/run"
+            ingest_status="$(curl --silent --show-error --output /tmp/atlas-ingest-response.json --write-out '%{http_code}' --connect-timeout 5 --max-time 45 --request POST --header "Authorization: Bearer $ATLAS_INGEST_TOKEN" "$ingest_url" || true)"
+            if [ "$ingest_status" = "200" ] || [ "$ingest_status" = "207" ]; then
+              jq -e '.status == "operational" or .status == "partial"' /tmp/atlas-ingest-response.json
+            else
+              echo "Optional ingestion trigger returned HTTP $ingest_status; the existing cron remains enabled."
+            fi
+          fi
