@@ -129,3 +129,14 @@ jobs:
             echo "Workers AI returned HTTP $ai_status; inference is not verified, but this does not block the staging dashboard."
           fi
           rm -f "$ai_status_file"
+          if [ -z "$ATLAS_INGEST_TOKEN" ]; then
+            echo "No GitHub copy of the ingestion token is configured; the existing five-minute cron remains responsible for ingestion."
+          else
+            ingest_url="https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/run"
+            ingest_status="$(curl --silent --show-error --output /tmp/atlas-ingest-response.json --write-out '%{http_code}' --connect-timeout 5 --max-time 45 --request POST --header "Authorization: Bearer $ATLAS_INGEST_TOKEN" "$ingest_url" || true)"
+            if [ "$ingest_status" = "200" ] || [ "$ingest_status" = "207" ]; then
+              jq -e '.status == "operational" or .status == "partial"' /tmp/atlas-ingest-response.json
+            else
+              echo "Optional ingestion trigger returned HTTP $ingest_status; the existing cron remains enabled."
+            fi
+          fi
