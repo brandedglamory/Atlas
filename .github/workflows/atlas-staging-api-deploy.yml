@@ -114,3 +114,14 @@ jobs:
           }
           verify_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
+          ai_status_file="$(mktemp)"
+          ai_status="$(curl --connect-timeout 5 --max-time 45 --silent --show-error --output "$ai_status_file" --write-out '%{http_code}' "$base/api/ai/briefing" || true)"
+          if [ "$ai_status" = "200" ]; then
+            jq -e '.status == "operational" and .model == "@cf/zai-org/glm-4.7-flash"' "$ai_status_file"
+            echo "Workers AI briefing endpoint is operational; result is cached for one hour."
+          elif [ "$ai_status" = "202" ] || [ "$ai_status" = "503" ]; then
+            echo "Workers AI returned HTTP $ai_status; dashboard will display the actual processing/unavailable state."
+          else
+            echo "Workers AI returned HTTP $ai_status; inference is not verified, but this does not block the staging dashboard."
+          fi
+          rm -f "$ai_status_file"
