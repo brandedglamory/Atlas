@@ -177,63 +177,84 @@ async function ingest(env: Env, requestId: string) {
         throw new Error("staging_identity_schema_or_write_grant_check_failed");
       }
 
-      let nodes = 0;
-      let edges = 0;
-      const putNode = async (id: string, type: string, label: string, properties: unknown, sourceUrl: string) => {
-        await tx`
-          INSERT INTO knowledge_nodes (id, type, label, properties, source_url)
-          VALUES (${id}, ${type}, ${label}, ${sql.json(properties)}, ${sourceUrl})
-          ON CONFLICT (id) DO UPDATE SET
-            type = EXCLUDED.type, label = EXCLUDED.label,
-            properties = EXCLUDED.properties, source_url = EXCLUDED.source_url,
-            observed_at = now()
-        `;
-        nodes++;
+      let nodeAttempts = 0;
+      let edgeAttempts = 0;
+      const nodeRows = new Map<string, { id: string; type: string; label: string; properties: unknown; source_url: string }>();
+      const edgeRows = new Map<string, { from_id: string; to_id: string; relation: string; source_url: string }>();
+      const putNode = (id: string, type: string, label: string, properties: unknown, sourceUrl: string) => {
+        nodeAttempts++;
+        nodeRows.set(id, { id, type, label, properties, source_url: sourceUrl });
       };
-      const putEdge = async (from: string, to: string, relation: string, sourceUrl: string) => {
-        await tx`
-          INSERT INTO knowledge_edges (from_id, to_id, relation, source_url)
-          VALUES (${from}, ${to}, ${relation}, ${sourceUrl})
-          ON CONFLICT (from_id, to_id, relation) DO UPDATE SET
-            source_url = EXCLUDED.source_url, observed_at = now()
-        `;
-        edges++;
+      const putEdge = (from: string, to: string, relation: string, sourceUrl: string) => {
+        edgeAttempts++;
+        edgeRows.set(from + "\u001f" + to + "\u001f" + relation, {
+          from_id: from, to_id: to, relation, source_url: sourceUrl
+        });
       };
 
       if (usgs) {
-        await putNode("source:usgs", "source", "USGS Earthquake Hazards Program", { provider: "USGS" }, USGS_URL);
+        putNode("source:usgs", "source", "USGS Earthquake Hazards Program", { provider: "USGS" }, USGS_URL);
         for (const feature of usgs.records) {
           const id = "usgs:" + feature.id;
           const place = String(feature.properties.place || "Unspecified location").slice(0, 240);
           const locationId = "location:" + encodeURIComponent(place.toLowerCase()).slice(0, 240);
           const coordinates = feature.geometry.coordinates;
           const eventTime = Number.isFinite(feature.properties.time) ? new Date(feature.properties.time).toISOString() : null;
-          await putNode(id, "earthquake", feature.properties.title.slice(0, 500), {
+          putNode(id, "earthquake", feature.properties.title.slice(0, 500), {
             magnitude: feature.properties.mag ?? null,
             eventTime,
             coordinates: { longitude: coordinates[0], latitude: coordinates[1], depthKm: coordinates[2] },
             providerUrl: typeof feature.properties.url === "string" ? feature.properties.url : null
           }, USGS_URL);
-          await putNode(locationId, "location", place, {}, USGS_URL);
-          await putEdge("source:usgs", id, "reported-by", USGS_URL);
-          await putEdge(id, locationId, "reported-at", USGS_URL);
+          putNode(locationId, "location", place, {}, USGS_URL);
+          putEdge("source:usgs", id, "reported-by", USGS_URL);
+          putEdge(id, locationId, "reported-at", USGS_URL);
         }
       }
 
       if (eonet) {
-        await putNode("source:nasa-eonet", "source", "NASA Earth Observatory Natural Event Tracker", { provider: "NASA EONET" }, EONET_URL);
+        putNode("source:nasa-eonet", "source", "NASA Earth Observatory Natural Event Tracker", { provider: "NASA EONET" }, EONET_URL);
         for (const event of eonet.records) {
           const geometry = Array.isArray(event.geometry) ? event.geometry[0] : null;
-          await putNode("eonet:" + event.id, "natural-event", event.title.slice(0, 500), {
+          putNode("eonet:" + event.id, "natural-event", event.title.slice(0, 500), {
             categories: Array.isArray(event.categories) ? event.categories.map((c: any) => String(c?.title || "")).filter(Boolean).slice(0, 20) : [],
             eventTime: geometry?.date || null,
             geometry: geometry ? { type: geometry.type || null, coordinates: geometry.coordinates || null } : null,
             providerSources: Array.isArray(event.sources) ? event.sources.slice(0, 10) : []
           }, EONET_URL);
-          await putEdge("source:nasa-eonet", "eonet:" + event.id, "reported-by", EONET_URL);
+          putEdge("source:nasa-eonet", "eonet:" + event.id, "reported-by", EONET_URL);
         }
       }
 
+      const nodeValues = Array.from(nodeRows.values()).map(node => ({
+        ...node,
+        properties: sql.json(node.properties)
+      }));
+      const edgeValues = Array.from(edgeRows.values());
+      if (nodeValues.length) {
+        await tx`
+          INSERT INTO knowledge_nodes (id, type, label, properties, source_url)
+          VALUES ${tx(nodeValues, "id", "type", "label", "properties", "source_url")}
+          ON CONFLICT (id) DO UPDATE SET
+            type = EXCLUDED.type, label = EXCLUDED.label,
+            properties = EXCLUDED.properties, source_url = EXCLUDED.source_url,
+            observed_at = now()
+        `;
+      }
+      if (edgeValues.length) {
+        await tx`
+          INSERT INTO knowledge_edges (from_id, to_id, relation, source_url)
+          VALUES ${tx(edgeValues, "from_id", "to_id", "relation", "source_url")}
+          ON CONFLICT (from_id, to_id, relation) DO UPDATE SET
+            source_url = EXCLUDED.source_url, observed_at = now()
+        `;
+      }
+      const upsertAttempts = {
+        nodes: nodeAttempts,
+        edges: edgeAttempts,
+        uniqueNodes: nodeValues.length,
+        uniqueEdges: edgeValues.length
+      };
       // Persist provider outcomes and a run-level audit event in the same
       // transaction as graph writes so the audit trail cannot claim a
       // successful ingestion if the graph transaction rolls back.
@@ -273,7 +294,7 @@ async function ingest(env: Env, requestId: string) {
               usgs: { status: usgs ? "ingested" : "unavailable", accepted: usgs?.records.length ?? 0, rejected: usgs?.rejected ?? 0 },
               nasaEonet: { status: eonet ? "ingested" : "unavailable", accepted: eonet?.records.length ?? 0, rejected: eonet?.rejected ?? 0 }
             },
-            upsertAttempts: { nodes, edges }
+            upsertAttempts
           })}
         )
       `;
