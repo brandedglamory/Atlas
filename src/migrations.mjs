@@ -57,6 +57,8 @@ export const migrations = [
   "CREATE INDEX IF NOT EXISTS integration_registrations_service_idx ON integration_registrations(service_id,environment,status)"
 ] }];
 
+export const LATEST_MIGRATION_VERSION = migrations.at(-1).version;
+
 export async function runMigrations(sql) {
   await sql.unsafe("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
   await sql.begin(async tx => {
