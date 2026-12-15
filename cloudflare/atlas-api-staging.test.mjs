@@ -247,7 +247,8 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(response.status, 200);
     const target = new URL(requestedUrl);
     assert.equal(target.searchParams.get("maxrecords"), "10");
-    assert.equal(target.searchParams.get("timespan"), "12h");
+    assert.equal(target.searchParams.get("sort"), "DateDesc");
+    assert.equal(target.searchParams.get("timespan"), "6h");
     assert.equal(requestInit.cf.cacheTtl, 300);
     assert.equal(requestInit.cf.cacheEverything, true);
   });
