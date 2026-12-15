@@ -23,16 +23,21 @@ function json(data: unknown, status = 200): Response {
 async function getJson(url: string, source: string, timeoutMs = 6000, maxAttempts = 3): Promise<any> {
   const delays = [250, 750];
   let lastError: unknown;
+  const requestedOrigin = new URL(url).origin;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
-        redirect: "error",
+        redirect: "follow",
         signal: AbortSignal.timeout(timeoutMs)
       });
+      if (new URL(response.url || url).origin !== requestedOrigin) {
+        throw new Error("REDIRECT_ORIGIN_NOT_ALLOWED");
+      }
       if (response.ok) {
-        const contentType = response.headers.get("content-type") || "";
-        if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType) && !((source === "NASA EONET" || source === "NASA_EONET") && /application\/rss\+xml/i.test(contentType))) {
+        const normalizedContentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        const isJson = normalizedContentType === "application/json" || /^application\/[a-z0-9.+-]+\+json$/i.test(normalizedContentType);
+        if (!isJson && !(source === "NASA_EONET" && normalizedContentType === "application/rss+xml")) {
           throw new Error(source + "_INVALID_CONTENT_TYPE");
         }
         const body = await readBoundedText(response, 1024 * 1024);
@@ -42,7 +47,7 @@ async function getJson(url: string, source: string, timeoutMs = 6000, maxAttempt
       if (response.status < 500 && response.status !== 429) throw error;
       lastError = error;
     } catch (error) {
-      if (error instanceof Error && /_HTTP_4(?!29)\d\d/.test(error.message)) throw error;
+      if (error instanceof Error && (/_HTTP_4(?!29)\d\d/.test(error.message) || error.message === "REDIRECT_ORIGIN_NOT_ALLOWED")) throw error;
       lastError = error;
     }
     if (attempt < maxAttempts - 1) await new Promise(resolve => setTimeout(resolve, delays[Math.min(attempt, delays.length - 1)]));
@@ -73,11 +78,13 @@ function rssTag(xml: string, tag: string): string {
 async function getGoogleNewsRss(query: string) {
   const url = new URL("https://news.google.com/rss/search");
   url.search = new URLSearchParams({ q: query, hl: "en-US", gl: "US", ceid: "US:en" }).toString();
+  const requestedOrigin = url.origin;
   const response = await fetch(url.toString(), {
     headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/rss+xml, application/xml;q=0.9" },
-    redirect: "error",
+    redirect: "follow",
     signal: AbortSignal.timeout(8000)
   });
+  if (new URL(response.url || url).origin !== requestedOrigin) throw new Error("REDIRECT_ORIGIN_NOT_ALLOWED");
   if (!response.ok) throw new Error("GOOGLE_NEWS_HTTP_" + response.status);
   const contentType = response.headers.get("content-type") || "";
   if (!/(application\/rss\+xml|application\/xml|text\/xml)/i.test(contentType)) throw new Error("GOOGLE_NEWS_INVALID_CONTENT_TYPE");
@@ -317,7 +324,7 @@ async function aiBriefing(env: Env): Promise<Response> {
   try {
     const results = await Promise.allSettled([
       getJson(SOURCES.earthquakes, "USGS"),
-      getJson(SOURCES.naturalEvents, "NASA EONET"),
+      getJson(SOURCES.naturalEvents, "NASA_EONET"),
       fetchNewsRecords("world")
     ]);
     const records: Array<{ id: string; provider: string; title: string; url: string | null; publishedAt: string | null; context: string }> = [];
