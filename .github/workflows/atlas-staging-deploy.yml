@@ -7,6 +7,7 @@ on:
       - "cloudflare/staging-connectivity.ts"
       - "cloudflare/wrangler.staging-connectivity.jsonc"
       - ".github/workflows/atlas-staging-deploy.yml"
+      - ".github/workflows/atlas-staging-db-isolation.yml"
   workflow_dispatch:
     inputs:
       confirm_staging_deploy:
