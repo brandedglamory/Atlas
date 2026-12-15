@@ -9,10 +9,13 @@ const headers = await readFile(new URL("_headers", root), "utf8");
 
 test("staging dashboard is served from the same origin as the live API", () => {
   assert.match(html, /ATLAS \\| Global Intelligence Command/);
-  for (const endpoint of ["/api/system/health", "/api/system/ingestion", "/api/intelligence/earthquakes", "/api/intelligence/natural-events", "/api/intelligence/news", "/api/knowledge/graph"]) {
+  assert.match(html, /Generate evidence-based briefing/);
+  assert.match(html, /AI-generated analysis can be wrong/);
+  for (const endpoint of ["/api/system/health", "/api/system/ingestion", "/api/ai/briefing", "/api/intelligence/earthquakes", "/api/intelligence/natural-events", "/api/intelligence/news", "/api/knowledge/graph"]) {
     assert.ok(app.includes(endpoint), "missing live endpoint " + endpoint);
   }
   assert.match(app, /redirect:"error"/);
+  assert.match(app, /\/api\/ai\/briefing/);
 });
 
 test("dashboard reports missing source data honestly and does not seed demo metrics", () => {
