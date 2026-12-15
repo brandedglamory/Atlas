@@ -1,6 +1,18 @@
 name: ATLAS isolated staging ingestion deployment
 
 on:
+  push:
+    branches:
+      - atlas/tigris-staging-storage-2026-12-14
+    paths:
+      - "cloudflare/atlas-staging-ingest.ts"
+      - "cloudflare/atlas-staging-ingest.test.mjs"
+      - "cloudflare/wrangler.atlas-staging-ingest.jsonc"
+      - "workers/bounded-response.mjs"
+      - "src/migrations.mjs"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/atlas-staging-ingest-deploy.yml"
   workflow_dispatch:
     inputs:
       confirm_deploy:
@@ -14,7 +26,7 @@ permissions:
 
 jobs:
   deploy:
-    if: ${{ inputs.confirm_deploy == true }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_deploy == true }}
     runs-on: ubuntu-latest
     environment: test
     timeout-minutes: 10
