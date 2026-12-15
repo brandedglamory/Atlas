@@ -32,6 +32,24 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((await response.json()).reason, "workers_ai_binding_unavailable");
   });
 
+  test("AI briefing does not duplicate an in-progress generation", async () => {
+    let modelCalls = 0;
+    const cache = {
+      get: async key => key === "ai:briefing:global:lock" ? "1" : null,
+      put: async () => {},
+      delete: async () => {}
+    };
+    const env = {
+      ATLAS_ENV: "staging",
+      AI: { run: async () => { modelCalls++; return {}; } },
+      AI_CACHE: cache
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/ai/briefing"), env);
+    assert.equal(response.status, 202);
+    assert.equal((await response.json()).status, "processing");
+    assert.equal(modelCalls, 0);
+  });
+
   test("AI briefing uses live provider records and caches the evidence-linked result", async () => {
     let fetchCalls = 0;
     let modelCalls = 0;
