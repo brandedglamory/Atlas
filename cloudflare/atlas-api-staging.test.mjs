@@ -190,22 +190,29 @@ describe("ATLAS free-tier staging API", () => {
   });
 
 
-  test("provider requests reject redirects instead of following them", async () => {
+  test("provider requests reject cross-origin redirects after following", async () => {
     let redirectMode;
     globalThis.fetch = async (_url, init) => {
       redirectMode = init.redirect;
-      return new Response("redirect", { status: 302, headers: { location: "https://unexpected.example/" } });
+      return {
+        url: "https://unexpected.example/events",
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        body: new Response("{}").body
+      };
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
-    assert.equal(redirectMode, "error");
+    assert.equal(redirectMode, "follow");
     assert.equal(response.status, 503);
+    assert.equal((await response.json()).reason, "upstream_redirect_rejected");
   });
 
   test("provider JSON rejects incorrect content types", async () => {
     globalThis.fetch = async () => new Response("{}", { status: 200, headers: { "content-type": "text/plain" } });
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).reason, "upstream_unavailable");
+    assert.equal((await response.json()).reason, "upstream_invalid_response");
   });
 
   test("provider JSON rejects responses above the one-megabyte limit", async () => {
