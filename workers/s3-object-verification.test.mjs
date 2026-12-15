@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Readable } from "node:stream";
+import { assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
+
+const validObject = overrides => ({
+  ContentLength: 4,
+  Metadata: {
+    "atlas-encryption": "AES-256-GCM",
+    "atlas-format": "ATLAS-DB-JSON-SNAPSHOT"
+  },
+  ServerSideEncryption: "AES256",
+  ...overrides
+});
+
+test("backup object response requires exact size, metadata and confirmed AES256 server encryption", () => {
+  assert.equal(assertBackupObjectResponse(validObject(), 4), 4);
+  assert.throws(() => assertBackupObjectResponse(validObject({ ServerSideEncryption: undefined })), /server-side encryption was not confirmed/);
+  assert.throws(() => assertBackupObjectResponse(validObject({ Metadata: {} })), /metadata is missing or invalid/);
+  assert.throws(() => assertBackupObjectResponse(validObject({ ContentLength: undefined })), /content length/);
+  assert.throws(() => assertBackupObjectResponse(validObject({ ContentLength: 5 }), 4), /does not match/);
+});
+
+test("backup object body is streamed and exact declared length is verified", async () => {
+  const body = Readable.from([Buffer.from("AT"), Buffer.from("LAS")]);
+  const bytes = await readBoundedObjectBody(body, 16, 4);
+  assert.equal(bytes.toString("utf8"), "ATLAS");
+});
+
+test("backup object stream aborts when its cumulative size exceeds the cap", async () => {
+  const body = Readable.from([Buffer.from("12345"), Buffer.from("67890")]);
+  await assert.rejects(readBoundedObjectBody(body, 8), /exceeds configured maximum size/);
+});
+
+test("backup object stream rejects a mismatch between declared and received bytes", async () => {
+  const body = Readable.from([Buffer.from("abc")]);
+  await assert.rejects(readBoundedObjectBody(body, 8, 4), /does not match its declared content length/);
+});
+
+test("backup object stream rejects bodies without a streaming interface", async () => {
+  await assert.rejects(readBoundedObjectBody({}), /supported streaming interface/);
+});
