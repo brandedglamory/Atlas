@@ -25,17 +25,27 @@ try {
     await tx.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_worker");
     await tx.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO atlas_worker");
     await tx.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO atlas_worker");
+
+    // The application and staging gateways may read the ledger to report schema
+    // state, but normal runtime credentials must never rewrite migration history.
+    await tx.unsafe("REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.schema_migrations FROM atlas_worker");
   });
 
   const migration = await assertMigrationsCurrent(sql);
   const privileges = await sql.unsafe(`SELECT
-    has_table_privilege('atlas_worker', 'public.users', 'SELECT') AS can_select_users,
-    has_table_privilege('atlas_worker', 'public.users', 'INSERT') AS can_insert_users,
-    has_table_privilege('atlas_worker', 'public.users', 'UPDATE') AS can_update_users,
-    has_table_privilege('atlas_worker', 'public.users', 'DELETE') AS can_delete_users,
+    has_table_privilege('atlas_worker', 'public.schema_migrations', 'SELECT') AS can_read_migration_ledger,
+    has_table_privilege('atlas_worker', 'public.schema_migrations', 'INSERT') AS can_insert_migration_ledger,
+    has_table_privilege('atlas_worker', 'public.schema_migrations', 'UPDATE') AS can_update_migration_ledger,
+    has_table_privilege('atlas_worker', 'public.schema_migrations', 'DELETE') AS can_delete_migration_ledger,
     has_sequence_privilege('atlas_worker', 'public.audit_events_id_seq', 'USAGE') AS can_use_audit_sequence`);
-  if (!Object.values(privileges[0] || {}).every(Boolean)) {
-    throw new Error("Runtime role privilege verification failed");
+  if (
+    privileges[0]?.can_read_migration_ledger !== true ||
+    privileges[0]?.can_insert_migration_ledger !== false ||
+    privileges[0]?.can_update_migration_ledger !== false ||
+    privileges[0]?.can_delete_migration_ledger !== false ||
+    privileges[0]?.can_use_audit_sequence !== true
+  ) {
+    throw new Error("Runtime role migration-ledger privilege verification failed");
   }
 
   console.log(JSON.stringify({
