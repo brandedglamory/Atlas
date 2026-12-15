@@ -38,7 +38,7 @@ jobs:
       - name: Verify staging-only target
         shell: bash
         run: |
-          node -e 'const fs=require("fs"); const s=fs.readFileSync("cloudflare/wrangler.atlas-api-staging.jsonc","utf8"); for (const v of ["atlas-api-staging","66f7687aaa804ebe9b9b4bbe8a7edd7c","HYPERDRIVE","ATLAS_ENV","atlas-ui","redact_query_string"]) if (!s.includes(v)) throw new Error("Staging config missing marker: "+v); if (s.includes("production")) throw new Error("Refusing production target");'
+          node -e 'const fs=require("fs"); const s=fs.readFileSync("cloudflare/wrangler.atlas-api-staging.jsonc","utf8"); for (const v of ["atlas-api-staging","66f7687aaa804ebe9b9b4bbe8a7edd7c","HYPERDRIVE","ATLAS_ENV","atlas-ui","redact_query_string","fetch_redirect_error"]) if (!s.includes(v)) throw new Error("Staging config missing marker: "+v); if (s.includes("production")) throw new Error("Refusing production target");'
 
       - name: Dry-run staging API bundle
         env:
