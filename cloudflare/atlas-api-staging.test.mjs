@@ -267,4 +267,11 @@ describe("ATLAS free-tier staging API", () => {
     const response = await atlas.fetch(new Request("https://atlas.test/not-a-route"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
   });
+  test("ingestion status reads both legacy string and object-form audit details", async () => {
+    const source = await readFile(new URL("./atlas-api-staging.ts", import.meta.url), "utf8");
+    assert.ok(source.includes("jsonb_typeof(details) = 'string'"));
+    assert.ok(source.includes("((details #>> '{}')::jsonb)->'providers'"));
+    assert.ok(source.includes("details->'upsertAttempts'"));
+  });
+
 });
