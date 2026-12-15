@@ -211,9 +211,169 @@ async function databaseIngestionStatus(env: Env) {
   }
 }
 
+async function aiBriefing(env: Env): Promise<Response> {
+  if (env.ATLAS_ENV !== "staging") {
+    return json({ status: "unavailable", component: "ai_briefing", environment: "staging" }, 503);
+  }
+  if (!env.AI?.run) {
+    return json({ status: "unavailable", component: "ai_briefing", reason: "workers_ai_binding_unavailable" }, 503);
+  }
+  const cacheKey = "ai:briefing:global:v1";
+  const lockKey = "ai:briefing:global:lock";
+  const cache = env.AI_CACHE;
+  if (cache) {
+    try {
+      const cached = await cache.get(cacheKey, "json");
+      if (cached && typeof cached === "object") return json({ ...(cached as Record<string, unknown>), cached: true });
+      const lock = await cache.get(lockKey);
+      if (lock) return json({ status: "processing", component: "ai_briefing", retryAfterSeconds: 20 }, 202);
+      await cache.put(lockKey, "1", { expirationTtl: 120 });
+    } catch {
+      // Cache failures must not prevent a bounded, evidence-only briefing.
+    }
+  }
+  try {
+    const newsUrl = new URL(SOURCES.news);
+    newsUrl.search = new URLSearchParams({
+      query: "world",
+      mode: "ArtList",
+      format: "json",
+      sort: "HybridRel",
+      maxrecords: "12",
+      timespan: "24h"
+    }).toString();
+    const results = await Promise.allSettled([
+      getJson(SOURCES.earthquakes, "USGS"),
+      getJson(SOURCES.naturalEvents, "NASA_EONET"),
+      getJson(newsUrl.toString(), "GDELT")
+    ]);
+    const records: Array<{ id: string; provider: string; title: string; url: string | null; publishedAt: string | null; context: string }> = [];
+    const providers: Array<{ provider: string; status: string; recordCount: number }> = [];
+
+    const usgs = results[0].status === "fulfilled" ? results[0].value : null;
+    if (usgs && Array.isArray(usgs.features)) {
+      const items = usgs.features
+        .slice()
+        .sort((a: any, b: any) => (Number(b.properties?.mag) || 0) - (Number(a.properties?.mag) || 0))
+        .slice(0, 8);
+      for (const [i, feature] of items.entries()) {
+        records.push({
+          id: "USGS-" + (i + 1),
+          provider: "USGS",
+          title: String(feature.properties?.title || "Untitled earthquake"),
+          url: typeof feature.properties?.url === "string" ? feature.properties.url : null,
+          publishedAt: feature.properties?.time ? new Date(feature.properties.time).toISOString() : null,
+          context: "Magnitude " + (feature.properties?.mag ?? "unreported") + "; " + String(feature.properties?.place || "place unavailable")
+        });
+      }
+      providers.push({ provider: "USGS", status: "available", recordCount: items.length });
+    } else {
+      providers.push({ provider: "USGS", status: "unavailable", recordCount: 0 });
+    }
+
+    const nasa = results[1].status === "fulfilled" ? results[1].value : null;
+    if (nasa && Array.isArray(nasa.events)) {
+      const items = nasa.events.slice(0, 8);
+      for (const [i, event] of items.entries()) {
+        records.push({
+          id: "NASA-" + (i + 1),
+          provider: "NASA EONET",
+          title: String(event.title || "Untitled natural event"),
+          url: Array.isArray(event.sources) && typeof event.sources[0]?.url === "string" ? event.sources[0].url : "https://eonet.gsfc.nasa.gov/",
+          publishedAt: Array.isArray(event.geometry) && event.geometry[0]?.date ? String(event.geometry[0].date) : null,
+          context: "Categories: " + (Array.isArray(event.categories) ? event.categories.map((x: any) => x.title).join(", ") : "unreported") + "; " + (event.closed ? "closed" : "open")
+        });
+      }
+      providers.push({ provider: "NASA EONET", status: "available", recordCount: items.length });
+    } else {
+      providers.push({ provider: "NASA EONET", status: "unavailable", recordCount: 0 });
+    }
+
+    const gdelt = results[2].status === "fulfilled" ? results[2].value : null;
+    if (gdelt && Array.isArray(gdelt.articles)) {
+      const items = gdelt.articles.filter((article: any) => article.title && /^https?:\/\//i.test(article.url || "")).slice(0, 8);
+      for (const [i, article] of items.entries()) {
+        records.push({
+          id: "GDELT-" + (i + 1),
+          provider: "GDELT",
+          title: String(article.title),
+          url: String(article.url),
+          publishedAt: article.seendate ? String(article.seendate) : null,
+          context: "Domain: " + String(article.domain || "unreported") + "; country: " + String(article.sourcecountry || "unreported") + "; language: " + String(article.language || "unreported")
+        });
+      }
+      providers.push({ provider: "GDELT", status: "available", recordCount: items.length });
+    } else {
+      providers.push({ provider: "GDELT", status: "unavailable", recordCount: 0 });
+    }
+
+    if (!records.length) {
+      return json({ status: "unavailable", component: "ai_briefing", reason: "no_verified_source_records", providers }, 503);
+    }
+    const promptData = records.map(({ id, provider, title, publishedAt, context }) => ({ id, provider, title, publishedAt, context }));
+    const modelResult = await env.AI.run("@cf/zai-org/glm-4.7-flash", {
+      messages: [
+        {
+          role: "system",
+          content: "You are ATLAS, an evidence-bound situational-awareness analyst. Use only the supplied source records. Do not invent facts, locations, causes, casualty figures, forecasts, or source details. Distinguish direct observations from cautious interpretation. If evidence is insufficient, say so. Return only a valid JSON object with keys executive_summary (string), observations (array of objects with text and record_ids array), and limitations (array of strings). Every observation must cite one or more exact record IDs from the input. Do not cite IDs that were not supplied."
+        },
+        {
+          role: "user",
+          content: "Create a concise global situational briefing from this live source snapshot. USGS is the current all-day earthquake feed, NASA EONET lists open natural events, and GDELT covers the last 24 hours. Evidence records: " + JSON.stringify(promptData)
+        }
+      ],
+      response_format: { type: "json_object" },
+      max_completion_tokens: 500,
+      temperature: 0.2,
+      chat_template_kwargs: { enable_thinking: false },
+      user: "atlas-staging-briefing"
+    });
+    const raw = modelResult?.choices?.[0]?.message?.content;
+    if (typeof raw !== "string") throw new Error("AI_INVALID_RESPONSE");
+    const parsed = JSON.parse(raw);
+    const allowedIds = new Set(records.map(record => record.id));
+    const observations = (Array.isArray(parsed.observations) ? parsed.observations : [])
+      .slice(0, 6)
+      .map((item: any) => ({
+        text: String(item.text || "").slice(0, 700),
+        recordIds: (Array.isArray(item.record_ids) ? item.record_ids : Array.isArray(item.recordIds) ? item.recordIds : [])
+          .filter((id: unknown) => typeof id === "string" && allowedIds.has(id))
+      }))
+      .filter((item: any) => item.text && item.recordIds.length);
+    const executiveSummary = String(parsed.executive_summary || "").slice(0, 1800);
+    if (!executiveSummary || !observations.length) throw new Error("AI_OUTPUT_NOT_EVIDENCE_LINKED");
+    const result = {
+      status: "operational",
+      model: "@cf/zai-org/glm-4.7-flash",
+      generatedAt: new Date().toISOString(),
+      cached: false,
+      executiveSummary,
+      observations,
+      limitations: (Array.isArray(parsed.limitations) ? parsed.limitations : [])
+        .slice(0, 4).map((item: unknown) => String(item).slice(0, 300)),
+      providers,
+      sources: records.map(({ id, provider, title, url, publishedAt }) => ({ id, provider, title, url, publishedAt }))
+    };
+    if (cache) {
+      await cache.put(cacheKey, JSON.stringify(result), { expirationTtl: 3600 }).catch(() => {});
+    }
+    return json(result);
+  } catch {
+    return json({ status: "unavailable", component: "ai_briefing", reason: "evidence_briefing_unavailable" }, 503);
+  } finally {
+    if (cache) await cache.delete(lockKey).catch(() => {});
+  }
+}
+
 interface Env {
   ATLAS_ENV?: string;
   HYPERDRIVE?: { connectionString: string };
+  AI?: { run(model: string, input: Record<string, unknown>): Promise<any> };
+  AI_CACHE?: {
+    get(key: string, type?: string): Promise<any>;
+    put(key: string, value: string, options?: { expirationTtl: number }): Promise<void>;
+    delete(key: string): Promise<void>;
+  };
 }
 
 async function handleRequest(request: Request, env: Env): Promise<Response> {
@@ -226,6 +386,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
     if (url.pathname === "/api/system/health") return databaseHealth(env);
     if (url.pathname === "/api/system/ingestion") return databaseIngestionStatus(env);
+    if (url.pathname === "/api/ai/briefing") return aiBriefing(env);
     if (url.pathname === "/api/knowledge/graph") {
       const rawLimit = url.searchParams.get("limit");
       const limit = rawLimit === null ? 50 : /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
