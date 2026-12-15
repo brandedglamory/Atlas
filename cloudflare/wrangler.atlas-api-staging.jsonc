@@ -8,6 +8,10 @@
   "vars": {
     "ATLAS_ENV": "staging"
   },
+  "ai": { "binding": "AI" },
+  "kv_namespaces": [
+    { "binding": "AI_CACHE", "id": "b2be6dd4e45346ceb24d4552d3b3c5bc" }
+  ],
   "assets": {
     "directory": "./atlas-ui",
     "not_found_handling": "single-page-application",
