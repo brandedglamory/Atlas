@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "cloudflare/atlas-staging-ingest.ts"
+      - "cloudflare/atlas-staging-ingest.test.mjs"
       - "cloudflare/wrangler.atlas-staging-ingest.jsonc"
       - "src/migrations.mjs"
       - "workers/bounded-response.mjs"
