@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const root = new URL("./atlas-ui/", import.meta.url);
+const html = await readFile(new URL("index.html", root), "utf8");
+const app = await readFile(new URL("app.js", root), "utf8");
+const headers = await readFile(new URL("_headers", root), "utf8");
+
+test("staging dashboard is served from the same origin as the live API", () => {
+  assert.match(html, /ATLAS Global Intelligence Command/);
+  for (const endpoint of ["/api/system/health", "/api/intelligence/earthquakes", "/api/intelligence/natural-events", "/api/intelligence/news", "/api/knowledge/graph"]) {
+    assert.ok(app.includes(endpoint), "missing live endpoint " + endpoint);
+  }
+  assert.match(app, /redirect:"error"/);
+});
+
+test("dashboard reports missing source data honestly and does not seed demo metrics", () => {
+  assert.match(app, /No values are substituted/);
+  assert.match(app, /No headlines are fabricated/);
+  assert.match(app, /No verified graph records have been ingested/);
+  assert.doesNotMatch(app, /demoData|fakeData|mockData|sampleEvents/i);
+});
+
+test("static dashboard headers restrict content and browser permissions", () => {
+  assert.match(headers, /Content-Security-Policy/);
+  assert.match(headers, /frame-ancestors 'none'/);
+  assert.match(headers, /Permissions-Policy: geolocation=\(self\)/);
+});
