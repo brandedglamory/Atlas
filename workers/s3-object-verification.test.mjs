@@ -23,7 +23,7 @@ test("backup object response requires exact size, metadata and confirmed AES256 
 
 test("backup object body is streamed and exact declared length is verified", async () => {
   const body = Readable.from([Buffer.from("AT"), Buffer.from("LAS")]);
-  const bytes = await readBoundedObjectBody(body, 16, 4);
+  const bytes = await readBoundedObjectBody(body, 16, 5);
   assert.equal(bytes.toString("utf8"), "ATLAS");
 });
 
