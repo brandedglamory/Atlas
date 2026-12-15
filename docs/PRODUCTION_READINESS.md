@@ -174,3 +174,11 @@ Regression tests cover these routing boundaries. The latest ingestion-validation
 - Independent security review, backup/restore drill, production domain/TLS, monitoring/alert routing, South African legal review, and POPIA sign-off remain outstanding.
 
 Do not merge the draft staging candidate or deploy it to production until the blockers above have evidence and an explicit release approval. No production resource was modified by this verification update.
+
+
+### Live staging API verification — 2026-12-15
+
+- The current `atlas-api-staging` deployment is version 22 at 100% traffic, with static UI assets, SPA fallback, Hyperdrive, and the configured security headers (CSP, HSTS, X-Content-Type-Options, Referrer-Policy, Permissions-Policy).
+- API deployment run [49604516046](https://github.com/brandedglamory/Atlas/actions/runs/49604516046) completed successfully. Its smoke tests passed the dashboard root and `app.js`, staging `/healthz`, database identity/schema check (schema 6), knowledge-graph query, ingestion status, and live provider endpoints.
+- Live provider checks returned real records: USGS 228, NASA EONET 100, GDELT 10; Open-Meteo returned current conditions and forecast data. This resolves the earlier GDELT timeout and root 404 observed in older deployment runs.
+- `atlas-staging-ingest` is version 8 with `fetch` and `scheduled` handlers; its `*/5 * * * *` trigger remains configured. The first scheduled run on version 8 still needs to be observed in the audit table before automated ingestion can be marked verified.
