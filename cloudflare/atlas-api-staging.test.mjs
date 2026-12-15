@@ -1,5 +1,6 @@
 import { test, describe, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import atlas from "./atlas-api-staging.ts";
 
