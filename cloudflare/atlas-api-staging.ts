@@ -20,15 +20,15 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
-async function getJson(url: string, source: string): Promise<any> {
+async function getJson(url: string, source: string, timeoutMs = 6000, maxAttempts = 3): Promise<any> {
   const delays = [250, 750];
   let lastError: unknown;
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
         redirect: "error",
-        signal: AbortSignal.timeout(6000)
+        signal: AbortSignal.timeout(timeoutMs)
       });
       if (response.ok) {
         const contentType = response.headers.get("content-type") || "";
@@ -45,9 +45,91 @@ async function getJson(url: string, source: string): Promise<any> {
       if (error instanceof Error && /_HTTP_4(?!29)\d\d/.test(error.message)) throw error;
       lastError = error;
     }
-    if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+    if (attempt < maxAttempts - 1) await new Promise(resolve => setTimeout(resolve, delays[Math.min(attempt, delays.length - 1)]));
   }
   throw lastError instanceof Error ? lastError : new Error(source + "_UNAVAILABLE");
+}
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex) => {
+      const code = parseInt(hex, 16);
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&#(\d+);/g, (_match, decimal) => {
+      const code = Number(decimal);
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+}
+
+function rssTag(xml: string, tag: string): string {
+  const expression = new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i");
+  return decodeXml(expression.exec(xml)?.[1] || "").trim();
+}
+
+async function getGoogleNewsRss(query: string) {
+  const url = new URL("https://news.google.com/rss/search");
+  url.search = new URLSearchParams({ q: query, hl: "en-US", gl: "US", ceid: "US:en" }).toString();
+  const response = await fetch(url.toString(), {
+    headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/rss+xml, application/xml;q=0.9" },
+    redirect: "error",
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("GOOGLE_NEWS_HTTP_" + response.status);
+  const contentType = response.headers.get("content-type") || "";
+  if (!/(application\/rss\+xml|application\/xml|text\/xml)/i.test(contentType)) throw new Error("GOOGLE_NEWS_INVALID_CONTENT_TYPE");
+  const body = await readBoundedText(response, 1024 * 1024);
+  const items = [...body.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)]
+    .slice(0, 12)
+    .map(match => {
+      const item = match[1];
+      const title = rssTag(item, "title");
+      const articleUrl = rssTag(item, "link");
+      const published = rssTag(item, "pubDate");
+      const publisher = rssTag(item, "source");
+      return {
+        title,
+        url: articleUrl,
+        domain: publisher || "Google News",
+        published,
+        language: "English",
+        sourceCountry: null
+      };
+    })
+    .filter(item => item.title && /^https:\/\//i.test(item.url));
+  if (!items.length) throw new Error("GOOGLE_NEWS_EMPTY");
+  return { source: url.toString(), provider: "Google News RSS", fetchedAt: new Date().toISOString(), items };
+}
+
+async function fetchNewsRecords(query: string) {
+  const target = new URL(SOURCES.news);
+  target.search = new URLSearchParams({
+    query,
+    mode: "ArtList",
+    format: "json",
+    sort: "HybridRel",
+    maxrecords: "12",
+    timespan: "24h"
+  }).toString();
+  try {
+    const data = await getJson(target.toString(), "GDELT", 5000, 1);
+    if (!Array.isArray(data.articles)) throw new Error("GDELT_INVALID_SCHEMA");
+    const items = data.articles.map((article: any) => ({
+      title: article.title,
+      url: article.url,
+      domain: article.domain,
+      published: article.seendate,
+      language: article.language,
+      sourceCountry: article.sourcecountry
+    })).filter((article: any) => article.title && /^https?:\/\//i.test(article.url || ""));
+    if (items.length) return { source: SOURCES.news, provider: "GDELT", fetchedAt: new Date().toISOString(), items };
+  } catch {
+    // GDELT can be slow or temporarily unavailable; use a clearly labelled public RSS alternative.
+  }
+  return getGoogleNewsRss(query);
 }
 
 function validCoordinates(lat: string | null, lon: string | null) {
@@ -233,19 +315,10 @@ async function aiBriefing(env: Env): Promise<Response> {
     }
   }
   try {
-    const newsUrl = new URL(SOURCES.news);
-    newsUrl.search = new URLSearchParams({
-      query: "world",
-      mode: "ArtList",
-      format: "json",
-      sort: "HybridRel",
-      maxrecords: "12",
-      timespan: "24h"
-    }).toString();
     const results = await Promise.allSettled([
       getJson(SOURCES.earthquakes, "USGS"),
       getJson(SOURCES.naturalEvents, "NASA EONET"),
-      getJson(newsUrl.toString(), "GDELT")
+      fetchNewsRecords("world")
     ]);
     const records: Array<{ id: string; provider: string; title: string; url: string | null; publishedAt: string | null; context: string }> = [];
     const providers: Array<{ provider: string; status: string; recordCount: number }> = [];
@@ -289,24 +362,23 @@ async function aiBriefing(env: Env): Promise<Response> {
       providers.push({ provider: "NASA EONET", status: "unavailable", recordCount: 0 });
     }
 
-    const gdelt = results[2].status === "fulfilled" ? results[2].value : null;
-    if (gdelt && Array.isArray(gdelt.articles)) {
-      const items = gdelt.articles.filter((article: any) => article.title && /^https?:\/\//i.test(article.url || "")).slice(0, 8);
+    const newsFeed = results[2].status === "fulfilled" ? results[2].value : null;
+    if (newsFeed && Array.isArray(newsFeed.items)) {
+      const items = newsFeed.items.slice(0, 8);
       for (const [i, article] of items.entries()) {
         records.push({
-          id: "GDELT-" + (i + 1),
-          provider: "GDELT",
+          id: "NEWS-" + (i + 1),
+          provider: newsFeed.provider,
           title: String(article.title),
           url: String(article.url),
-          publishedAt: article.seendate ? String(article.seendate) : null,
-          context: "Domain: " + String(article.domain || "unreported") + "; country: " + String(article.sourcecountry || "unreported") + "; language: " + String(article.language || "unreported")
+          publishedAt: article.published || null,
+          context: "Publisher: " + String(article.domain || "unreported") + "; country: " + String(article.sourceCountry || "unreported") + "; language: " + String(article.language || "unreported")
         });
       }
-      providers.push({ provider: "GDELT", status: "available", recordCount: items.length });
+      providers.push({ provider: newsFeed.provider, status: "available", recordCount: items.length });
     } else {
-      providers.push({ provider: "GDELT", status: "unavailable", recordCount: 0 });
+      providers.push({ provider: "News", status: "unavailable", recordCount: 0 });
     }
-
     if (!records.length) {
       return json({ status: "unavailable", component: "ai_briefing", reason: "no_verified_source_records", providers }, 503);
     }
@@ -319,7 +391,7 @@ async function aiBriefing(env: Env): Promise<Response> {
         },
         {
           role: "user",
-          content: "Create a concise global situational briefing from this live source snapshot. USGS is the current all-day earthquake feed, NASA EONET lists open natural events, and GDELT covers the last 24 hours. Evidence records: " + JSON.stringify(promptData)
+          content: "Create a concise global situational briefing from this live source snapshot. USGS is the current all-day earthquake feed, NASA EONET lists open natural events, and the news provider is named on each record. Evidence records: " + JSON.stringify(promptData)
         }
       ],
       response_format: { type: "json_object" },
@@ -469,31 +541,8 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       }
       if (url.pathname === "/api/intelligence/news") {
         const query = String(url.searchParams.get("q") || "world").trim().slice(0, 120);
-        const target = new URL(SOURCES.news);
-        target.search = new URLSearchParams({
-          query,
-          mode: "ArtList",
-          format: "json",
-          sort: "HybridRel",
-          maxrecords: "30",
-          timespan: "24h"
-        }).toString();
-        const data = await getJson(target.toString(), "GDELT");
-        if (!Array.isArray(data.articles)) throw new Error("GDELT_INVALID_SCHEMA");
-        return json({
-          source: SOURCES.news,
-          provider: "GDELT",
-          fetchedAt: new Date().toISOString(),
-          query,
-          items: data.articles.map((article: any) => ({
-            title: article.title,
-            url: article.url,
-            domain: article.domain,
-            published: article.seendate,
-            language: article.language,
-            sourceCountry: article.sourcecountry
-          })).filter((article: any) => article.title && /^https?:\/\//i.test(article.url || ""))
-        });
+        const data = await fetchNewsRecords(query);
+        return json({ ...data, query });
       }
       return json({ error: "Not found" }, 404);
     } catch (error) {
