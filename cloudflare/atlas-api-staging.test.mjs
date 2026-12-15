@@ -32,6 +32,31 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((await response.json()).reason, "workers_ai_binding_unavailable");
   });
 
+  test("news feed falls back to real Google News RSS when GDELT times out", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async input => {
+      const url = String(input);
+      if (url.includes("gdeltproject.org")) throw new Error("TimeoutError");
+      if (url.includes("news.google.com/rss/search")) {
+        const xml = `<?xml version="1.0"?><rss version="2.0"><channel><item><title>Global report &amp; analysis</title><link>https://news.google.com/rss/articles/example</link><pubDate>Tue, 15 Dec 2026 16:00:00 GMT</pubDate><source url="https://www.reuters.com/">Reuters</source></item></channel></rss>`;
+        return new Response(xml, { headers: { "content-type": "application/rss+xml; charset=UTF-8" } });
+      }
+      throw new Error("Unexpected news source URL");
+    };
+    try {
+      const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/news?q=world"), { ATLAS_ENV: "staging" });
+      assert.equal(response.status, 200);
+      const body = await response.json();
+      assert.equal(body.status, "operational");
+      assert.equal(body.provider, "Google News RSS");
+      assert.equal(body.items[0].title, "Global report & analysis");
+      assert.equal(body.items[0].domain, "Reuters");
+      assert.equal(body.items[0].url, "https://news.google.com/rss/articles/example");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("AI briefing does not duplicate an in-progress generation", async () => {
     let modelCalls = 0;
     const cache = {
