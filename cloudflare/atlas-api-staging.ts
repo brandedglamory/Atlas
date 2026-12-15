@@ -101,7 +101,7 @@ async function getGoogleNewsRss(query: string) {
     })
     .filter(item => item.title && /^https:\/\//i.test(item.url));
   if (!items.length) throw new Error("GOOGLE_NEWS_EMPTY");
-  return { source: url.toString(), provider: "Google News RSS", fetchedAt: new Date().toISOString(), items };
+  return { status: "operational", source: url.toString(), provider: "Google News RSS", fetchedAt: new Date().toISOString(), items };
 }
 
 async function fetchNewsRecords(query: string) {
@@ -125,7 +125,7 @@ async function fetchNewsRecords(query: string) {
       language: article.language,
       sourceCountry: article.sourcecountry
     })).filter((article: any) => article.title && /^https?:\/\//i.test(article.url || ""));
-    if (items.length) return { source: SOURCES.news, provider: "GDELT", fetchedAt: new Date().toISOString(), items };
+    if (items.length) return { status: "operational", source: SOURCES.news, provider: "GDELT", fetchedAt: new Date().toISOString(), items };
   } catch {
     // GDELT can be slow or temporarily unavailable; use a clearly labelled public RSS alternative.
   }
