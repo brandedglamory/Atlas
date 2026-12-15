@@ -556,6 +556,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       const message = error instanceof Error ? error.message : String(error);
       const statusMatch = message.match(/_HTTP_(\d{3})/);
       const reason = statusMatch ? "upstream_http_error" :
+        message.includes("REDIRECT_ORIGIN_NOT_ALLOWED") ? "upstream_redirect_rejected" :
         message.includes("INVALID_SCHEMA") ? "upstream_invalid_response" : "upstream_unavailable";
       return json({
         status: "unavailable",
