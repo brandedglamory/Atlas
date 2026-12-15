@@ -23,6 +23,7 @@
       <a class="nav-link" href="#earth"><span class="nav-icon">◎</span> Earth Observatory</a>
       <a class="nav-link" href="#signals"><span class="nav-icon">⌁</span> Global Signals</a>
       <a class="nav-link" href="#knowledge"><span class="nav-icon">◇</span> Knowledge Graph</a>
+      <a class="nav-link" href="#systems"><span class="nav-icon">⌘</span> Operations</a>
       <div class="sidebar-foot">
         <span class="live-dot"></span>
         <span>STAGING ENVIRONMENT</span>
@@ -109,6 +110,24 @@
           <button id="geo-button" class="geo-button" type="button">◎ Use device location</button>
           <div id="weather-result" class="weather-result"><span>NO LOCATION SELECTED</span><strong>—</strong><small>Enter coordinates or use device location.</small></div>
           <div class="panel-foot" id="weather-updated">Source: Open-Meteo · no location accessed automatically</div>
+        </article>
+      </section>
+
+      <section class="content-grid bottom-grid" id="systems">
+        <article class="panel">
+          <div class="panel-head"><div><div class="panel-kicker">SYSTEMS INTELLIGENCE</div><h2>Ingestion operations</h2></div><span class="source-pill pending" id="ingestion-status">AWAITING FIRST RUN</span></div>
+          <div class="graph-summary">
+            <div><strong id="ingestion-nodes">—</strong><span>Persisted nodes</span></div>
+            <div><strong id="ingestion-edges">—</strong><span>Persisted edges</span></div>
+            <div><strong id="ingestion-last-run">—</strong><span>Last completed run</span></div>
+          </div>
+          <div class="source-check-list" id="ingestion-sources"><div class="empty-state">Checking persisted source-check records…</div></div>
+          <div class="panel-foot" id="ingestion-updated">Source checks and run records are read from staging PostgreSQL.</div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><div><div class="panel-kicker">AI INTELLIGENCE ENGINE</div><h2>Inference provider</h2></div><span class="source-pill bad">NOT CONFIGURED</span></div>
+          <div class="ai-status"><div class="ai-mark">∿</div><div><strong>No model provider is connected</strong><p>AI inference, generated summaries and automated recommendations are disabled in this staging environment. No generated intelligence is being presented as live analysis.</p></div></div>
+          <div class="panel-foot">Activation requires a configured and verified inference endpoint or model binding.</div>
         </article>
       </section>
 

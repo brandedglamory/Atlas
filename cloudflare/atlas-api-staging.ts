@@ -150,6 +150,67 @@ async function databaseGraph(env: Env, limit: number) {
   }
 }
 
+async function databaseIngestionStatus(env: Env) {
+  if (env.ATLAS_ENV !== "staging" || !env.HYPERDRIVE?.connectionString) {
+    return json({ status: "unavailable", component: "ingestion_status", environment: "staging" }, 503);
+  }
+  const sql = postgres(env.HYPERDRIVE.connectionString, {
+    max: 1,
+    idle_timeout: 20,
+    connect_timeout: 8,
+    fetch_types: false,
+    connection: { application_name: "ATLAS staging ingestion status" }
+  });
+  try {
+    const identityRows = await sql`
+      SELECT current_user AS role_name,
+             current_database() AS database_name,
+             COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
+    `;
+    const identity = identityRows[0];
+    if (identity?.role_name !== "atlas_worker" ||
+        identity?.database_name !== "atlas_staging" ||
+        identity?.schema_version !== LATEST_MIGRATION_VERSION) {
+      return json({ status: "unavailable", component: "ingestion_status", reason: "staging_identity_or_schema_check_failed" }, 503);
+    }
+    const sources = await sql`
+      SELECT DISTINCT ON (source_key)
+        source_key AS "sourceKey", ok,
+        checked_at AS "checkedAt", latency_ms AS "latencyMs"
+      FROM source_checks
+      ORDER BY source_key, checked_at DESC, id DESC
+    `;
+    const runs = await sql`
+      SELECT created_at AS "completedAt",
+             details->'providers' AS providers,
+             details->'upsertAttempts' AS "upsertAttempts"
+      FROM audit_events
+      WHERE action = 'staging_knowledge_ingest.completed'
+      ORDER BY created_at DESC
+      LIMIT 1
+    `;
+    const counts = await sql`
+      SELECT
+        (SELECT count(*)::int FROM knowledge_nodes) AS nodes,
+        (SELECT count(*)::int FROM knowledge_edges) AS edges
+    `;
+    return json({
+      status: "operational",
+      environment: "staging",
+      database: "atlas_staging",
+      schemaVersion: identity.schema_version,
+      fetchedAt: new Date().toISOString(),
+      sources,
+      lastRun: runs[0] ?? null,
+      counts: counts[0] ?? { nodes: 0, edges: 0 }
+    });
+  } catch {
+    return json({ status: "unavailable", component: "ingestion_status", reason: "staging_query_failed" }, 503);
+  } finally {
+    await sql.end({ timeout: 1 }).catch(() => {});
+  }
+}
+
 interface Env {
   ATLAS_ENV?: string;
   HYPERDRIVE?: { connectionString: string };
@@ -164,6 +225,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       return json({ status: "ok", service: "ATLAS staging API", environment: "staging" });
     }
     if (url.pathname === "/api/system/health") return databaseHealth(env);
+    if (url.pathname === "/api/system/ingestion") return databaseIngestionStatus(env);
     if (url.pathname === "/api/knowledge/graph") {
       const rawLimit = url.searchParams.get("limit");
       const limit = rawLimit === null ? 50 : /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
