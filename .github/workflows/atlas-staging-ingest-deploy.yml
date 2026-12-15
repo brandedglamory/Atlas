@@ -8,6 +8,7 @@ on:
       - "cloudflare/wrangler.atlas-staging-ingest.jsonc"
       - "src/migrations.mjs"
       - "workers/bounded-response.mjs"
+      - ".github/workflows/atlas-staging-ingest-deploy.yml"
   workflow_dispatch:
     inputs:
       confirm_deploy:
@@ -24,7 +25,7 @@ jobs:
     if: ${{ github.event_name == 'push' || inputs.confirm_deploy == true }}
     runs-on: ubuntu-latest
     environment: test
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -72,3 +73,34 @@ jobs:
           status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$url/run")"
           test "$status" = "405" || { echo "Expected GET /run to return 405; received $status."; exit 1; }
           echo "The Worker retains its existing authentication secret and runs its isolated ingestion on the configured five-minute cron."
+
+      - name: Verify scheduled ingestion persists both live providers
+        shell: bash
+        run: |
+          api="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          for attempt in {1..30}; do
+            http_code="$(curl --silent --show-error --connect-timeout 5 --max-time 20 \
+              --output "$response_file" --write-out '%{http_code}' \
+              "$api/api/system/ingestion" || true)"
+            if [ "$http_code" = "200" ] && jq -e '
+              .environment == "staging" and
+              .database == "atlas_staging" and
+              .schemaVersion == 6 and
+              .lastRun != null and
+              .counts.nodes > 0 and
+              .counts.edges > 0 and
+              ([.sources[] | select(.sourceKey == "usgs" and .ok == true)] | length) > 0 and
+              ([.sources[] | select(.sourceKey == "nasa-eonet" and .ok == true)] | length) > 0
+            ' "$response_file" >/dev/null; then
+              jq '{lastRun, counts, sources}' "$response_file"
+              echo "Verified both live providers persisted into isolated staging PostgreSQL."
+              exit 0
+            fi
+            echo "Waiting for a completed ingestion run with both providers healthy (attempt $attempt/30)."
+            jq '{status, lastRun, counts, sources}' "$response_file" || cat "$response_file"
+            sleep 15
+          done
+          echo "Staging ingestion did not persist successful USGS and NASA source checks within 7.5 minutes." >&2
+          exit 1
