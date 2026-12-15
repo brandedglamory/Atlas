@@ -305,15 +305,37 @@ describe("ATLAS free-tier staging API", () => {
   });
 
 
-  test("provider requests reject redirects instead of following them", async () => {
+  test("provider requests follow same-origin redirects only", async () => {
     let redirectMode;
     globalThis.fetch = async (_url, init) => {
       redirectMode = init.redirect;
-      return new Response("redirect", { status: 302, headers: { location: "https://unexpected.example/" } });
+      const response = new Response(JSON.stringify({ events: [] }), {
+        status: 200,
+        headers: { "content-type": "application/rss+xml" }
+      });
+      Object.defineProperty(response, "url", { value: "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=25" });
+      return response;
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
-    assert.equal(redirectMode, "error");
+    assert.equal(redirectMode, "follow");
+    assert.equal(response.status, 200);
+  });
+
+  test("provider requests reject cross-origin redirects", async () => {
+    let redirectMode;
+    globalThis.fetch = async (_url, init) => {
+      redirectMode = init.redirect;
+      const response = new Response(JSON.stringify({ events: [] }), {
+        status: 200,
+        headers: { "content-type": "application/rss+xml" }
+      });
+      Object.defineProperty(response, "url", { value: "https://unexpected.example/events" });
+      return response;
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(redirectMode, "follow");
     assert.equal(response.status, 503);
+    assert.equal((await response.json()).reason, "upstream_redirect_rejected");
   });
 
   test("provider JSON rejects incorrect content types", async () => {
