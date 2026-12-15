@@ -40,7 +40,7 @@ Keep secrets only in a staging secret manager; never paste them into chat or com
 
 - B2 variable names present in Railway staging: S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY. Values and key scope have not been independently validated.
 - Required ATLAS_BACKUP_ENCRYPTION_KEY: canonical base64 encoding of exactly 32 random bytes, with separate recovery copy. Current implementation has one active key and no multi-key rotation.
-- Configure ATLAS_ORIGIN and ATLAS_STAGING_ORIGIN_HOST to the approved HTTPS staging host.
+- Configure ATLAS_ORIGIN and ATLAS_STAGING_ORIGIN_HOST to the approved HTTPS ATLAS staging host; configure ATLAS_JARVIS_STAGING_ORIGIN_HOST separately to the approved HTTPS J.A.R.V.I.S. staging hostname used by the monitor self-check.
 - Restore-only variables ATLAS_RESTORE_DATABASE_URL, ATLAS_RESTORE_ALLOWED_HOST, ATLAS_RESTORE_OBJECT_KEY and one-shot confirmation belong only in disposable staging context.
 
 ## Live configuration inventory
