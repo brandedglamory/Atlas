@@ -92,40 +92,62 @@ jobs:
             cat "$response_file"
             exit 1
           fi
+          provider_failure_is_optional() {
+            local http_code="$1"
+            local response_file="$2"
+            [ "$http_code" = "503" ] || return 1
+            jq -e '(.reason == "upstream_unavailable") or (.reason == "upstream_http_error" and (.upstreamStatus | type == "number") and (.upstreamStatus == 429 or .upstreamStatus >= 500))' "$response_file" >/dev/null
+          }
           verify_live_feed() {
             local path="$1"
             local provider="$2"
             local response_file
             response_file="$(mktemp)"
             local ok=false
+            local http_code="000"
             for attempt in 1 2 3; do
-              local http_code
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' "$base$path" || true)"
-              if [ "$http_code" = "200" ] && {
+              if [ "$http_code" = "200" ]; then
                 if [ "$provider" = "News" ]; then
                   jq -e '(.provider == "GDELT" or .provider == "Google News RSS") and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null
                 else
                   jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null
                 fi
-              }; then
+                if [ "$?" -ne 0 ]; then
+                  echo "Provider $provider returned HTTP 200 with an invalid response schema." >&2
+                  cat "$response_file" >&2
+                  rm -f "$response_file"
+                  return 1
+                fi
                 jq '{provider, fetchedAt, records: (.items | length)}' "$response_file"
                 ok=true
                 break
               fi
-              echo "Live feed $provider attempt $attempt returned HTTP $http_code" >&2
-              jq '{status, reason, upstreamStatus, provider, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+              if [ "$http_code" = "503" ] && ! provider_failure_is_optional "$http_code" "$response_file"; then
+                echo "Provider $provider returned an invalid or unclassified upstream response; deployment verification fails closed." >&2
+                jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+                rm -f "$response_file"
+                return 1
+              fi
+              if [ "$http_code" != "503" ]; then
+                echo "ATLAS API provider endpoint returned unexpected HTTP $http_code; deployment verification fails." >&2
+                cat "$response_file" >&2
+                rm -f "$response_file"
+                return 1
+              fi
+              echo "Provider $provider has a confirmed transient upstream outage (attempt $attempt)." >&2
               sleep 3
             done
             rm -f "$response_file"
             if [ "$ok" != "true" ]; then
-              echo "Provider $provider is currently unavailable; ATLAS will display that status without substituting synthetic data."
+              echo "Provider $provider is temporarily unavailable; ATLAS will display that state without substituting synthetic data."
             fi
             return 0
           }
           verify_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
-          verify_live_feed "/api/intelligence/news?q=world" "GDELT"
+          verify_live_feed "/api/intelligence/news?q=world" "News"
           echo "Provider availability is informational; live-feed outages do not block a valid staging API deployment."
           ai_status_file="$(mktemp)"
           ai_status="$(curl --connect-timeout 5 --max-time 45 --silent --show-error --output "$ai_status_file" --write-out '%{http_code}' "$base/api/ai/briefing" || true)"
@@ -152,23 +174,40 @@ jobs:
             local response_file
             response_file="$(mktemp)"
             local ok=false
+            local http_code="000"
             for attempt in 1 2 3; do
-              local http_code
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' \
                 "$base/api/intelligence/weather?lat=0&lon=0" || true)"
-              if [ "$http_code" = "200" ] && jq -e '.provider == "Open-Meteo" and (.current | type == "object") and (.daily | type == "object")' "$response_file" >/dev/null; then
+              if [ "$http_code" = "200" ]; then
+                if ! jq -e '.provider == "Open-Meteo" and (.current | type == "object") and (.daily | type == "object") and (.fetchedAt | type == "string")' "$response_file" >/dev/null; then
+                  echo "Open-Meteo returned HTTP 200 with an invalid response schema." >&2
+                  cat "$response_file" >&2
+                  rm -f "$response_file"
+                  return 1
+                fi
                 jq '{provider, fetchedAt, timezone, current, forecastDays: (.daily.time | length)}' "$response_file"
                 ok=true
                 break
               fi
-              echo "Live feed Open-Meteo attempt $attempt returned HTTP $http_code" >&2
-              jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+              if [ "$http_code" = "503" ] && ! provider_failure_is_optional "$http_code" "$response_file"; then
+                echo "Open-Meteo returned an invalid or unclassified upstream response; deployment verification fails closed." >&2
+                jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+                rm -f "$response_file"
+                return 1
+              fi
+              if [ "$http_code" != "503" ]; then
+                echo "ATLAS weather endpoint returned unexpected HTTP $http_code; deployment verification fails." >&2
+                cat "$response_file" >&2
+                rm -f "$response_file"
+                return 1
+              fi
+              echo "Open-Meteo has a confirmed transient upstream outage (attempt $attempt)." >&2
               sleep 3
             done
             rm -f "$response_file"
             if [ "$ok" != "true" ]; then
-              echo "Provider Open-Meteo is currently unavailable; ATLAS will display that status without substituting synthetic data."
+              echo "Open-Meteo is temporarily unavailable; ATLAS will display that state without substituting synthetic data."
             fi
             return 0
           }
