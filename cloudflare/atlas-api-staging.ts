@@ -344,10 +344,14 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       const message = error instanceof Error ? error.message : String(error);
       const statusMatch = message.match(/_HTTP_(\d{3})/);
       const reason = statusMatch ? "upstream_http_error" :
-        message.includes("INVALID_SCHEMA") ? "upstream_invalid_response" : "upstream_unavailable";
+        message.includes("INVALID_SCHEMA") || message.includes("INVALID_CONTENT_TYPE") ? "upstream_invalid_response" :
+        message.includes("REDIRECT_ORIGIN_NOT_ALLOWED") ? "upstream_redirect_rejected" : "upstream_unavailable";
+      const safeDetail = message.replace(/https?:\/\/\S+/g, "[upstream-url]").replace(/[\\r\\n]/g, " ").slice(0, 180);
       return json({
         status: "unavailable",
         reason,
+        errorName: error instanceof Error ? error.name : "Error",
+        detail: safeDetail,
         ...(statusMatch ? { upstreamStatus: Number(statusMatch[1]) } : {})
       }, 503);
     }
