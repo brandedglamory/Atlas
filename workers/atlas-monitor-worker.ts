@@ -5,6 +5,7 @@ import { readBoundedText } from "./bounded-response.mjs";
 import { countBackupFailure, safeBackupErrorCode } from "./backup-outcome.mjs";
 import { pruneExpiredObjectVersions } from "./s3-version-retention.mjs";
 import { decodeBackupEncryptionKey, decryptBackupPayload, encryptBackupPayload } from "./backup-encryption.mjs";
+import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const usgsUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_USGS_URL?Bun.env.ATLAS_TEST_USGS_URL:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
@@ -99,8 +100,9 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun
    const encryptionKey=decodeBackupEncryptionKey(Bun.env.ATLAS_BACKUP_ENCRYPTION_KEY);const compressed=gzipSync(Buffer.from(JSON.stringify(snapshot)));const payload=encryptBackupPayload(compressed,encryptionKey);
    const key="atlas/db/"+new Date().toISOString().replace(/[:.]/g,"-")+".json.gz.enc";
    s3Client=new S3Client({region:Bun.env.S3_REGION||"auto",endpoint:Bun.env.S3_ENDPOINT,forcePathStyle:false,credentials:{accessKeyId:Bun.env.S3_ACCESS_KEY_ID,secretAccessKey:Bun.env.S3_SECRET_ACCESS_KEY}});
+   if(payload.byteLength>MAX_BACKUP_OBJECT_BYTES)throw Error("Encrypted backup exceeds configured maximum size");
    await s3Client.send(new PutObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key,Body:payload,ContentType:"application/octet-stream",Metadata:{"atlas-encryption":"AES-256-GCM","atlas-format":"ATLAS-DB-JSON-SNAPSHOT"},ServerSideEncryption:"AES256"}));
-   const stored=await s3Client.send(new GetObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key}));const encryptedRoundTrip=Buffer.from(await stored.Body.transformToByteArray());const roundTrip=decryptBackupPayload(encryptedRoundTrip,encryptionKey);const verified=JSON.parse(gunzipSync(roundTrip).toString("utf8"));if(verified.format!=="ATLAS-DB-JSON-SNAPSHOT"||verified.schemaVersion!==1||!verified.tables||tables.some(name=>!Array.isArray(verified.tables[name])))throw Error("Backup round-trip verification failed");
+   const stored=await s3Client.send(new GetObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key}));assertBackupObjectResponse(stored,payload.byteLength);const encryptedRoundTrip=await readBoundedObjectBody(stored.Body,MAX_BACKUP_OBJECT_BYTES,stored.ContentLength);const roundTrip=decryptBackupPayload(encryptedRoundTrip,encryptionKey);const verified=JSON.parse(gunzipSync(roundTrip).toString("utf8"));if(verified.format!=="ATLAS-DB-JSON-SNAPSHOT"||verified.schemaVersion!==1||!verified.tables||tables.some(name=>!Array.isArray(verified.tables[name])))throw Error("Backup round-trip verification failed");
    await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,$2,'success',$3)",[key,payload.byteLength,"Logical JSON snapshot; gzip; client-side AES-256-GCM; server-side AES256"]);
    backupResult={status:"success",key,bytes:payload.byteLength};
    const retention=await pruneExpiredObjectVersions({client:s3Client,bucket:Bun.env.S3_BUCKET,prefix:"atlas/db/",ListObjectVersionsCommand,DeleteObjectsCommand,retentionDays:30});
