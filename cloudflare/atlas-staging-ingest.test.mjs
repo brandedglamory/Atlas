@@ -59,4 +59,13 @@ describe("ATLAS isolated staging ingestion worker", () => {
     const response = await worker.fetch(new Request("https://ingest.test/unknown"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
   });
+  test("trusted live providers allow only same-origin redirects", async () => {
+    const apiSource = await readFile(new URL("./atlas-api-staging.ts", import.meta.url), "utf8");
+    const ingestSource = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    for (const source of [apiSource, ingestSource]) {
+      assert.match(source, /redirect: "follow"/);
+      assert.match(source, /new URL\(response\.url \|\| url\)\.origin !== requestedOrigin/);
+    }
+  });
+
 });

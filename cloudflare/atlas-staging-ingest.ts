@@ -42,13 +42,18 @@ async function authorized(request: Request, expected: string | undefined) {
 }
 
 async function fetchSource(url: string, source: string) {
+  const requestedOrigin = new URL(url).origin;
   const response = await fetch(url, {
     method: "GET",
-    redirect: "error",
+    redirect: "follow",
     cache: "no-store",
     headers: { accept: "application/json, application/geo+json", "user-agent": "ATLAS-Staging-Ingestion/1.0" },
     signal: AbortSignal.timeout(8000)
   });
+  // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
+  if (new URL(response.url || url).origin !== requestedOrigin) {
+    throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
+  }
   if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
   const type = response.headers.get("content-type") || "";
   if (!/(application\/json|application\/[^;]+\+json)/i.test(type)) throw new Error(source + "_INVALID_CONTENT_TYPE");
