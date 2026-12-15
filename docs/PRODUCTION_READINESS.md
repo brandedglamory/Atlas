@@ -30,7 +30,8 @@ The active pre-production path is **Cloudflare Workers + Neon**, not the empty R
 - Ingestion status: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/ingestion
 - Knowledge graph: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/knowledge/graph
 - Ingestion Worker health: https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/healthz
-- Isolation probe health: https://atlas-staging.brandedglamory-atlas.workers.dev/healthz
+- Isolation Worker health: https://atlas-staging.brandedglamory-atlas.workers.dev/healthz
+- Authenticated database-isolation evidence: [successful GitHub Actions run](https://github.com/brandedglamory/Atlas/actions/runs/49604769539)
 
 ### Remaining production blockers
 
