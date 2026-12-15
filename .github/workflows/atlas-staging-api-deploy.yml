@@ -73,17 +73,17 @@ jobs:
           headers_file="$(mktemp)"
           trap 'rm -f "$response_file" "$headers_file"' EXIT
           ingestion_ok=false
-          for attempt in 1 2 3 4 5; do
+          for attempt in {1..12}; do
             http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
               --dump-header "$headers_file" --output "$response_file" --write-out '%{http_code}' \
-              "$base/api/system/ingestion")"
+              "$base/api/system/ingestion" || true)"
             if [ "$http_code" = "200" ] && jq -e '.status == "operational" and .environment == "staging" and .database == "atlas_staging" and .schemaVersion == 6' "$response_file" >/dev/null; then
               jq '{status, environment, database, schemaVersion, sources, lastRun, counts}' "$response_file"
               ingestion_ok=true
               break
             fi
             echo "Ingestion status attempt $attempt returned HTTP $http_code; request-id: $(grep -i '^x-request-id:' "$headers_file" | tail -1 | tr -d '\r' || true)"
-            sleep 3
+            sleep 5
           done
           if [ "$ingestion_ok" != "true" ]; then
             echo "Staging ingestion status endpoint did not pass after retries" >&2
