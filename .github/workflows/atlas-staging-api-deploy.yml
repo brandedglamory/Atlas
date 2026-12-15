@@ -115,7 +115,7 @@ jobs:
           }
           verify_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
-          verify_live_feed "/api/intelligence/news?q=world" "GDELT" 1
+          verify_live_feed "/api/intelligence/news?q=world" "GDELT" 2
           verify_live_weather() {
             local response_file
             response_file="$(mktemp)"

@@ -22,8 +22,8 @@ function json(data: unknown, status = 200): Response {
 
 async function getJson(url: string, source: string): Promise<any> {
   const isGdelt = source === "GDELT";
-  const delays = isGdelt ? [1000] : [250, 750];
-  const timeoutMs = isGdelt ? 12000 : 6000;
+  const delays = isGdelt ? [] : [250, 750];
+  const timeoutMs = isGdelt ? 20000 : 6000;
   let lastError: unknown;
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
@@ -325,9 +325,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
           query,
           mode: "ArtList",
           format: "json",
-          sort: "HybridRel",
+          sort: "DateDesc",
           maxrecords: "10",
-          timespan: "12h"
+          timespan: "6h"
         }).toString();
         const data = await getJson(target.toString(), "GDELT");
         if (!Array.isArray(data.articles)) throw new Error("GDELT_INVALID_SCHEMA");
