@@ -15,7 +15,25 @@ function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":
 function renderQuakes(items){const el=$("quake-list");clear(el);if(!items.length){addText(el,"div","No earthquake records were returned by USGS.","empty-state");return}for(const q of [...items].sort((a,b)=>(Number(b.magnitude)||0)-(Number(a.magnitude)||0)).slice(0,8)){const row=addText(el,"div","","event-row");addText(row,"div",q.magnitude==null?"—":Number(q.magnitude).toFixed(1),"event-mag");const copy=addText(row,"div","","event-copy");if(q.url){const a=addText(copy,"a",q.title||"Untitled event");a.href=q.url;a.target="_blank";a.rel="noopener noreferrer"}else addText(copy,"strong",q.title||"Untitled event");addText(copy,"small",(q.place||"Location unavailable")+" · "+fmtTime(q.time))}}
 function renderNasa(items){const el=$("nasa-list");clear(el);if(!items.length){addText(el,"div","No open natural events were returned by NASA EONET.","empty-state");return}for(const e of items.slice(0,8)){const row=addText(el,"div","","signal-row");const tag=addText(row,"span",(e.categories||[])[0]||"EVENT","signal-tag");const copy=addText(row,"div","","signal-copy");addText(copy,"strong",e.title||"Untitled event");addText(copy,"small",(e.closed?"Closed":"Open")+(e.geometry?.length?" · "+e.geometry.length+" geometry records":" · No geometry reported"))}}
 function renderNews(items){const el=$("news-list");clear(el);if(!items.length){addText(el,"div","No news articles were returned by GDELT for this window.","empty-state");return}for(const n of items.slice(0,9)){const row=addText(el,"div","","news-row");const copy=addText(row,"div","","news-copy");addText(copy,"span",n.domain||"SOURCE","news-domain");const a=addText(copy,"a",n.title||"Untitled article");a.href=n.url;a.target="_blank";a.rel="noopener noreferrer";addText(copy,"small",(n.sourceCountry||"Country unavailable")+" · "+(n.language||"Language unavailable")+" · "+fmtTime(n.published))}}
-function renderGraph(data){const nodes=Array.isArray(data.items)?data.items:[],edges=Array.isArray(data.edges)?data.edges:[];setText("node-count",fmtNumber(nodes.length));setText("edge-count",fmtNumber(edges.length));setText("graph-nodes-large",fmtNumber(nodes.length));setText("graph-edges-large",fmtNumber(edges.length));setText("graph-source",data.source||"—");setSource("graph-status",data.status==="operational",data.status==="operational"?"CONNECTED":"UNAVAILABLE");const el=$("graph-list");clear(el);if(!nodes.length){addText(el,"div","No verified graph records have been ingested into staging yet. The database is connected; the graph is currently empty.","empty-state")}else for(const n of nodes.slice(0,8)){const row=addText(el,"div","","graph-row");addText(row,"code",n.type||"node");addText(row,"span",n.label||n.id||"Unnamed record");if(n.sourceUrl){const a=addText(row,"a","Source");a.href=n.sourceUrl;a.target="_blank";a.rel="noopener noreferrer"}}setText("graph-updated","Retrieved "+fmtTime(data.fetchedAt)+" · records shown are persisted staging rows")}
+function renderGraph(data){
+  const nodes=Array.isArray(data.items)?data.items:[],edges=Array.isArray(data.edges)?data.edges:[];
+  setText("node-count",fmtNumber(nodes.length));setText("edge-count",fmtNumber(edges.length));setText("graph-nodes-large",fmtNumber(nodes.length));setText("graph-edges-large",fmtNumber(edges.length));setText("graph-source",data.source||"—");setSource("graph-status",data.status==="operational",data.status==="operational"?"CONNECTED":"UNAVAILABLE");
+  const el=$("graph-list");clear(el);
+  if(!nodes.length){addText(el,"div","No verified graph records have been ingested into staging yet. The database is connected; the graph is currently empty.","empty-state")}
+  else for(const n of nodes.slice(0,8)){
+    const row=addText(el,"div","","graph-row");addText(row,"code",n.type||"node");addText(row,"span",n.label||n.id||"Unnamed record");
+    const p=n.properties&&typeof n.properties==="object"?n.properties:{},details=[];
+    if(typeof p.magnitude==="number")details.push("Magnitude "+p.magnitude);
+    if(p.eventTime)details.push(fmtTime(p.eventTime));
+    if(Array.isArray(p.categories)&&p.categories.length)details.push(p.categories.join(", "));
+    const coords=p.coordinates||p.geometry?.coordinates;
+    if(Array.isArray(coords)&&coords.length>=2)details.push(coords.slice(0,2).join(", "));
+    else if(coords&&typeof coords==="object"&&Number.isFinite(coords.latitude)&&Number.isFinite(coords.longitude))details.push(coords.latitude.toFixed(2)+", "+coords.longitude.toFixed(2));
+    if(details.length)addText(row,"small",details.join(" · "));
+    if(n.sourceUrl){const a=addText(row,"a","Source");a.href=n.sourceUrl;a.target="_blank";a.rel="noopener noreferrer"}
+  }
+  setText("graph-updated","Retrieved "+fmtTime(data.fetchedAt)+" · persisted staging records");
+}
 function renderIngestion(data){
   const run=data.lastRun||null;
   const pill=$("ingestion-status");
