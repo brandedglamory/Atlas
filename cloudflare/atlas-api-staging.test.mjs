@@ -276,12 +276,11 @@ describe("ATLAS free-tier staging API", () => {
   });
 
   test("knowledge graph JSONB parser handles object and legacy double-encoded properties", () => {
-    assert.deepEqual(parseJsonColumn('{"magnitude":5.1,"eventTime":"2026-12-15T12:00:00Z"}'), {
-      magnitude: 5.1, eventTime: "2026-12-15T12:00:00Z"
-    });
-    assert.deepEqual(parseJsonColumn('"\\"magnitude\\"' ), {});
-    assert.deepEqual(parseJsonColumn('"\\\"magnitude\\\":5.1"'), {});
-    assert.deepEqual(parseJsonColumn('"{\\"magnitude\\":5.1}"'), { magnitude: 5.1 });
-  });
+    const properties = { magnitude: 5.1, eventTime: "2026-12-15T12:00:00Z" };
+    assert.deepEqual(parseJsonColumn(JSON.stringify(properties)), properties);
+    assert.deepEqual(parseJsonColumn(JSON.stringify(JSON.stringify(properties))), properties);
+    assert.deepEqual(parseJsonColumn(JSON.stringify("not-json")), {});
+    assert.deepEqual(parseJsonColumn(null), {});
+  });;
 
 });
