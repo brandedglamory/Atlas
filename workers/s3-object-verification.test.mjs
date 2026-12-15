@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 
 const validObject = overrides => ({
-  ContentLength: 4,
+  ContentLength: 5,
   Metadata: {
     "atlas-encryption": "AES-256-GCM",
     "atlas-format": "ATLAS-DB-JSON-SNAPSHOT"
@@ -14,11 +14,11 @@ const validObject = overrides => ({
 });
 
 test("backup object response requires exact size, metadata and confirmed AES256 server encryption", () => {
-  assert.equal(assertBackupObjectResponse(validObject(), 4), 4);
+  assert.equal(assertBackupObjectResponse(validObject(), 5), 5);
   assert.throws(() => assertBackupObjectResponse(validObject({ ServerSideEncryption: undefined })), /server-side encryption was not confirmed/);
   assert.throws(() => assertBackupObjectResponse(validObject({ Metadata: {} })), /metadata is missing or invalid/);
   assert.throws(() => assertBackupObjectResponse(validObject({ ContentLength: undefined })), /content length/);
-  assert.throws(() => assertBackupObjectResponse(validObject({ ContentLength: 5 }), 4), /does not match/);
+  assert.throws(() => assertBackupObjectResponse(validObject({ ContentLength: 6 }), 5), /does not match/);
 });
 
 test("backup object body is streamed and exact declared length is verified", async () => {
