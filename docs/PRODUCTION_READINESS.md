@@ -151,3 +151,25 @@ A source audit found that the OpenAPI document and two runtime components contai
 - requires J.A.R.V.I.S. to receive an explicit `ATLAS_ORIGIN`; it fails closed when missing, and staging requires `ATLAS_ENV=staging`, HTTPS, and an exact `ATLAS_STAGING_ORIGIN_HOST` match. The known production hostname is rejected in staging.
 
 Regression tests cover these routing boundaries. The latest ingestion-validation job passed after the change; the full four-job run is still in progress. This is source/CI evidence only; no Worker or Railway service was deployed or changed.
+
+
+## Verification update — 2026-12-15
+
+### Confirmed staging state
+
+- Isolated Neon project `ATLAS-staging-isolated`, database `atlas_staging`, is separate from Railway production. Schema migrations 1–6 are present. Cloudflare Hyperdrive `atlashyperdrive` connects as `atlas_worker`; the role has no superuser, CREATEDB, CREATEROLE, BYPASSRLS, or inherited memberships. PUBLIC cannot CONNECT to `atlas_staging`.
+- Cloudflare staging Workers are deployed: `atlas-api-staging`, `atlas-staging`, and `atlas-staging-ingest`. The ingestion Worker is version 7 and exposes both `fetch` and `scheduled` handlers. Its existing cron trigger is `*/5 * * * *`.
+- The ingestion source now contains a staging-only scheduled handler, and a regression test verifies that production environments are skipped. Deployment workflow run [49603086482](https://github.com/brandedglamory/Atlas/actions/runs/49603086482) passed the test, Wrangler dry-run, secret-presence checks, deployment, and HTTP liveness/authentication checks. Validation run [49603086524](https://github.com/brandedglamory/Atlas/actions/runs/49603086524) passed all four jobs, including mobile and Synapse Android validation.
+- `atlas-staging` Worker query-string log redaction is enabled and verified.
+- Railway production was inspected read-only: the existing five services remain healthy, with no staged changes or production deployment from this candidate.
+
+### Remaining release blockers
+
+- The full Bun application is not yet deployed to a separate staging web runtime. A no-card Render Free Blueprint has been planned at [the Render staging sync page](https://dashboard.render.com/blueprint/exs-dcgnhi49v7es73a4erk0/sync/exe-dcgnhik9v7es73a4esr0). It creates one Frankfurt Docker web service on the free plan, disables auto-deploy, and requires the owner to enter `DATABASE_URL` directly in Render. It has not been approved or deployed. Render Free sleeps after inactivity and is not an always-on production plan.
+- Cloudflare R2 remains account-disabled (HTTP 403 / error 10042). Backblaze B2 values exist only as variable names in the empty Railway staging environment; a staging service has not verified upload, read-back, retention, or restore. `ATLAS_BACKUP_ENCRYPTION_KEY` is not configured.
+- The most recent recorded provider run was partial: USGS succeeded while NASA EONET returned HTTP 429. Automated scheduled execution must continue to be monitored, and provider health must be reported honestly.
+- Transactional email still requires a verified sender/domain and Resend API credentials. Authentication and account verification are not production-ready without this.
+- Imported OMNIS/source integrations remain quarantined. Upstream CI/security/hygiene triage, 42-migration/RLS review, disposable staging execution, and licence/dependency/secret/tenant/egress review remain open.
+- Independent security review, backup/restore drill, production domain/TLS, monitoring/alert routing, South African legal review, and POPIA sign-off remain outstanding.
+
+Do not merge the draft staging candidate or deploy it to production until the blockers above have evidence and an explicit release approval. No production resource was modified by this verification update.
