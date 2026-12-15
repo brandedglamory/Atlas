@@ -1,6 +1,10 @@
 name: ATLAS staging database isolation verification
 
 on:
+  workflow_run:
+    workflows: ["ATLAS staging Worker deployment"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,6 +16,7 @@ concurrency:
 
 jobs:
   verify-staging-database:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: test
