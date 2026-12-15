@@ -3,7 +3,7 @@ import { readBoundedText } from "../workers/bounded-response.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 
 const USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
-const EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
+const EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=50";
 
 type Env = {
   ATLAS_ENV?: string;
@@ -51,7 +51,7 @@ async function fetchSource(url: string, source: string) {
   });
   if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
   const type = response.headers.get("content-type") || "";
-  if (!/(application\/json|application\/[^;]+\+json)/i.test(type)) throw new Error(source + "_INVALID_CONTENT_TYPE");
+  if (!/(application\/json|application\/[^;]+\+json)/i.test(type) && !(source === "NASA EONET" && /application\/rss\+xml/i.test(type))) throw new Error(source + "_INVALID_CONTENT_TYPE");
   const body = await readBoundedText(response, 5 * 1024 * 1024);
   const payload = JSON.parse(body) as any;
   return payload;
