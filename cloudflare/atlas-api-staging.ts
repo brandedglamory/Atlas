@@ -54,7 +54,7 @@ async function getJson(url: string, source: string): Promise<any> {
       if (response.status < 500 && response.status !== 429) throw error;
       lastError = error;
     } catch (error) {
-      if (error instanceof Error && /_HTTP_4(?!29)\\d\\d/.test(error.message)) throw error;
+      if (error instanceof Error && /_HTTP_4(?!29)\d\d/.test(error.message)) throw error;
       lastError = error;
     }
     if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
