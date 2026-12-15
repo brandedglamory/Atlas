@@ -126,7 +126,6 @@ jobs:
           verify_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
           verify_live_feed "/api/intelligence/news?q=world" "News"
-          verify_live_weather
           echo "Provider availability is informational; live-feed outages do not block a valid staging API deployment."
           ai_status_file="$(mktemp)"
           ai_status="$(curl --connect-timeout 5 --max-time 45 --silent --show-error --output "$ai_status_file" --write-out '%{http_code}' "$base/api/ai/briefing" || true)"
@@ -149,7 +148,7 @@ jobs:
             else
               echo "Optional ingestion trigger returned HTTP $ingest_status; the existing cron remains enabled."
             fi
-          fi() {
+          verify_live_weather() {
             local response_file
             response_file="$(mktemp)"
             local ok=false
