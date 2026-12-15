@@ -326,8 +326,8 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
           mode: "ArtList",
           format: "json",
           sort: "HybridRel",
-          maxrecords: "30",
-          timespan: "24h"
+          maxrecords: "10",
+          timespan: "12h"
         }).toString();
         const data = await getJson(target.toString(), "GDELT");
         if (!Array.isArray(data.articles)) throw new Error("GDELT_INVALID_SCHEMA");
