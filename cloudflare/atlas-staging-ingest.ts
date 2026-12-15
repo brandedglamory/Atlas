@@ -277,5 +277,36 @@ export default {
     if (env.ATLAS_ENV !== "staging") return reply({ status: "unavailable", reason: "staging_only_worker" }, 503, requestId);
     if (!await authorized(request, env.ATLAS_INGEST_TOKEN)) return reply({ error: "Unauthorized" }, 401, requestId);
     return ingest(env, requestId);
+  },
+
+  async scheduled(
+    controller: { cron: string; scheduledTime: number },
+    env: Env,
+    ctx: { waitUntil(promise: Promise<unknown>): void }
+  ) {
+    if (env.ATLAS_ENV !== "staging") return;
+    const requestId = crypto.randomUUID();
+    ctx.waitUntil((async () => {
+      try {
+        const response = await ingest(env, requestId);
+        console.log(JSON.stringify({
+          worker: "atlas-staging-ingest",
+          event: "scheduled",
+          cron: controller.cron,
+          status: response.status,
+          outcome: response.status === 200 ? "operational" : response.status === 207 ? "partial" : "unavailable",
+          requestId
+        }));
+      } catch {
+        console.log(JSON.stringify({
+          worker: "atlas-staging-ingest",
+          event: "scheduled",
+          cron: controller.cron,
+          status: 503,
+          outcome: "unavailable",
+          requestId
+        }));
+      }
+    })());
   }
 };
