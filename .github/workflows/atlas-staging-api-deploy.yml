@@ -102,8 +102,14 @@ jobs:
               local http_code
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' "$base$path" || true)"
-              if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
-                jq --arg provider "$provider" '{provider: $provider, fetchedAt, records: (.items | length)}' "$response_file"
+              if [ "$http_code" = "200" ] && {
+                if [ "$provider" = "News" ]; then
+                  jq -e '(.provider == "GDELT" or .provider == "Google News RSS") and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null
+                else
+                  jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null
+                fi
+              }; then
+                jq '{provider, fetchedAt, records: (.items | length)}' "$response_file"
                 ok=true
                 break
               fi
@@ -119,7 +125,7 @@ jobs:
           }
           verify_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
-          verify_live_feed "/api/intelligence/news?q=world" "GDELT"
+          verify_live_feed "/api/intelligence/news?q=world" "News"
           verify_live_weather
           echo "Provider availability is informational; live-feed outages do not block a valid staging API deployment."
           ai_status_file="$(mktemp)"
