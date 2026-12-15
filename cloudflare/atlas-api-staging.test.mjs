@@ -215,6 +215,24 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((await response.json()).reason, "upstream_invalid_response");
   });
 
+  test("NASA EONET accepts its RSS content-type mislabel only when the body is valid JSON", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({ events: [] }), {
+      status: 200, headers: { "content-type": "application/rss+xml; charset=utf-8" }
+    });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).items, []);
+  });
+
+  test("USGS does not receive the NASA-specific RSS content-type exception", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({ features: [] }), {
+      status: 200, headers: { "content-type": "application/rss+xml" }
+    });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).reason, "upstream_invalid_response");
+  });
+
   test("provider JSON rejects responses above the one-megabyte limit", async () => {
     globalThis.fetch = async () => new Response("{}", {
       status: 200,
