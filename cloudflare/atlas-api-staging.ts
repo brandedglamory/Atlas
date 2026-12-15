@@ -25,11 +25,16 @@ async function getJson(url: string, source: string): Promise<any> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
+      const requestedOrigin = new URL(url).origin;
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
-        redirect: "error",
+        redirect: "follow",
         signal: AbortSignal.timeout(6000)
       });
+      // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
+      if (new URL(response.url || url).origin !== requestedOrigin) {
+        throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
+      }
       if (response.ok) {
         const contentType = response.headers.get("content-type") || "";
         if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
