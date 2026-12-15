@@ -59,16 +59,14 @@ describe("ATLAS isolated staging ingestion worker", () => {
     const response = await worker.fetch(new Request("https://ingest.test/unknown"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
   });
-  test("provider fetches reject redirects in the API and validate same-origin redirects in ingestion", async () => {
+  test("trusted live providers allow only same-origin redirects", async () => {
     const apiSource = await readFile(new URL("./atlas-api-staging.ts", import.meta.url), "utf8");
     const ingestSource = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
-    assert.match(apiSource, /redirect: "error"/);
-    assert.match(ingestSource, /redirect: "follow"/);
-    assert.match(ingestSource, /new URL\(response\.url \|\| url\)\.origin !== requestedOrigin/);
     for (const source of [apiSource, ingestSource]) {
+      assert.match(source, /redirect: "follow"/);
+      assert.match(source, /new URL\(response\.url \|\| url\)\.origin !== requestedOrigin/);
       assert.ok(source.includes('source === "NASA_EONET" && normalizedContentType === "application/rss+xml"'));
       assert.ok(source.includes("JSON.parse(body)"));
     }
   });
-
 });
