@@ -1,8 +1,13 @@
 import { test, describe, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
+import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import atlas from "./atlas-api-staging.ts";
 
 describe("ATLAS free-tier staging API", () => {
+  test("staging schema guard tracks the latest source migration", () => {
+    assert.equal(LATEST_MIGRATION_VERSION, 6);
+  });
+
   let originalFetch;
   beforeEach(() => { originalFetch = globalThis.fetch; });
   afterEach(() => { globalThis.fetch = originalFetch; });
@@ -50,7 +55,7 @@ describe("ATLAS free-tier staging API", () => {
     globalThis.fetch = async () => {
       attempts += 1;
       if (attempts === 1) return new Response("temporarily unavailable", { status: 503 });
-      return new Response(JSON.stringify({ events: [] }), { status: 200 });
+      return new Response(JSON.stringify({ events: [] }), { status: 200, headers: { "content-type": "application/json" } });
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     const body = await response.json();
@@ -141,7 +146,7 @@ describe("ATLAS free-tier staging API", () => {
   test("news results preserve provider and article provenance", async () => {
     globalThis.fetch = async () => new Response(JSON.stringify({
       articles: [{ title: "Source headline", url: "https://example.org/story", domain: "example.org", seendate: "20261211T100000Z", language: "English", sourcecountry: "South Africa" }]
-    }), { status: 200 });
+    }), { status: 200, headers: { "content-type": "application/json" } });
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/news?q=South%20Africa"), { ATLAS_ENV: "staging" });
     const body = await response.json();
     assert.equal(response.status, 200);
@@ -176,6 +181,35 @@ describe("ATLAS free-tier staging API", () => {
     const response = await atlas.fetch(new Request("https://atlas.test/api/knowledge/graph?limit=25"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 503);
     assert.equal((await response.json()).component, "knowledge_graph");
+  });
+
+
+  test("provider requests reject redirects instead of following them", async () => {
+    let redirectMode;
+    globalThis.fetch = async (_url, init) => {
+      redirectMode = init.redirect;
+      return new Response("redirect", { status: 302, headers: { location: "https://unexpected.example/" } });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(redirectMode, "error");
+    assert.equal(response.status, 503);
+  });
+
+  test("provider JSON rejects incorrect content types", async () => {
+    globalThis.fetch = async () => new Response("{}", { status: 200, headers: { "content-type": "text/plain" } });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).reason, "upstream_unavailable");
+  });
+
+  test("provider JSON rejects responses above the one-megabyte limit", async () => {
+    globalThis.fetch = async () => new Response("{}", {
+      status: 200,
+      headers: { "content-type": "application/json", "content-length": "1048577" }
+    });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).reason, "upstream_unavailable");
   });
 
   test("unknown routes return 404", async () => {
