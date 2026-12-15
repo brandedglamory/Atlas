@@ -144,3 +144,15 @@ test("API responses carry browser security headers", () => {
     "permissions-policy"
   ]) assert.ok(source.includes(header), `Missing response security header: ${header}`);
 });
+
+
+test("staging deploy provider gate permits only classified transient upstream failures", async () => {
+  const workflow = await readFile(new URL("../.github/workflows/atlas-staging-api-deploy.yml", import.meta.url), "utf8");
+  assert.match(workflow, /provider_failure_is_optional\(\)/);
+  assert.match(workflow, /upstream_unavailable/);
+  assert.match(workflow, /upstreamStatus == 429 or \.upstreamStatus >= 500/);
+  assert.doesNotMatch(workflow, /fi\(\)\s*\{/);
+  const weatherDefinition = workflow.indexOf("verify_live_weather() {");
+  const weatherInvocation = workflow.indexOf("verify_live_weather\n", weatherDefinition);
+  assert.ok(weatherDefinition >= 0 && weatherInvocation > weatherDefinition, "weather smoke check must be defined before invocation");
+});
