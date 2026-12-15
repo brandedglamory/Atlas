@@ -50,7 +50,7 @@ describe("ATLAS free-tier staging API", () => {
         return new Response(JSON.stringify({ events: [{
           id: "e1", title: "Open storm event", categories: [{ title: "Severe Storm" }],
           geometry: [], sources: [{ url: "https://eonet.gsfc.nasa.gov/test" }], closed: null
-        }] }), { headers });
+        }] }), { headers: { "content-type": "application/rss+xml" } });
       }
       if (url.includes("gdeltproject.org")) {
         return new Response(JSON.stringify({ articles: [{
