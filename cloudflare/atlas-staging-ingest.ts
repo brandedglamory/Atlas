@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { readBoundedText } from "../workers/bounded-response.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 
 const USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
@@ -51,7 +52,8 @@ async function fetchSource(url: string, source: string) {
   if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
   const type = response.headers.get("content-type") || "";
   if (!/(application\/json|application\/[^;]+\+json)/i.test(type)) throw new Error(source + "_INVALID_CONTENT_TYPE");
-  const payload = await response.json() as any;
+  const body = await readBoundedText(response, 5 * 1024 * 1024);
+  const payload = JSON.parse(body) as any;
   return payload;
 }
 
