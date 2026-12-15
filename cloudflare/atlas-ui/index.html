@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="ATLAS Global Intelligence and Systems Command — verified live source dashboard.">
+  <title>ATLAS | Global Intelligence Command</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="ATLAS home">
+        <span class="brand-mark">A</span>
+        <span><strong>ATLAS</strong><small>INTELLIGENCE SYSTEMS</small></span>
+      </a>
+      <div class="nav-label">COMMAND</div>
+      <a class="nav-link active" href="#overview"><span class="nav-icon">⌘</span> Overview</a>
+      <a class="nav-link" href="#earth"><span class="nav-icon">◎</span> Earth Observatory</a>
+      <a class="nav-link" href="#signals"><span class="nav-icon">⌁</span> Global Signals</a>
+      <a class="nav-link" href="#knowledge"><span class="nav-icon">◇</span> Knowledge Graph</a>
+      <div class="sidebar-foot">
+        <span class="live-dot"></span>
+        <span>STAGING ENVIRONMENT</span>
+        <small>Read-only · isolated data</small>
+      </div>
+    </aside>
+
+    <main class="main" id="overview">
+      <header class="topbar">
+        <div class="crumb">ATLAS <span>/</span> COMMAND CENTRE</div>
+        <div class="top-actions">
+          <span class="environment"><i></i> STAGING</span>
+          <button id="refresh" class="refresh-button" type="button" aria-label="Refresh live sources">↻ <span>Refresh</span></button>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> GLOBAL INTELLIGENCE &amp; SYSTEMS COMMAND</div>
+          <h1>Situational awareness.<br><em>Grounded in evidence.</em></h1>
+          <p class="hero-copy">A live operational view of verified external sources and the ATLAS staging knowledge store. Unavailable sources are reported honestly; no simulated activity is shown.</p>
+        </div>
+        <div class="system-card">
+          <div class="system-card-head"><span>PLATFORM STATUS</span><span class="status-dot" id="health-dot"></span></div>
+          <div class="system-state" id="health-state">Checking</div>
+          <div class="system-detail" id="health-detail">Connecting to staging database…</div>
+          <div class="system-meta"><span>SCHEMA</span><strong id="schema-version">—</strong></div>
+          <div class="system-meta"><span>LAST CHECK</span><strong id="last-check">—</strong></div>
+        </div>
+      </section>
+
+      <section class="metrics" aria-label="Live source summaries">
+        <article class="metric-card"><div class="metric-top"><span>SEISMIC EVENTS</span><span class="metric-symbol">⌁</span></div><strong id="quake-count">—</strong><small id="quake-meta">USGS · awaiting source</small></article>
+        <article class="metric-card"><div class="metric-top"><span>NATURAL EVENTS</span><span class="metric-symbol">◉</span></div><strong id="event-count">—</strong><small id="event-meta">NASA EONET · awaiting source</small></article>
+        <article class="metric-card"><div class="metric-top"><span>GRAPH NODES</span><span class="metric-symbol">◇</span></div><strong id="node-count">—</strong><small id="node-meta">Persistent staging records</small></article>
+        <article class="metric-card"><div class="metric-top"><span>GRAPH EDGES</span><span class="metric-symbol">⌘</span></div><strong id="edge-count">—</strong><small id="edge-meta">Source-attributed relations</small></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel map-panel" id="earth">
+          <div class="panel-head">
+            <div><div class="panel-kicker">EARTH OBSERVATORY</div><h2>Global event map</h2></div>
+            <div class="map-legend"><span><i class="legend-quake"></i> USGS seismic</span><span><i class="legend-nasa"></i> NASA events</span></div>
+          </div>
+          <div id="map" role="img" aria-label="Map of live USGS earthquake and NASA natural event locations"><div class="map-loading" id="map-loading">Loading map and verified event locations…</div></div>
+          <div class="map-footer"><span id="map-status">Waiting for source data</span><span>Map tiles © OpenStreetMap contributors</span></div>
+        </article>
+
+        <article class="panel event-panel">
+          <div class="panel-head"><div><div class="panel-kicker">LIVE FEED</div><h2>Significant seismic activity</h2></div><span class="source-pill" id="usgs-status">CONNECTING</span></div>
+          <div class="event-list" id="quake-list"><div class="empty-state">Waiting for USGS feed…</div></div>
+          <div class="panel-foot" id="usgs-updated">Source: USGS Earthquake Hazards Program</div>
+        </article>
+      </section>
+
+      <section class="content-grid lower-grid" id="signals">
+        <article class="panel">
+          <div class="panel-head"><div><div class="panel-kicker">GLOBAL SIGNALS</div><h2>Natural event intelligence</h2></div><span class="source-pill" id="nasa-status">CONNECTING</span></div>
+          <div class="signal-list" id="nasa-list"><div class="empty-state">Waiting for NASA EONET…</div></div>
+          <div class="panel-foot" id="nasa-updated">Source: NASA Earth Observatory Natural Event Tracker</div>
+        </article>
+        <article class="panel news-panel">
+          <div class="panel-head"><div><div class="panel-kicker">WORLD MONITOR</div><h2>Verified news signals</h2></div><span class="source-pill" id="news-status">CONNECTING</span></div>
+          <div class="news-list" id="news-list"><div class="empty-state">Waiting for GDELT news feed…</div></div>
+          <div class="panel-foot" id="news-updated">Source: GDELT Project · 24-hour window</div>
+        </article>
+      </section>
+
+      <section class="content-grid bottom-grid" id="knowledge">
+        <article class="panel graph-panel">
+          <div class="panel-head"><div><div class="panel-kicker">SYSTEMS INTELLIGENCE</div><h2>Persistent knowledge graph</h2></div><span class="source-pill" id="graph-status">CONNECTING</span></div>
+          <div class="graph-summary"><div><strong id="graph-nodes-large">—</strong><span>Verified nodes</span></div><div><strong id="graph-edges-large">—</strong><span>Attributed edges</span></div><div><strong id="graph-source">—</strong><span>Storage source</span></div></div>
+          <div class="graph-list" id="graph-list"><div class="empty-state">Checking persistent graph records…</div></div>
+          <div class="panel-foot" id="graph-updated">No graph records are assumed or generated by this interface.</div>
+        </article>
+        <article class="panel weather-panel">
+          <div class="panel-head"><div><div class="panel-kicker">ENVIRONMENTAL CONTEXT</div><h2>Weather intelligence</h2></div><span class="source-pill" id="weather-status">IDLE</span></div>
+          <p class="weather-copy">Request a real Open-Meteo forecast by coordinates. Location access is only used after you select the location button.</p>
+          <form id="weather-form" class="weather-form">
+            <label>Latitude<input id="latitude" type="number" min="-90" max="90" step="any" placeholder="-33.9249" required></label>
+            <label>Longitude<input id="longitude" type="number" min="-180" max="180" step="any" placeholder="18.4241" required></label>
+            <button type="submit">Load forecast</button>
+          </form>
+          <button id="geo-button" class="geo-button" type="button">◎ Use device location</button>
+          <div id="weather-result" class="weather-result"><span>NO LOCATION SELECTED</span><strong>—</strong><small>Enter coordinates or use device location.</small></div>
+          <div class="panel-foot" id="weather-updated">Source: Open-Meteo · no location accessed automatically</div>
+        </article>
+      </section>
+
+      <footer class="footer">
+        <span>ATLAS · STAGING COMMAND INTERFACE</span>
+        <span>Live external sources · No simulated records · Production isolated</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
