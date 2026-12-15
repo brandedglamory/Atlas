@@ -9,7 +9,7 @@ Current state: **not production-ready**. Live Railway production services remain
 - API health: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
 - Ingestion status: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/ingestion
 - Ingestion Worker health: https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/healthz
-- Isolated Neon database: `atlas_staging`, schema version 6, accessed through staging Hyperdrive.
+- Isolated Neon database: `atlas_staging`, schema version 6, accessed through staging Hyperdrive. Authenticated isolation evidence: [successful GitHub Actions run](https://github.com/brandedglamory/Atlas/actions/runs/49604769539).
 - The staging ingestion gate verified both USGS and NASA source checks as successful and confirmed 527 graph nodes / 560 relationships in PostgreSQL.
 - A completed live API smoke run verified USGS, NASA EONET, GDELT and Open-Meteo. GDELT rate limiting is treated as a provider-degraded state, not a fabricated empty feed.
 - The ingestion audit JSONB writer/reader fix is deployed; the next scheduled run must verify new audit details are stored as JSONB objects.
