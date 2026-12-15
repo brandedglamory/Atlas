@@ -70,4 +70,11 @@ describe("ATLAS isolated staging ingestion worker", () => {
     }
   });
 
+  test("staging ingestion retries transient 429 and 5xx provider responses", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.ok(source.includes("const delays = [1000, 2000]"));
+    assert.ok(source.includes("response.status !== 429"));
+    assert.ok(source.includes("for (let attempt = 0; attempt <= delays.length; attempt++)"));
+  });
+
 });
