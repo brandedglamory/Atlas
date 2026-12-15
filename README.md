@@ -2,6 +2,17 @@
 
 This branch combines the ATLAS source recovered read-only from Railway with review-only hardening and test changes. It is **not** the source currently running in production and is not approved for deployment.
 
+A separate **pre-production staging dashboard** is now deployed on Cloudflare Workers with an isolated Neon PostgreSQL database. It is not production and must not be used for operational reliance.
+
+- **Staging UI:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/
+- **API health:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
+- **Ingestion status:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/ingestion
+- **Knowledge graph:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/knowledge/graph
+- **Ingestion Worker health:** https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/healthz
+- **Database isolation probe:** https://atlas-staging.brandedglamory-atlas.workers.dev/healthz
+
+The Cloudflare Workers deployment is separate from the recovered Railway application. No production Railway service, production database, production credential, or DNS cutover was changed.
+
 ## Runtime and reproducible install
 
 - Runtime: Bun 1.4.4
