@@ -13,6 +13,7 @@ describe("ATLAS isolated staging ingestion worker", () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.match(source, /readBoundedText\(response, 5 \* 1024 \* 1024\)/);
     assert.match(source, /JSON\.parse\(body\)/);
+    assert.ok(source.includes("application/rss+xml"));
     assert.equal(source.includes("response.json()"), false);
   });
 
