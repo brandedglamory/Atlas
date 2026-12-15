@@ -75,6 +75,21 @@ describe("ATLAS free-tier staging API", () => {
     });
   });
 
+  test("upstream HTTP 429 is not retried and remains explicitly unavailable", async () => {
+    let attempts = 0;
+    globalThis.fetch = async () => {
+      attempts += 1;
+      return new Response("rate limited", { status: 429, headers: { "content-type": "text/plain" } });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(attempts, 1);
+    assert.equal(body.status, "unavailable");
+    assert.equal(body.reason, "upstream_http_error");
+    assert.equal(body.upstreamStatus, 429);
+  });
+
   test("transient upstream 503 is retried and recovers without fixture data", async () => {
     let attempts = 0;
     globalThis.fetch = async () => {
