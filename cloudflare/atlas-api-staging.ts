@@ -44,10 +44,10 @@ async function getJson(url: string, source: string, timeoutMs = 6000, maxAttempt
         return JSON.parse(body);
       }
       const error = new Error(source + "_HTTP_" + response.status);
-      if (response.status < 500 && response.status !== 429) throw error;
+      if (response.status === 429 || response.status < 500) throw error;
       lastError = error;
     } catch (error) {
-      if (error instanceof Error && (/_HTTP_4(?!29)\d\d/.test(error.message) || error.message === "REDIRECT_ORIGIN_NOT_ALLOWED")) throw error;
+      if (error instanceof Error && (/_HTTP_(?:429|4(?!29)\d\d)/.test(error.message) || error.message === "REDIRECT_ORIGIN_NOT_ALLOWED")) throw error;
       lastError = error;
     }
     if (attempt < maxAttempts - 1) await new Promise(resolve => setTimeout(resolve, delays[Math.min(attempt, delays.length - 1)]));
