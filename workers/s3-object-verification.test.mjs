@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
+import { readFile } from "node:fs/promises";
 import { assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 
 const validObject = overrides => ({
@@ -39,4 +40,14 @@ test("backup object stream rejects a mismatch between declared and received byte
 
 test("backup object stream rejects bodies without a streaming interface", async () => {
   await assert.rejects(readBoundedObjectBody({}), /supported streaming interface/);
+});
+
+test("backup and restore paths use bounded object reads and never materialize unbounded bodies", async () => {
+  const monitor = await readFile(new URL("./atlas-monitor-worker.ts", import.meta.url), "utf8");
+  const restore = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  for (const source of [monitor, restore]) {
+    assert.match(source, /readBoundedObjectBody/);
+    assert.match(source, /assertBackupObjectResponse/);
+    assert.equal(source.includes("transformToByteArray"), false);
+  }
 });
