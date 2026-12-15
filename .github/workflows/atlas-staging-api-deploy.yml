@@ -106,7 +106,7 @@ jobs:
                 break
               fi
               echo "Live feed $provider attempt $attempt returned HTTP $http_code" >&2
-              jq '{status, reason, upstreamStatus, provider, error}' "$response_file" >&2 || cat "$response_file" >&2
+              jq '{status, reason, upstreamStatus, provider, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
               sleep 3
             done
             rm -f "$response_file"
