@@ -4,7 +4,7 @@ import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 
 const SOURCES = {
   earthquakes: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
-  naturalEvents: "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100",
+  naturalEvents: "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=25",
   weather: "https://api.open-meteo.com/v1/forecast",
   news: "https://api.gdeltproject.org/api/v2/doc/doc"
 };
@@ -32,7 +32,7 @@ async function getJson(url: string, source: string): Promise<any> {
       });
       if (response.ok) {
         const contentType = response.headers.get("content-type") || "";
-        if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
+        if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType) && !((source === "NASA EONET" || source === "NASA_EONET") && /application\/rss\+xml/i.test(contentType))) {
           throw new Error(source + "_INVALID_CONTENT_TYPE");
         }
         const body = await readBoundedText(response, 1024 * 1024);
@@ -244,7 +244,7 @@ async function aiBriefing(env: Env): Promise<Response> {
     }).toString();
     const results = await Promise.allSettled([
       getJson(SOURCES.earthquakes, "USGS"),
-      getJson(SOURCES.naturalEvents, "NASA_EONET"),
+      getJson(SOURCES.naturalEvents, "NASA EONET"),
       getJson(newsUrl.toString(), "GDELT")
     ]);
     const records: Array<{ id: string; provider: string; title: string; url: string | null; publishedAt: string | null; context: string }> = [];
