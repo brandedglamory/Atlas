@@ -34,18 +34,19 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [2, "monitoring_source_telemetry"],
     [3, "email_verification"],
     [4, "retention_query_indexes"],
-    [5, "agent_job_leases"]
+    [5, "agent_job_leases"],
+    [6, "governed_integration_registrations"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 41);
+  assert.equal(ddl.length, 44);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 5);
+  assert.equal(db.applied.size, 6);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -55,11 +56,13 @@ test("versioned SQL files document the executable migration statements", async (
   const email = await readFile(new URL("../migrations/0003_email_verification.sql", import.meta.url), "utf8");
   const retention = await readFile(new URL("../migrations/0004_retention_indexes.sql", import.meta.url), "utf8");
   const leases = await readFile(new URL("../migrations/0005_agent_job_leases.sql", import.meta.url), "utf8");
+  const integrations = await readFile(new URL("../migrations/0006_governed_integration_registrations.sql", import.meta.url), "utf8");
   assert.match(module, /version: 1, name: "initial_atlas_schema"/);
   assert.match(module, /version: 2, name: "monitoring_source_telemetry"/);
   assert.match(module, /version: 3, name: "email_verification"/);
   assert.match(module, /version: 4, name: "retention_query_indexes"/);
   assert.match(module, /version: 5, name: "agent_job_leases"/);
+  assert.match(module, /version: 6, name: "governed_integration_registrations"/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
@@ -72,6 +75,9 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(retention, /knowledge_edges_observed_idx/);
   assert.match(leases, /ADD COLUMN IF NOT EXISTS started_at timestamptz/);
   assert.match(leases, /agent_jobs_running_started_idx/);
+  assert.match(integrations, /CREATE TABLE IF NOT EXISTS integration_registrations/);
+  assert.match(integrations, /integration_registrations_status_created_idx/);
+  assert.match(integrations, /integration_registrations_service_idx/);
 });
 
 test("embedded executable migrations match the reviewed SQL files", async () => {
@@ -81,7 +87,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "monitoring_source_checks",
       "email_verification",
       "retention_indexes",
-      "agent_job_leases"
+      "agent_job_leases",
+      "governed_integration_registrations"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = sql.replace(/^\s*--.*$/gm, "")
       .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -97,15 +104,15 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 5 }];
+      return [{ version: 6 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 5, expectedVersion: 5 });
+  assert.deepEqual(result, { appliedVersion: 6, expectedVersion: 6 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 4 }]; } }),
-    /expected version 5, found 4/
+    /expected version 6, found 4/
   );
 });

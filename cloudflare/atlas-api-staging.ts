@@ -68,7 +68,7 @@ async function databaseHealth(env: Env) {
     const identity = rows[0];
     if (identity?.role_name !== "atlas_worker" ||
         identity?.database_name !== "atlas_staging" ||
-        identity?.schema_version !== 5) {
+        identity?.schema_version !== 6) {
       return json({ status: "unavailable", component: "database", reason: "staging_identity_or_schema_check_failed" }, 503);
     }
     return json({
@@ -106,7 +106,7 @@ async function databaseGraph(env: Env, limit: number) {
     const identity = identityRows[0];
     if (identity?.role_name !== "atlas_worker" ||
         identity?.database_name !== "atlas_staging" ||
-        identity?.schema_version !== 5) {
+        identity?.schema_version !== 6) {
       return json({ status: "unavailable", component: "knowledge_graph", reason: "staging_identity_or_schema_check_failed" }, 503);
     }
     const nodes = await sql`
