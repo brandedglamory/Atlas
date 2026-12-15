@@ -3,7 +3,7 @@
   "name": "atlas-api-staging",
   "main": "atlas-api-staging.ts",
   "compatibility_date": "2026-12-11",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "workers_dev": true,
   "vars": {
     "ATLAS_ENV": "staging"
