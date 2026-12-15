@@ -29,7 +29,16 @@ async function getJson(url: string, source: string, timeoutMs = 6000, maxAttempt
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
         redirect: "follow",
-        signal: AbortSignal.timeout(timeoutMs)
+        signal: AbortSignal.timeout(timeoutMs),
+        // Cache only successful public provider responses; never cache rate limits or failures.
+        cf: {
+          cacheEverything: true,
+          cacheTtlByStatus: {
+            "200-299": 300,
+            "429": 0,
+            "500-599": 0
+          }
+        }
       });
       if (new URL(response.url || url).origin !== requestedOrigin) {
         throw new Error("REDIRECT_ORIGIN_NOT_ALLOWED");
