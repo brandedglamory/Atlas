@@ -228,7 +228,7 @@ async function ingest(env: Env, requestId: string) {
 
       const nodeValues = Array.from(nodeRows.values()).map(node => ({
         ...node,
-        properties: sql.json(node.properties)
+        properties: tx.json(node.properties)
       }));
       const edgeValues = Array.from(edgeRows.values());
       if (nodeValues.length) {
@@ -334,6 +334,22 @@ export default {
     return ingest(env, requestId);
   },
   async scheduled(_event: { cron: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
-    ctx.waitUntil(ingest(env, crypto.randomUUID()));
+    ctx.waitUntil((async () => {
+      try {
+        const response = await ingest(env, crypto.randomUUID());
+        const body = await response.clone().json().catch(() => ({} as Record<string, unknown>)) as Record<string, any>;
+        const summary = {
+          httpStatus: response.status,
+          status: body.status || null,
+          providers: body.providers || null,
+          upsertAttempts: body.upsertAttempts || null,
+          reason: typeof body.reason === "string" ? body.reason.slice(0, 200) : null
+        };
+        if (!response.ok) console.error("ATLAS_INGEST_SCHEDULED_FAILURE", JSON.stringify(summary));
+        else console.log("ATLAS_INGEST_SCHEDULED_SUCCESS", JSON.stringify(summary));
+      } catch (error) {
+        console.error("ATLAS_INGEST_SCHEDULED_EXCEPTION", String(error).slice(0, 200));
+      }
+    })());
   }
 };
