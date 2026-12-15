@@ -2,7 +2,7 @@ import { test, describe, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
-import atlas from "./atlas-api-staging.ts";
+import atlas, { parseJsonColumn } from "./atlas-api-staging.ts";
 
 describe("ATLAS free-tier staging API", () => {
   test("staging schema guard tracks the latest source migration", () => {
@@ -273,6 +273,15 @@ describe("ATLAS free-tier staging API", () => {
     assert.ok(source.includes("jsonb_typeof(details) = 'string'"));
     assert.ok(source.includes("((details #>> '{}')::jsonb)->'providers'"));
     assert.ok(source.includes("details->'upsertAttempts'"));
+  });
+
+  test("knowledge graph JSONB parser handles object and legacy double-encoded properties", () => {
+    assert.deepEqual(parseJsonColumn('{"magnitude":5.1,"eventTime":"2026-12-15T12:00:00Z"}'), {
+      magnitude: 5.1, eventTime: "2026-12-15T12:00:00Z"
+    });
+    assert.deepEqual(parseJsonColumn('"\\"magnitude\\"' ), {});
+    assert.deepEqual(parseJsonColumn('"\\\"magnitude\\\":5.1"'), {});
+    assert.deepEqual(parseJsonColumn('"{\\"magnitude\\":5.1}"'), { magnitude: 5.1 });
   });
 
 });
