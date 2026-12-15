@@ -17,7 +17,7 @@ This workflow is for the separate Neon project `ATLAS-staging-isolated` only. It
 4. Configure the staging application with the `atlas_worker` connection URL and `ATLAS_RUN_MIGRATIONS=false`.
 5. The application verifies that `schema_migrations` is at the latest version before it starts; it fails closed if the schema is behind.
 
-The script refuses to run unless the connected identity is exactly `atlas_owner` on `atlas_staging`. It applies the versioned migrations transactionally, grants the runtime role only SELECT/INSERT/UPDATE/DELETE on application tables and USAGE/SELECT on sequences, and establishes matching default privileges for future objects. It does not create users, seed records, or copy production data.
+The script refuses to run unless the connected identity is exactly `atlas_owner` on `atlas_staging`. It applies the versioned migrations transactionally, grants the runtime role SELECT/INSERT/UPDATE/DELETE on application tables and USAGE/SELECT on sequences, and establishes matching default privileges for future objects. It then explicitly revokes INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER on `schema_migrations` and verifies that the runtime role can read—but cannot modify—the migration ledger. This is a targeted privilege reduction; it does not yet provide tenant-level RLS isolation. It does not create users, seed records, or copy production data.
 
 ## Scope and evidence
 
