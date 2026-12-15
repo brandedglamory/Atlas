@@ -1,8 +1,25 @@
 import { test, describe } from "bun:test";
 import assert from "node:assert/strict";
+import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import worker from "./atlas-staging-ingest.ts";
+import { readFile } from "node:fs/promises";
 
 describe("ATLAS isolated staging ingestion worker", () => {
+  test("staging schema guard tracks the latest source migration", () => {
+    assert.equal(LATEST_MIGRATION_VERSION, 6);
+  });
+
+  test("live provider JSON is read with a five-megabyte response cap", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.match(source, /readBoundedText\(response, 5 \* 1024 \* 1024\)/);
+    assert.match(source, /JSON\.parse\(body\)/);
+    assert.equal(source.includes("response.json()"), false);
+  });
+
+  test("scheduled handler exists for unattended live-source ingestion", () => {
+    assert.equal(typeof worker.scheduled, "function");
+  });
+
   test("health endpoint identifies staging without claiming database readiness", async () => {
     const response = await worker.fetch(new Request("https://ingest.test/healthz"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 200);
