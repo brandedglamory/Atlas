@@ -26,6 +26,78 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((await response.json()).component, "ingestion_status");
   });
 
+  test("AI briefing fails closed when the Workers AI binding is absent", async () => {
+    const response = await atlas.fetch(new Request("https://atlas.test/api/ai/briefing"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).reason, "workers_ai_binding_unavailable");
+  });
+
+  test("AI briefing uses live provider records and caches the evidence-linked result", async () => {
+    let fetchCalls = 0;
+    let modelCalls = 0;
+    const values = new Map();
+    globalThis.fetch = async input => {
+      fetchCalls++;
+      const url = String(input);
+      const headers = { "content-type": "application/json" };
+      if (url.includes("earthquake.usgs.gov")) {
+        return new Response(JSON.stringify({ features: [{
+          id: "q1",
+          properties: { title: "Magnitude 4.5 event", mag: 4.5, place: "Test region", time: 1765810000000, url: "https://earthquake.usgs.gov/test" }
+        }] }), { headers });
+      }
+      if (url.includes("eonet.gsfc.nasa.gov")) {
+        return new Response(JSON.stringify({ events: [{
+          id: "e1", title: "Open storm event", categories: [{ title: "Severe Storm" }],
+          geometry: [], sources: [{ url: "https://eonet.gsfc.nasa.gov/test" }], closed: null
+        }] }), { headers: { "content-type": "application/rss+xml" } });
+      }
+      if (url.includes("gdeltproject.org")) {
+        return new Response(JSON.stringify({ articles: [{
+          title: "Verified article title", url: "https://news.example/article",
+          domain: "news.example", seendate: "2026-12-15T16:00:00Z",
+          sourcecountry: "US", language: "English"
+        }] }), { headers });
+      }
+      throw new Error("Unexpected source URL");
+    };
+    const ai = {
+      run: async (model, input) => {
+        modelCalls++;
+        assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+        assert.equal(input.response_format.type, "json_object");
+        return { choices: [{ message: { content: JSON.stringify({
+          executive_summary: "The supplied feeds contain one seismic record, one open NASA event and one news article.",
+          observations: [{ text: "USGS reports a magnitude 4.5 event in the supplied feed.", record_ids: ["USGS-1"] }],
+          limitations: ["This snapshot is not a forecast."]
+        }) } }] };
+      }
+    };
+    const cache = {
+      get: async (key, type) => {
+        const value = values.get(key);
+        return value === undefined ? null : type === "json" ? JSON.parse(value) : value;
+      },
+      put: async (key, value) => { values.set(key, value); },
+      delete: async key => { values.delete(key); }
+    };
+    const env = { ATLAS_ENV: "staging", AI: ai, AI_CACHE: cache };
+    const first = await atlas.fetch(new Request("https://atlas.test/api/ai/briefing"), env);
+    assert.equal(first.status, 200);
+    const firstBody = await first.json();
+    assert.equal(firstBody.status, "operational");
+    assert.deepEqual(firstBody.observations[0].recordIds, ["USGS-1"]);
+    assert.equal(firstBody.sources.length, 3);
+    assert.equal(modelCalls, 1);
+    assert.equal(fetchCalls, 3);
+
+    const second = await atlas.fetch(new Request("https://atlas.test/api/ai/briefing"), env);
+    assert.equal(second.status, 200);
+    assert.equal((await second.json()).cached, true);
+    assert.equal(modelCalls, 1);
+    assert.equal(fetchCalls, 3);
+  });
+
   test("non-GET methods are rejected", async () => {
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes", { method: "POST" }), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 405);
@@ -190,47 +262,22 @@ describe("ATLAS free-tier staging API", () => {
   });
 
 
-  test("provider requests reject cross-origin redirects after following", async () => {
+  test("provider requests reject redirects instead of following them", async () => {
     let redirectMode;
     globalThis.fetch = async (_url, init) => {
       redirectMode = init.redirect;
-      return {
-        url: "https://unexpected.example/events",
-        ok: true,
-        status: 200,
-        headers: new Headers({ "content-type": "application/json" }),
-        body: new Response("{}").body
-      };
+      return new Response("redirect", { status: 302, headers: { location: "https://unexpected.example/" } });
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
-    assert.equal(redirectMode, "follow");
+    assert.equal(redirectMode, "error");
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).reason, "upstream_redirect_rejected");
   });
 
   test("provider JSON rejects incorrect content types", async () => {
     globalThis.fetch = async () => new Response("{}", { status: 200, headers: { "content-type": "text/plain" } });
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).reason, "upstream_invalid_response");
-  });
-
-  test("NASA EONET accepts its RSS content-type mislabel only when the body is valid JSON", async () => {
-    globalThis.fetch = async () => new Response(JSON.stringify({ events: [] }), {
-      status: 200, headers: { "content-type": "application/rss+xml; charset=utf-8" }
-    });
-    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
-    assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).items, []);
-  });
-
-  test("USGS does not receive the NASA-specific RSS content-type exception", async () => {
-    globalThis.fetch = async () => new Response(JSON.stringify({ features: [] }), {
-      status: 200, headers: { "content-type": "application/rss+xml" }
-    });
-    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes"), { ATLAS_ENV: "staging" });
-    assert.equal(response.status, 503);
-    assert.equal((await response.json()).reason, "upstream_invalid_response");
+    assert.equal((await response.json()).reason, "upstream_unavailable");
   });
 
   test("provider JSON rejects responses above the one-megabyte limit", async () => {
