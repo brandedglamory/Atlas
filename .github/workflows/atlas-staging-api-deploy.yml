@@ -90,5 +90,27 @@ jobs:
             cat "$response_file"
             exit 1
           fi
-          curl --connect-timeout 5 --max-time 30 --fail --silent --show-error "$base/api/intelligence/earthquakes" | jq -e '.provider == "USGS" and (.fetchedAt | type == "string") and (.items | type == "array")'
-          curl --connect-timeout 5 --max-time 30 --fail --silent --show-error "$base/api/intelligence/natural-events" | jq -e '.provider == "NASA EONET" and (.fetchedAt | type == "string") and (.items | type == "array")'
+          verify_live_feed() {
+            local path="$1"
+            local provider="$2"
+            local response_file
+            response_file="$(mktemp)"
+            local ok=false
+            for attempt in 1 2 3; do
+              local http_code
+              http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
+                --output "$response_file" --write-out '%{http_code}' "$base$path")"
+              if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
+                jq --arg provider "$provider" '{provider: $provider, fetchedAt, records: (.items | length)}' "$response_file"
+                ok=true
+                break
+              fi
+              echo "Live feed $provider attempt $attempt returned HTTP $http_code" >&2
+              jq '{status, reason, upstreamStatus, provider, error}' "$response_file" >&2 || cat "$response_file" >&2
+              sleep 3
+            done
+            rm -f "$response_file"
+            [ "$ok" = "true" ]
+          }
+          verify_live_feed "/api/intelligence/earthquakes" "USGS"
+          verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
