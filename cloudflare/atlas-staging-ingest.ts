@@ -54,7 +54,6 @@ async function fetchSource(url: string, source: string): Promise<any> {
         headers: { accept: "application/json, application/geo+json", "user-agent": "ATLAS-Staging-Ingestion/1.0" },
         signal: AbortSignal.timeout(8000)
       });
-      // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
       if (new URL(response.url || url).origin !== requestedOrigin) {
         throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
       }
@@ -90,6 +89,47 @@ async function fetchSource(url: string, source: string): Promise<any> {
     if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
   }
   throw lastError instanceof Error ? lastError : new Error(source + "_UNAVAILABLE");
+}
+
+function validateUsgs(payload: any) {
+  if (!payload || !Array.isArray(payload.features)) throw new Error("USGS_INVALID_SCHEMA");
+  const records: any[] = [];
+  const seen = new Set<string>();
+  for (const feature of payload.features.slice(0, 250)) {
+    const id = typeof feature?.id === "string" ? feature.id.trim() : "";
+    const title = typeof feature?.properties?.title === "string" ? feature.properties.title.trim() : "";
+    const coords = feature?.geometry?.coordinates;
+    const valid = id.length > 0 && title.length > 0 &&
+      Array.isArray(coords) && coords.length >= 3 &&
+      coords.slice(0, 3).every((n: unknown) => typeof n === "number" && Number.isFinite(n)) &&
+      Math.abs(coords[0]) <= 180 && Math.abs(coords[1]) <= 90 &&
+      (feature.properties.mag == null || (typeof feature.properties.mag === "number" && Number.isFinite(feature.properties.mag)));
+    if (valid && !seen.has(id)) {
+      seen.add(id);
+      records.push(feature);
+    }
+  }
+  if (payload.features.length > 0 && records.length === 0) throw new Error("USGS_NO_VALID_RECORDS");
+  return { records, rejected: Math.min(payload.features.length, 250) - records.length };
+}
+
+function validateEonet(payload: any) {
+  if (!payload || !Array.isArray(payload.events)) throw new Error("EONET_INVALID_SCHEMA");
+  const records: any[] = [];
+  const seen = new Set<string>();
+  for (const event of payload.events.slice(0, 100)) {
+    const id = typeof event?.id === "string" ? event.id.trim() : "";
+    const title = typeof event?.title === "string" ? event.title.trim() : "";
+    const valid = id.length > 0 && title.length > 0 &&
+      (event.geometry === undefined || Array.isArray(event.geometry)) &&
+      (event.categories === undefined || Array.isArray(event.categories));
+    if (valid && !seen.has(id)) {
+      seen.add(id);
+      records.push(event);
+    }
+  }
+  if (payload.events.length > 0 && records.length === 0) throw new Error("EONET_NO_VALID_RECORDS");
+  return { records, rejected: Math.min(payload.events.length, 100) - records.length };
 }
 
 async function ingest(env: Env, requestId: string) {
