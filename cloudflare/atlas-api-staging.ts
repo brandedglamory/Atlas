@@ -37,8 +37,11 @@ async function getJson(url: string, source: string): Promise<any> {
       }
       if (response.ok) {
         const contentType = response.headers.get("content-type") || "";
-        if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
-          throw new Error(source + "_INVALID_CONTENT_TYPE");
+        const normalizedContentType = contentType.split(";")[0].trim().toLowerCase();
+        const isJsonContentType = normalizedContentType === "application/json" || normalizedContentType.endsWith("+json");
+        const isEonetJsonMislabel = source === "NASA_EONET" && normalizedContentType === "application/rss+xml";
+        if (!isJsonContentType && !isEonetJsonMislabel) {
+          throw new Error(source + "_INVALID_CONTENT_TYPE_" + normalizedContentType.slice(0, 80));
         }
         const body = await readBoundedText(response, 1024 * 1024);
         return JSON.parse(body);

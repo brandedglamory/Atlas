@@ -56,7 +56,12 @@ async function fetchSource(url: string, source: string) {
   }
   if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
   const type = response.headers.get("content-type") || "";
-  if (!/(application\/json|application\/[^;]+\+json)/i.test(type)) throw new Error(source + "_INVALID_CONTENT_TYPE");
+  const normalizedContentType = type.split(";")[0].trim().toLowerCase();
+  const isJsonContentType = normalizedContentType === "application/json" || normalizedContentType.endsWith("+json");
+  const isEonetJsonMislabel = source === "NASA_EONET" && normalizedContentType === "application/rss+xml";
+  if (!isJsonContentType && !isEonetJsonMislabel) {
+    throw new Error(source + "_INVALID_CONTENT_TYPE_" + normalizedContentType.slice(0, 80));
+  }
   const body = await readBoundedText(response, 5 * 1024 * 1024);
   const payload = JSON.parse(body) as any;
   return payload;

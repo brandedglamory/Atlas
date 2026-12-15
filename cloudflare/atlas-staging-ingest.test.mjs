@@ -65,6 +65,8 @@ describe("ATLAS isolated staging ingestion worker", () => {
     for (const source of [apiSource, ingestSource]) {
       assert.match(source, /redirect: "follow"/);
       assert.match(source, /new URL\(response\.url \|\| url\)\.origin !== requestedOrigin/);
+      assert.ok(source.includes('source === "NASA_EONET" && normalizedContentType === "application/rss+xml"'));
+      assert.ok(source.includes("JSON.parse(body)"));
     }
   });
 
