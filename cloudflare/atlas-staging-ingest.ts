@@ -182,7 +182,7 @@ async function ingest(env: Env, requestId: string) {
       const putNode = async (id: string, type: string, label: string, properties: unknown, sourceUrl: string) => {
         await tx`
           INSERT INTO knowledge_nodes (id, type, label, properties, source_url)
-          VALUES (${id}, ${type}, ${label}, ${JSON.stringify(properties)}::jsonb, ${sourceUrl})
+          VALUES (${id}, ${type}, ${label}, ${sql.json(properties)}, ${sourceUrl})
           ON CONFLICT (id) DO UPDATE SET
             type = EXCLUDED.type, label = EXCLUDED.label,
             properties = EXCLUDED.properties, source_url = EXCLUDED.source_url,

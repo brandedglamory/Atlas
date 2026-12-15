@@ -108,6 +108,20 @@ async function databaseHealth(env: Env) {
   }
 }
 
+export function parseJsonColumn(value: unknown): Record<string, unknown> {
+  let parsed: unknown = value;
+  for (let depth = 0; depth < 2 && typeof parsed === "string"; depth++) {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return {};
+    }
+  }
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+    ? parsed as Record<string, unknown>
+    : {};
+}
+
 async function databaseGraph(env: Env, limit: number) {
   if (env.ATLAS_ENV !== "staging" || !env.HYPERDRIVE?.connectionString) {
     return json({ status: "unavailable", component: "knowledge_graph", environment: "staging" }, 503);
@@ -132,7 +146,7 @@ async function databaseGraph(env: Env, limit: number) {
       return json({ status: "unavailable", component: "knowledge_graph", reason: "staging_identity_or_schema_check_failed" }, 503);
     }
     const nodes = await sql`
-      SELECT id, type, label, source_url AS "sourceUrl", observed_at AS "observedAt"
+      SELECT id, type, label, properties, source_url AS "sourceUrl", observed_at AS "observedAt"
       FROM knowledge_nodes
       ORDER BY observed_at DESC, id ASC
       LIMIT ${limit}
@@ -146,13 +160,14 @@ async function databaseGraph(env: Env, limit: number) {
       ORDER BY observed_at DESC, id DESC
       LIMIT ${limit * 3}
     `;
+    const items = nodes.map(node => ({ ...node, properties: parseJsonColumn(node.properties) }));
     return json({
       status: "operational",
       provider: "ATLAS Knowledge Graph",
       source: "ATLAS staging PostgreSQL",
       fetchedAt: new Date().toISOString(),
       limit,
-      items: nodes,
+      items,
       edges
     });
   } catch {
