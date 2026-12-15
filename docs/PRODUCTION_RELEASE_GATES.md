@@ -22,7 +22,7 @@ The latest completed full validation for source head `7a15d2013b98258e3713c59b1b
 | Restore tooling | Guarded restore command checks staging mode, explicit confirmation, exact host allowlist, disposable database name, current schema, empty target, transaction, row counts and sequences. | Separate disposable Neon target and real encrypted restore. Tooling is not restore evidence. |
 | Cloudflare Workers | API v5, ingest v2 and connectivity probe v4 deployed 2026-12-11 against staging Hyperdrive. | Deploy current schema-6 API/ingest bundles via guarded workflow; verify public health, auth and database isolation. Existing deployed versions predate current source. |
 | Monitoring runtime | Worker source and observability configuration exist. | Provision staging runtime, run scheduler, verify degraded alerts, freshness and log redaction. |
-| Staging application runtime | Railway staging has ATLAS_ENV=staging and five B2 variable names. | Zero Railway staging services due workspace resource limit; live app and B2 checks remain blocked. |
+| Staging application runtime | Railway staging has five B2 variable names but zero services. A Render Blueprint now plans one Docker web service on the Free plan in Frankfurt with auto-deploy disabled. | Render plan `exs-dcgnp6a9lscs73degc50` is awaiting operator approval; no service has been created. DATABASE_URL, B2 credentials, backup encryption key, email sender credentials and public URL must be entered directly in Render's Environment UI. Free services sleep after 15 minutes idle and are staging/test only, not production hosting. |
 
 ## Operator and compliance gates
 
