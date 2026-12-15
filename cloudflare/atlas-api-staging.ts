@@ -29,7 +29,17 @@ async function getJson(url: string, source: string): Promise<any> {
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
         redirect: "follow",
-        signal: AbortSignal.timeout(6000)
+        signal: AbortSignal.timeout(6000),
+        // Reuse only successful public provider responses for five minutes.
+        // Never cache rate limits, upstream errors, or malformed responses.
+        cf: {
+          cacheEverything: true,
+          cacheTtlByStatus: {
+            "200-299": 300,
+            "429": 0,
+            "500-599": 0
+          }
+        }
       });
       // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
       if (new URL(response.url || url).origin !== requestedOrigin) {
