@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: atlas-staging-command-centre
+    runtime: docker
+    plan: free
+    region: frankfurt
+    repo: https://github.com/brandedglamory/Atlas
+    branch: atlas/tigris-staging-storage-2026-12-14
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: false
+    healthCheckPath: /api/system/health
+    envVars:
+      - key: ATLAS_ENV
+        value: staging
+      - key: ATLAS_RUN_MIGRATIONS
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
