@@ -1,22 +1,34 @@
 # ATLAS production release gates
 
-Status date: 2026-12-11
-Current state: **not production-ready**. The live Railway services have not been modified by this review branch.
+Status date: 2026-12-15
+Current state: **not production-ready**. Live Railway production services remain untouched; a separate Cloudflare/Neon pre-production staging path is now deployed and verified.
+
+## Current Cloudflare/Neon staging evidence (2026-12-15)
+
+- Staging UI/API: https://atlas-api-staging.brandedglamory-atlas.workers.dev/
+- API health: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
+- Ingestion status: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/ingestion
+- Ingestion Worker health: https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/healthz
+- Isolated Neon database: `atlas_staging`, schema version 6, accessed through staging Hyperdrive. Authenticated isolation evidence: [successful GitHub Actions run](https://github.com/brandedglamory/Atlas/actions/runs/49604769539).
+- The staging ingestion gate verified both USGS and NASA source checks as successful and confirmed 527 graph nodes / 560 relationships in PostgreSQL.
+- A completed live API smoke run verified USGS, NASA EONET, GDELT and Open-Meteo. GDELT rate limiting is treated as a provider-degraded state, not a fabricated empty feed.
+- The ingestion audit JSONB writer/reader fix is deployed; the next scheduled run must verify new audit details are stored as JSONB objects.
+- This staging deployment does not modify or replace the live Railway production services. No production release is approved.
 
 ## Engineering gates
 
 | Gate | Current evidence | Required before release |
 |---|---|---|
 | App/worker compile | Bun 1.4.4 CI compile passed; committed `bun.lock` and frozen install pass | Reproduce Railway function-image start command and runtime startup |
-| Feed ingestion | Deterministic validation tests pass | Staging PostgreSQL integration, provider failures, freshness and idempotency |
+| Feed ingestion | Live staging PostgreSQL integration passed; USGS and NASA source checks persisted; 527 nodes and 560 relationships verified; live USGS/NASA/GDELT/Open-Meteo smoke checks passed in a completed run | Repeated-run freshness/idempotency evidence, provider outage/recovery drills and alerting |
 | Endpoint monitor SSRF | DNS-pinned request module and unit tests pass | Live staging HTTPS/TLS test, redirects, mixed DNS, timeout and body cap |
 | Request bodies | Streaming 1 MiB parser and unit tests pass | Staging requests with chunked/oversized payloads and 400/413/415 verification |
 | Email verification | One-time hashed token flow and mocked Resend tests pass | Configure verified sender, deliver real email, consume token, test expiry/resend/rate limits |
 | Database migrations | Four ordered migrations and fake-DB tests pass | Apply to disposable staging DB, test clean install/upgrade/rollback/restore |
 | Archive ingestion | Source handler exists; historical 404s remain unexplained | Controlled authenticated staging test for 401/403/400/success and audit writes |
-| Backups | Prior custom backup and isolated restore drill evidence exists | Verify latest snapshot, schedule, retention, and a current restore drill |
-| Security | Static source guardrails pass | Independent security review and live integration tests |
-| Monitoring | Worker candidate logs provider outcomes | Staging scheduler run, degraded-state alert, freshness and log review |
+| Backups | No current verified backup/restore evidence for the active Neon staging database | Configure encrypted automated backups, retention, integrity checks and an independent current restore drill; define RPO/RTO |
+| Security | Static guardrails and staging API/ingestion tests pass; dashboard is still public/read-only | Add production authentication/access policy, MFA/admin authorization, independent security review and live penetration testing |
+| Monitoring | Cloudflare Worker telemetry and scheduled ingestion verified; provider degradation is surfaced | Configure alerts, freshness thresholds, on-call ownership, backup alerts and recovery runbooks |
 
 ## Operator and compliance gates
 
