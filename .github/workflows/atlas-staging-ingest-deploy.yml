@@ -72,3 +72,19 @@ jobs:
           status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$url/run")"
           test "$status" = "405" || { echo "Expected GET /run to return 405; received $status."; exit 1; }
           echo "The Worker retains its existing authentication secret and runs its isolated ingestion on the configured five-minute cron."
+      - name: Trigger staging ingestion if the existing GitHub token is available
+        shell: bash
+        env:
+          ATLAS_INGEST_TOKEN: ${{ secrets.ATLAS_INGEST_TOKEN }}
+        run: |
+          if [ -z "$ATLAS_INGEST_TOKEN" ]; then
+            echo "No GitHub copy of the ingestion token is configured; the five-minute cron remains responsible for ingestion."
+            exit 0
+          fi
+          url="https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/run"
+          status="$(curl --silent --show-error --output /tmp/atlas-ingest-response.json --write-out '%{http_code}' --connect-timeout 5 --max-time 45 --request POST --header "Authorization: Bearer $ATLAS_INGEST_TOKEN" "$url" || true)"
+          if [ "$status" = "200" ] || [ "$status" = "207" ]; then
+            jq -e '.status == "operational" or .status == "partial"' /tmp/atlas-ingest-response.json
+          else
+            echo "Optional initial ingestion trigger returned HTTP $status; the scheduled cron remains enabled."
+          fi
