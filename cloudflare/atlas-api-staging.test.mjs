@@ -183,6 +183,35 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((await response.json()).component, "knowledge_graph");
   });
 
+
+  test("provider requests reject redirects instead of following them", async () => {
+    let redirectMode;
+    globalThis.fetch = async (_url, init) => {
+      redirectMode = init.redirect;
+      return new Response("redirect", { status: 302, headers: { location: "https://unexpected.example/" } });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(redirectMode, "error");
+    assert.equal(response.status, 503);
+  });
+
+  test("provider JSON rejects incorrect content types", async () => {
+    globalThis.fetch = async () => new Response("{}", { status: 200, headers: { "content-type": "text/plain" } });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).reason, "upstream_unavailable");
+  });
+
+  test("provider JSON rejects responses above the one-megabyte limit", async () => {
+    globalThis.fetch = async () => new Response("{}", {
+      status: 200,
+      headers: { "content-type": "application/json", "content-length": "1048577" }
+    });
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).reason, "upstream_unavailable");
+  });
+
   test("unknown routes return 404", async () => {
     const response = await atlas.fetch(new Request("https://atlas.test/not-a-route"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
