@@ -114,3 +114,26 @@ jobs:
           }
           verify_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_live_feed "/api/intelligence/natural-events" "NASA EONET"
+          verify_live_feed "/api/intelligence/news?q=world" "GDELT"
+          verify_live_weather() {
+            local response_file
+            response_file="$(mktemp)"
+            local ok=false
+            for attempt in 1 2 3; do
+              local http_code
+              http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
+                --output "$response_file" --write-out '%{http_code}' \
+                "$base/api/intelligence/weather?lat=0&lon=0")"
+              if [ "$http_code" = "200" ] && jq -e '.provider == "Open-Meteo" and (.current | type == "object") and (.daily | type == "object")' "$response_file" >/dev/null; then
+                jq '{provider, fetchedAt, timezone, current, forecastDays: (.daily.time | length)}' "$response_file"
+                ok=true
+                break
+              fi
+              echo "Live feed Open-Meteo attempt $attempt returned HTTP $http_code" >&2
+              jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+              sleep 3
+            done
+            rm -f "$response_file"
+            [ "$ok" = "true" ]
+          }
+          verify_live_weather
