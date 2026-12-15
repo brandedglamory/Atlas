@@ -5,6 +5,7 @@ import { LATEST_MIGRATION_VERSION, assertMigrationsCurrent } from "../src/migrat
 import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
 import { decodeBackupEncryptionKey, decryptBackupPayload } from "./backup-encryption.mjs";
 import { safeBackupErrorCode } from "./backup-outcome.mjs";
+import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 
 const env = Bun.env;
 let sql;
@@ -33,7 +34,8 @@ try {
     credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY },
   });
   const object = await s3.send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
-  const encrypted = Buffer.from(await object.Body.transformToByteArray());
+  assertBackupObjectResponse(object);
+  const encrypted = await readBoundedObjectBody(object.Body, MAX_BACKUP_OBJECT_BYTES, object.ContentLength);
   const compressed = decryptBackupPayload(encrypted, encryptionKey);
   const snapshot = JSON.parse(gunzipSync(compressed).toString("utf8"));
   validateSnapshot(snapshot, LATEST_MIGRATION_VERSION);
