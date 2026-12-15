@@ -85,7 +85,7 @@ describe("ATLAS isolated staging ingestion worker", () => {
 
   test("knowledge node properties are written as JSONB objects", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
-    assert.ok(source.includes("sql.json(properties)"));
+    assert.ok(source.includes("properties: sql.json(node.properties)"));
     assert.ok(!source.includes("JSON.stringify(properties)}::jsonb"));
   });
   test("staging ingestion batches deduplicated graph upserts", async () => {
