@@ -233,6 +233,25 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((await response.json()).reason, "upstream_invalid_response");
   });
 
+  test("GDELT uses a smaller cached query and a longer bounded timeout", async () => {
+    let requestedUrl;
+    let requestInit;
+    globalThis.fetch = async (url, init) => {
+      requestedUrl = String(url);
+      requestInit = init;
+      return new Response(JSON.stringify({ articles: [] }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/news?q=world"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 200);
+    const target = new URL(requestedUrl);
+    assert.equal(target.searchParams.get("maxrecords"), "10");
+    assert.equal(target.searchParams.get("timespan"), "12h");
+    assert.equal(requestInit.cf.cacheTtl, 300);
+    assert.equal(requestInit.cf.cacheEverything, true);
+  });
+
   test("provider JSON rejects responses above the one-megabyte limit", async () => {
     globalThis.fetch = async () => new Response("{}", {
       status: 200,
