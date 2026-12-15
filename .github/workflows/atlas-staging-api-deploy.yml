@@ -109,12 +109,17 @@ jobs:
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' "$base$path" || true)"
               if [ "$http_code" = "200" ]; then
+                local valid_response=false
                 if [ "$provider" = "News" ]; then
-                  jq -e '(.provider == "GDELT" or .provider == "Google News RSS") and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null
+                  if jq -e '(.provider == "GDELT" or .provider == "Google News RSS") and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
+                    valid_response=true
+                  fi
                 else
-                  jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null
+                  if jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
+                    valid_response=true
+                  fi
                 fi
-                if [ "$?" -ne 0 ]; then
+                if [ "$valid_response" != "true" ]; then
                   echo "Provider $provider returned HTTP 200 with an invalid response schema." >&2
                   cat "$response_file" >&2
                   rm -f "$response_file"
