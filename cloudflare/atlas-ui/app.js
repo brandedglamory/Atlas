@@ -55,5 +55,29 @@ updateMap(quakes,events);button.disabled=false;button.classList.remove("loading"
 async function loadWeather(lat,lon){setSource("weather-status",false,"LOADING");$("weather-result").replaceChildren();addText($("weather-result"),"span","OPEN-METEO");addText($("weather-result"),"strong","Loading…");try{const data=await getJSON("/api/intelligence/weather?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon));const current=data.current||{};setSource("weather-status",true,"AVAILABLE");$("weather-result").replaceChildren();addText($("weather-result"),"span",(data.timezone||"Local time")+" · "+lat+", "+lon);addText($("weather-result"),"strong",current.temperature_2m==null?"Temperature unavailable":current.temperature_2m+" "+(data.currentUnits?.temperature_2m||""));addText($("weather-result"),"small","Feels like "+(current.apparent_temperature??"—")+" "+(data.currentUnits?.apparent_temperature||"")+" · Wind "+(current.wind_speed_10m??"—")+" "+(data.currentUnits?.wind_speed_10m||""));setText("weather-updated","Open-Meteo · retrieved "+fmtTime(data.fetchedAt))}catch{setSource("weather-status",false,"UNAVAILABLE");$("weather-result").replaceChildren();addText($("weather-result"),"span","SOURCE UNAVAILABLE");addText($("weather-result"),"strong","—");addText($("weather-result"),"small","No weather result was returned for these coordinates.")}}
 $("weather-form").addEventListener("submit",e=>{e.preventDefault();const lat=Number($("latitude").value),lon=Number($("longitude").value);if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)loadWeather(lat,lon)});
 $("geo-button").addEventListener("click",()=>{if(!navigator.geolocation){setSource("weather-status",false,"UNAVAILABLE");return}navigator.geolocation.getCurrentPosition(p=>{$("latitude").value=p.coords.latitude.toFixed(4);$("longitude").value=p.coords.longitude.toFixed(4);loadWeather(p.coords.latitude,p.coords.longitude)},()=>{setSource("weather-status",false,"LOCATION DENIED")},{enableHighAccuracy:false,timeout:8000,maximumAge:300000})});
+$("ai-briefing-button").addEventListener("click",async()=>{
+  const button=$("ai-briefing-button"),pill=$("ai-status"),output=$("ai-briefing-output"),sources=$("ai-briefing-sources");
+  button.disabled=true;button.textContent="Generating briefing…";pill.textContent="REQUESTING";pill.classList.remove("ok","bad");pill.classList.add("pending");
+  output.replaceChildren();addText(output,"span","ANALYSING VERIFIED SOURCE RECORDS");addText(output,"small","The briefing is generated on demand and cached for one hour.");
+  sources.replaceChildren();
+  try{
+    const data=await getJSON("/api/ai/briefing");
+    if(data.status==="processing"){pill.textContent="PROCESSING";addText(output,"small","A briefing is already being generated. Retry shortly.");return}
+    if(data.status!=="operational")throw new Error(data.reason||"AI briefing unavailable");
+    pill.textContent=data.cached?"CACHED":"AVAILABLE";pill.classList.remove("pending","bad");pill.classList.add("ok");
+    output.replaceChildren();addText(output,"p",data.executiveSummary,"ai-summary");
+    for(const item of data.observations||[]){const row=addText(output,"div","","ai-observation");addText(row,"p",item.text);addText(row,"small","Evidence records: "+(item.recordIds||[]).join(", "))}
+    const used=new Set((data.observations||[]).flatMap(item=>item.recordIds||[]));
+    for(const source of (data.sources||[]).filter(item=>used.has(item.id))){
+      const link=addText(sources,"a",(source.provider||"Source")+" · "+(source.title||source.id));
+      if(source.url){link.href=source.url;link.target="_blank";link.rel="noopener noreferrer"}
+    }
+    if(Array.isArray(data.limitations)&&data.limitations.length){const caveat=addText(output,"div","","ai-limitations");addText(caveat,"strong","Limitations");for(const item of data.limitations)addText(caveat,"small",item)}
+    setText("ai-briefing-meta","Model "+data.model+" · generated "+fmtTime(data.generatedAt)+" · "+(data.cached?"cached":"fresh")+" · providers: "+(data.providers||[]).map(p=>p.provider+":"+p.status).join(", "));
+  }catch(error){
+    pill.textContent="UNAVAILABLE";pill.classList.remove("pending","ok");pill.classList.add("bad");
+    output.replaceChildren();addText(output,"span","BRIEFING UNAVAILABLE");addText(output,"small","No generated analysis is shown. Reason: "+String(error.message||"source or model unavailable"));
+  }finally{button.disabled=false;button.textContent="Generate evidence-based briefing"}
+});
 $("refresh").addEventListener("click",refreshAll);
 initMap();refreshAll();setInterval(refreshAll,300000);
