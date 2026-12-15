@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { readBoundedText } from "../workers/bounded-response.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 
 const SOURCES = {
@@ -26,9 +27,17 @@ async function getJson(url: string, source: string): Promise<any> {
     try {
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
+        redirect: "error",
         signal: AbortSignal.timeout(6000)
       });
-      if (response.ok) return response.json();
+      if (response.ok) {
+        const contentType = response.headers.get("content-type") || "";
+        if (!/(application\\/json|application\\/[^;]+\\+json)/i.test(contentType)) {
+          throw new Error(source + "_INVALID_CONTENT_TYPE");
+        }
+        const body = await readBoundedText(response, 1024 * 1024);
+        return JSON.parse(body);
+      }
       const error = new Error(source + "_HTTP_" + response.status);
       if (response.status < 500 && response.status !== 429) throw error;
       lastError = error;
