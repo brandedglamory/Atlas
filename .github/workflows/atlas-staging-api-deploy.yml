@@ -125,7 +125,7 @@ jobs:
               --output "$response_file" --write-out '%{http_code}' "$base$path" || true)"
             if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
               jq --arg provider "$provider" '{provider: $provider, fetchedAt, records: (.items | length)}' "$response_file"
-            elif [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and (.reason == "upstream_http_error" or .reason == "upstream_unavailable")' "$response_file" >/dev/null; then
+            elif [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and (.reason == "upstream_unavailable" or (.reason == "upstream_http_error" and (.upstreamStatus == 429 or .upstreamStatus >= 500)))' "$response_file" >/dev/null; then
               echo "WARNING: $provider is degraded at its upstream; no synthetic fallback is used." >&2
               jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2
             else
