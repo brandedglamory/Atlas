@@ -105,6 +105,12 @@ jobs:
                 ok=true
                 break
               fi
+              if [ "$provider" = "NASA EONET" ] && [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and ((.reason == "upstream_unavailable") or (.reason == "upstream_http_error" and (.upstreamStatus | type == "number") and .upstreamStatus >= 500 and .upstreamStatus <= 599))' "$response_file" >/dev/null; then
+                echo "WARNING: NASA EONET has a confirmed transient upstream failure; ATLAS correctly exposes it as unavailable without fixture/fallback data. The separate live-source monitor remains responsible for alerting on provider availability."
+                jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file"
+                rm -f "$response_file"
+                return 0
+              fi
               echo "Live feed $provider attempt $attempt returned HTTP $http_code" >&2
               jq '{status, reason, upstreamStatus, provider, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
               sleep 3
