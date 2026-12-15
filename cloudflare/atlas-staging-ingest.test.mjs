@@ -85,7 +85,7 @@ describe("ATLAS isolated staging ingestion worker", () => {
 
   test("knowledge node properties are written as JSONB objects", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
-    assert.ok(source.includes("properties: sql.json(node.properties)"));
+    assert.ok(source.includes("properties: tx.json(node.properties)"));
     assert.ok(!source.includes("JSON.stringify(properties)}::jsonb"));
   });
   test("staging ingestion batches deduplicated graph upserts", async () => {
@@ -98,6 +98,13 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.ok(source.includes("uniqueEdges: edgeValues.length"));
     assert.ok(!source.includes("await putNode("));
     assert.ok(!source.includes("await putEdge("));
+  });
+
+  test("scheduled ingestion logs structured success and failure summaries", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.ok(source.includes("ATLAS_INGEST_SCHEDULED_SUCCESS"));
+    assert.ok(source.includes("ATLAS_INGEST_SCHEDULED_FAILURE"));
+    assert.ok(source.includes("ATLAS_INGEST_SCHEDULED_EXCEPTION"));
   });
 
 });
