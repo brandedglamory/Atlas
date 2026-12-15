@@ -20,6 +20,12 @@ describe("ATLAS free-tier staging API", () => {
     });
   });
 
+  test("ingestion status refuses an unconfigured database binding", async () => {
+    const response = await atlas.fetch(new Request("https://atlas.test/api/system/ingestion"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).component, "ingestion_status");
+  });
+
   test("non-GET methods are rejected", async () => {
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes", { method: "POST" }), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 405);
