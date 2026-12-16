@@ -1,9 +1,11 @@
 import postgres from "postgres";
 import { readBoundedText } from "../workers/bounded-response.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
+import { parseGdacsRss } from "./gdacs-rss";
 
 const USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
+const GDACS_URL = "https://www.gdacs.org/xml/rss_24h.xml";
 
 type Env = {
   ATLAS_ENV?: string;
@@ -91,6 +93,33 @@ async function fetchSource(url: string, source: string): Promise<any> {
   throw lastError instanceof Error ? lastError : new Error(source + "_UNAVAILABLE");
 }
 
+async function fetchGdacs() {
+  const requestedOrigin = new URL(GDACS_URL).origin;
+  const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
+    method: "GET",
+    redirect: "follow",
+    headers: {
+      accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
+      "user-agent": "ATLAS-Staging-Ingestion/1.0"
+    },
+    signal: AbortSignal.timeout(8000)
+  };
+  init.cf = { cacheTtl: 300, cacheEverything: true };
+  const response = await fetch(GDACS_URL, init);
+  if (new URL(response.url || GDACS_URL).origin !== requestedOrigin) {
+    throw new Error("GDACS_REDIRECT_ORIGIN_NOT_ALLOWED");
+  }
+  if (!response.ok) throw new Error("GDACS_HTTP_" + response.status);
+  const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!["application/rss+xml", "application/xml", "text/xml"].includes(type)) {
+    throw new Error("GDACS_INVALID_CONTENT_TYPE_" + type.slice(0, 80));
+  }
+  const body = await readBoundedText(response, 2 * 1024 * 1024);
+  const parsed = parseGdacsRss(body);
+  if (parsed.total > 0 && parsed.records.length === 0) throw new Error("GDACS_NO_VALID_RECORDS");
+  return parsed;
+}
+
 function validateUsgs(payload: any) {
   if (!payload || !Array.isArray(payload.features)) throw new Error("USGS_INVALID_SCHEMA");
   const records: any[] = [];
@@ -138,20 +167,23 @@ async function ingest(env: Env, requestId: string) {
   }
 
   let stage = "provider_fetch";
-  const [usgsResult, eonetResult] = await Promise.allSettled([
+  const [usgsResult, eonetResult, gdacsResult] = await Promise.allSettled([
     fetchSource(USGS_URL, "USGS").then(validateUsgs),
-    fetchSource(EONET_URL, "NASA_EONET").then(validateEonet)
+    fetchSource(EONET_URL, "NASA_EONET").then(validateEonet),
+    fetchGdacs()
   ]);
   const usgs = usgsResult.status === "fulfilled" ? usgsResult.value : null;
   const eonet = eonetResult.status === "fulfilled" ? eonetResult.value : null;
-  if (!usgs && !eonet) {
+  const gdacs = gdacsResult.status === "fulfilled" ? gdacsResult.value : null;
+  if (!usgs && !eonet && !gdacs) {
     return reply({
       status: "unavailable",
       reason: "all_sources_unavailable",
       stage: "provider_fetch",
       providers: {
         USGS: usgsResult.status === "rejected" ? String(usgsResult.reason).slice(0, 180) : "available",
-        NASA_EONET: eonetResult.status === "rejected" ? String(eonetResult.reason).slice(0, 180) : "available"
+        NASA_EONET: eonetResult.status === "rejected" ? String(eonetResult.reason).slice(0, 180) : "available",
+        GDACS: gdacsResult.status === "rejected" ? String(gdacsResult.reason).slice(0, 180) : "available"
       }
     }, 503, requestId);
   }
@@ -230,6 +262,35 @@ async function ingest(env: Env, requestId: string) {
         }
       }
 
+      if (gdacs) {
+        putNode("source:gdacs", "source", "GDACS Global Disaster Alerts", { provider: "GDACS", feedUrl: GDACS_URL }, GDACS_URL);
+        for (const event of gdacs.records) {
+          const eventNodeId = event.id.slice(0, 400);
+          putNode(eventNodeId, "natural-event", event.title.slice(0, 500), {
+            provider: "GDACS",
+            eventType: event.eventType,
+            eventId: event.eventId,
+            episodeId: event.episodeId,
+            alertLevel: event.alertLevel,
+            country: event.country,
+            severity: event.severity,
+            severityText: event.severityText,
+            severityUnit: event.severityUnit,
+            publishedAt: event.publishedAt,
+            description: event.description,
+            coordinates: event.coordinates
+          }, event.link);
+          putEdge("source:gdacs", eventNodeId, "reported-by", event.link);
+          if (event.coordinates) {
+            const locationId = ("location:gdacs:" + encodeURIComponent(eventNodeId)).slice(0, 400);
+            putNode(locationId, "location", event.country || "GDACS event location", {
+              coordinates: event.coordinates
+            }, event.link);
+            putEdge(eventNodeId, locationId, "located-at", event.link);
+          }
+        }
+      }
+
       const nodeValues = Array.from(nodeRows.values()).map(node => ({
         id: node.id,
         type: node.type,
@@ -300,6 +361,13 @@ async function ingest(env: Env, requestId: string) {
           detail: eonet
             ? JSON.stringify({ accepted: eonet.records.length, rejected: eonet.rejected })
             : String(eonetResult.status === "rejected" ? eonetResult.reason : "unavailable").slice(0, 500)
+        },
+        {
+          key: "gdacs",
+          ok: Boolean(gdacs),
+          detail: gdacs
+            ? JSON.stringify({ accepted: gdacs.records.length, rejected: gdacs.rejected, total: gdacs.total })
+            : String(gdacsResult.status === "rejected" ? gdacsResult.reason : "unavailable").slice(0, 500)
         }
       ];
       stage = "source_checks_insert";
@@ -322,7 +390,8 @@ async function ingest(env: Env, requestId: string) {
             database: "atlas_staging",
             providers: {
               usgs: { status: usgs ? "ingested" : "unavailable", accepted: usgs?.records.length ?? 0, rejected: usgs?.rejected ?? 0 },
-              nasaEonet: { status: eonet ? "ingested" : "unavailable", accepted: eonet?.records.length ?? 0, rejected: eonet?.rejected ?? 0 }
+              nasaEonet: { status: eonet ? "ingested" : "unavailable", accepted: eonet?.records.length ?? 0, rejected: eonet?.rejected ?? 0 },
+              gdacs: { status: gdacs ? "ingested" : "unavailable", accepted: gdacs?.records.length ?? 0, rejected: gdacs?.rejected ?? 0, total: gdacs?.total ?? 0 }
             },
             upsertAttempts
           })}
@@ -333,17 +402,18 @@ async function ingest(env: Env, requestId: string) {
     });
 
     return reply({
-      status: usgs && eonet ? "operational" : "partial",
+      status: usgs && (eonet || gdacs) ? "operational" : "partial",
       environment: "staging",
       database: "atlas_staging",
       source: "live public provider feeds",
       fetchedAt: new Date().toISOString(),
       providers: {
         USGS: usgs ? { status: "ingested", accepted: usgs.records.length, rejected: usgs.rejected } : { status: "unavailable" },
-        NASA_EONET: eonet ? { status: "ingested", accepted: eonet.records.length, rejected: eonet.rejected } : { status: "unavailable" }
+        NASA_EONET: eonet ? { status: "ingested", accepted: eonet.records.length, rejected: eonet.rejected } : { status: "unavailable" },
+        GDACS: gdacs ? { status: "ingested", accepted: gdacs.records.length, rejected: gdacs.rejected, total: gdacs.total } : { status: "unavailable" }
       },
       upsertAttempts: result
-    }, usgs && eonet ? 200 : 207, requestId);
+    }, usgs && (eonet || gdacs) ? 200 : 207, requestId);
   } catch (error) {
     return reply({ status: "unavailable", stage, reason: String(error).slice(0, 200) }, 503, requestId);
   } finally {
