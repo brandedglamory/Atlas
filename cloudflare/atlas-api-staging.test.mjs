@@ -209,7 +209,7 @@ describe("ATLAS free-tier staging API", () => {
     });
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).reason, "upstream_unavailable");
+    assert.equal((await response.json()).reason, "upstream_invalid_response");
   });
 
   test("unknown routes return 404", async () => {
