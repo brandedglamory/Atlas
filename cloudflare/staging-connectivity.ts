@@ -68,7 +68,7 @@ export default {
           inet_server_addr()::text AS server_address
       `;
       const roleRows = await sql`
-        SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
+        SELECT rolinherit, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
         FROM pg_roles
         WHERE rolname = session_user
       `;
