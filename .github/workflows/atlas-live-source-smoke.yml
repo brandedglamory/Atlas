@@ -39,7 +39,7 @@ jobs:
           }
 
           fetch_json "Worker liveness" "/healthz" '.status == "ok" and .environment == "staging"'
-          fetch_json "Isolated database readiness" "/api/system/health" '.status == "operational" and .environment == "staging" and .database == "connected" and .schemaVersion == 5'
+          fetch_json "Isolated database readiness" "/api/system/health" '.status == "operational" and .environment == "staging" and .database == "connected" and .schemaVersion == 6'
 
       - name: Verify all live intelligence providers independently
         shell: bash
@@ -85,7 +85,29 @@ jobs:
           check_provider "USGS earthquakes" "/api/intelligence/earthquakes" '.provider == "USGS" and (.source | startswith("https://earthquake.usgs.gov/")) and (.fetchedAt | type == "string" and length > 10) and (.items | type == "array")'
           check_provider "NASA EONET natural events" "/api/intelligence/natural-events" '.provider == "NASA EONET" and (.source | startswith("https://eonet.gsfc.nasa.gov/")) and (.fetchedAt | type == "string" and length > 10) and (.items | type == "array")'
           check_provider "Open-Meteo weather" "/api/intelligence/weather?lat=-33.9&lon=18.4" '.provider == "Open-Meteo" and (.source | startswith("https://api.open-meteo.com/")) and (.fetchedAt | type == "string" and length > 10) and (.current | type == "object") and (.daily | type == "object")'
-          check_provider "GDELT news" "/api/intelligence/news?q=world" '.provider == "GDELT" and (.source | startswith("https://api.gdeltproject.org/")) and (.fetchedAt | type == "string" and length > 10) and (.items | type == "array")'
+          check_optional_provider() {
+            local label="$1"
+            local path="$2"
+            local expected="$3"
+            local body="$work/optional-response.json"
+            local status
+            if status="$(curl --silent --show-error --connect-timeout 8 --max-time 30 --output "$body" --write-out '%{http_code}' "$base$path")"; then
+              :
+            else
+              status="000"
+            fi
+            if [[ "$status" == "200" ]] && jq -e "$expected" "$body" >/dev/null 2>&1; then
+              echo "PASS: $label"
+              passes=$((passes + 1))
+            elif [[ "$status" == "503" ]] && jq -e '.status == "unavailable" and (.reason == "upstream_unavailable" or (.reason == "upstream_http_error" and (.upstreamStatus == 429 or .upstreamStatus >= 500)))' "$body" >/dev/null 2>&1; then
+              echo "::warning title=$label degraded::The upstream is rate-limiting or unavailable; ATLAS reports this state without inventing records."
+            else
+              echo "::error title=$label contract failure::Unexpected HTTP $status or invalid provenance response."
+              failures=$((failures + 1))
+            fi
+          }
+
+          check_optional_provider "GDELT news" "/api/intelligence/news?q=world" '.provider == "GDELT" and (.source | startswith("https://api.gdeltproject.org/")) and (.fetchedAt | type == "string" and length > 10) and (.items | type == "array")'
 
           echo "Live provider summary: $passes passed, $failures failed."
           if [[ "$failures" -gt 0 ]]; then
