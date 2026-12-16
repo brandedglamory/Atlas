@@ -99,15 +99,17 @@ describe("ATLAS isolated staging ingestion worker", () => {
 
   test("knowledge node properties are written as JSONB objects", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
-    assert.ok(source.includes("properties: tx.json(node.properties)"));
+    assert.ok(source.includes("properties: node.properties ?? {}"));
+    assert.ok(source.includes("properties jsonb"));
+    assert.ok(source.includes("jsonb_to_recordset(${tx.json(nodeValues)}::jsonb)"));
     assert.ok(!source.includes("JSON.stringify(properties)}::jsonb"));
   });
   test("staging ingestion batches deduplicated graph upserts", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.ok(source.includes("const nodeRows = new Map"));
     assert.ok(source.includes("const edgeRows = new Map"));
-    assert.ok(source.includes("VALUES ${tx(nodeValues,"));
-    assert.ok(source.includes("VALUES ${tx(edgeValues,"));
+    assert.ok(source.includes("FROM jsonb_to_recordset(${tx.json(nodeValues)}::jsonb)"));
+    assert.ok(source.includes("FROM jsonb_to_recordset(${tx.json(edgeValues)}::jsonb)"));
     assert.ok(source.includes("uniqueNodes: nodeValues.length"));
     assert.ok(source.includes("uniqueEdges: edgeValues.length"));
     assert.ok(!source.includes("await putNode("));
