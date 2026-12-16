@@ -102,10 +102,15 @@ jobs:
             local ok=false
             for ((attempt=1; attempt<=max_attempts; attempt++)); do
               local http_code
-              http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
-                --output "$response_file" --write-out '%{http_code}' "$base$path")"
+              http_code="$(curl --connect-timeout 5 --max-time 60 --silent --show-error \
+                --output "$response_file" --write-out '%{http_code}' "$base$path" || true)"
               if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '(.provider == $provider or (.provider == "GDACS" and .fallbackFor == $provider)) and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
                 jq '{provider, fallbackFor, fallbackReason, fetchedAt, records: (.items | length)}' "$response_file"
+                ok=true
+                break
+              elif [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and (.reason == "upstream_unavailable" or (.reason == "upstream_http_error" and (.upstreamStatus == 429 or .upstreamStatus >= 500)))' "$response_file" >/dev/null; then
+                echo "WARNING: $provider is degraded at its upstream; no synthetic data is used." >&2
+                jq '{status, reason, upstreamStatus, provider, errorName, detail}' "$response_file" >&2
                 ok=true
                 break
               fi
@@ -124,7 +129,7 @@ jobs:
             local response_file
             response_file="$(mktemp)"
             local http_code
-            http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
+            http_code="$(curl --connect-timeout 5 --max-time 60 --silent --show-error \
               --output "$response_file" --write-out '%{http_code}' "$base$path" || true)"
             if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '(.provider == $provider or ((.provider == "Google News RSS" or .provider == "BBC News RSS" or .provider == "Al Jazeera RSS") and .fallbackFor == $provider)) and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
               jq '{provider, fallbackFor, fallbackReason, fallbackAttempts, fetchedAt, records: (.items | length)}' "$response_file"
@@ -145,11 +150,16 @@ jobs:
             local ok=false
             for attempt in 1 2 3; do
               local http_code
-              http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
+              http_code="$(curl --connect-timeout 5 --max-time 60 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' \
-                "$base/api/intelligence/weather?lat=0&lon=0")"
+                "$base/api/intelligence/weather?lat=0&lon=0" || true)"
               if [ "$http_code" = "200" ] && jq -e '.provider == "Open-Meteo" and (.current | type == "object") and (.daily | type == "object")' "$response_file" >/dev/null; then
                 jq '{provider, fetchedAt, timezone, current, forecastDays: (.daily.time | length)}' "$response_file"
+                ok=true
+                break
+              elif [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and (.reason == "upstream_unavailable" or (.reason == "upstream_http_error" and (.upstreamStatus == 429 or .upstreamStatus >= 500)))' "$response_file" >/dev/null; then
+                echo "WARNING: Open-Meteo is degraded at its upstream; no synthetic weather is used." >&2
+                jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2
                 ok=true
                 break
               fi
