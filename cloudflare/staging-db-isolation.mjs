@@ -17,12 +17,12 @@ export function evaluateStagingIsolation({
   connectableDatabases
 }) {
   const inheritedRoles = [...new Set(memberships)]
-    .filter((name) => name && name !== identity.currentUser)
+    .filter((name) => name && name !== identity.loginUser)
     .sort();
   const databases = [...new Set(connectableDatabases)]
     .filter((name) => !NEON_SYSTEM_DATABASES.has(name))
     .sort();
-  const identityMatches = identity.currentUser === "atlas_worker" && Boolean(identity.currentDatabase);
+  const identityMatches = identity.loginUser === "atlas_worker" && identity.currentUser === "atlas_api_reader" && Boolean(identity.currentDatabase);
   const expectedReaderMembership = inheritedRoles.length === 1 && inheritedRoles[0] === "atlas_api_reader";
   const roleFlags = ["rolsuper", "rolcreaterole", "rolcreatedb", "rolbypassrls"];
   const leastPrivilegeLoginRole = Boolean(roleAttributes)
