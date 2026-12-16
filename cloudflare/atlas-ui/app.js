@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id);
 const fmtTime=value=>value?new Date(value).toLocaleString(undefined,{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"short"}):"Time unavailable";
 const fmtNumber=value=>Number.isFinite(Number(value))?new Intl.NumberFormat().format(Number(value)):"—";
+const INGESTION_FRESHNESS_LIMIT_MS=10*60*1000;
+const isFreshTimestamp=(value,now=Date.now())=>{const timestamp=Date.parse(value||"");return Number.isFinite(timestamp)&&timestamp<=now+60000&&now-timestamp<=INGESTION_FRESHNESS_LIMIT_MS};
 const setSource=(id,ok,label)=>{const el=$(id);el.textContent=label|| (ok?"AVAILABLE":"UNAVAILABLE");el.classList.toggle("ok",Boolean(ok));el.classList.toggle("bad",!ok)};
 const setText=(id,value)=>{$(id).textContent=value==null?"—":String(value)};
 async function getJSON(path){const response=await fetch(path,{headers:{accept:"application/json"},cache:"no-store",redirect:"error"});if(!response.ok)throw new Error("HTTP "+response.status);return response.json()}
@@ -36,24 +38,33 @@ function renderGraph(data){
 }
 function renderIngestion(data){
   const run=data.lastRun||null;
+  const sources=Array.isArray(data.sources)?data.sources:[];
+  const now=Date.now();
+  const runFresh=Boolean(run&&isFreshTimestamp(run.completedAt,now));
+  const required=["usgs","nasa-eonet"].map(key=>sources.find(source=>source.sourceKey===key));
+  const checksFresh=required.length===2&&required.every(source=>source&&isFreshTimestamp(source.checkedAt,now));
+  const checksHealthy=required.length===2&&required.every(source=>source&&source.ok===true);
+  const healthy=runFresh&&checksFresh&&checksHealthy;
   const pill=$("ingestion-status");
-  pill.textContent=run?"RECORDED":"AWAITING FIRST RUN";
-  pill.classList.toggle("ok",Boolean(run));
-  pill.classList.toggle("bad",false);
+  pill.textContent=!run?"AWAITING FIRST RUN":!runFresh||!checksFresh?"STALE":!checksHealthy?"DEGRADED":"FRESH";
+  pill.classList.toggle("ok",healthy);
+  pill.classList.toggle("bad",Boolean(run)&&!healthy);
   pill.classList.toggle("pending",!run);
   setText("ingestion-nodes",fmtNumber(data.counts?.nodes));
   setText("ingestion-edges",fmtNumber(data.counts?.edges));
   setText("ingestion-last-run",run?fmtTime(run.completedAt):"No run recorded");
   const list=$("ingestion-sources");clear(list);
-  const sources=Array.isArray(data.sources)?data.sources:[];
   if(!sources.length)addText(list,"div","No source-check records have been persisted yet. The first scheduled run has not completed.","empty-state");
   for(const source of sources){
+    const fresh=isFreshTimestamp(source.checkedAt,now);
+    const available=fresh&&source.ok===true;
+    const status=!fresh?"STALE":source.ok?"AVAILABLE":"UNAVAILABLE";
     const row=addText(list,"div","","source-row");
     addText(row,"strong",source.sourceKey||"unknown source");
-    const state=addText(row,"span",source.ok?"AVAILABLE":"UNAVAILABLE","source-pill "+(source.ok?"ok":"bad"));
+    addText(row,"span",status,"source-pill "+(available?"ok":"bad"));
     addText(row,"small",fmtTime(source.checkedAt)+" · "+(source.latencyMs==null?"latency unavailable":source.latencyMs+" ms"));
   }
-  setText("ingestion-updated","Staging PostgreSQL · retrieved "+fmtTime(data.fetchedAt));
+  setText("ingestion-updated","Staging PostgreSQL · retrieved "+fmtTime(data.fetchedAt)+" · freshness window 10 minutes");
 }
 async function refreshAll(){const button=$("refresh");button.disabled=true;button.classList.add("loading");setText("last-check","Checking…");const tasks=[
  ["health",()=>getJSON("/api/system/health")],
