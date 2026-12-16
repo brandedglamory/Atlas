@@ -78,6 +78,17 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.ok(source.includes("for (let attempt = 0; attempt <= delays.length; attempt++)"));
   });
 
+  test("GDACS is ingested as a separately attributed live provider", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.ok(source.includes('const GDACS_URL = "https://www.gdacs.org/xml/rss_24h.xml"'));
+    assert.ok(source.includes("fetchGdacs()"));
+    assert.ok(source.includes("parseGdacsRss(body)"));
+    assert.ok(source.includes('key: "gdacs"'));
+    assert.ok(source.includes('putNode("source:gdacs"'));
+    assert.ok(source.includes('gdacs: { status: gdacs ? "ingested" : "unavailable"'));
+    assert.ok(source.includes("status: usgs && (eonet || gdacs) ? \"operational\" : \"partial\""));
+  });
+
   test("graph upserts use typed JSONB recordsets and reject missing identities", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.ok(source.includes("jsonb_to_recordset(${tx.json(nodeValues)}::jsonb)"));
