@@ -28,6 +28,8 @@ test("dashboard JavaScript parses before deployment", () => {
 
 test("dashboard marks old ingestion records stale instead of showing false availability", () => {
   assert.match(app, /INGESTION_FRESHNESS_LIMIT_MS=10\*60\*1000/);
+  assert.match(app, /Date.parse\(value\|\|""\)/);
+  assert.match(app, /now-timestamp<=INGESTION_FRESHNESS_LIMIT_MS/);
   assert.match(app, /runFresh/);
   assert.match(app, /checksFresh/);
   assert.match(app, /"STALE"/);
