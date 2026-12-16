@@ -31,7 +31,7 @@ async function runBackup(env, scheduledTime) {
   console.log("ATLAS backup trigger completed", JSON.stringify({ status: body.status, verified: body.verified === true, scheduledTime }));
   return Response.json({ status: body.status, verified: body.verified === true });
  } catch (error) {
-  console.error("ATLAS backup trigger unavailable", error?.name || "Error");
+  const message = String(error?.message || "").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [REDACTED]").slice(0, 180); console.error("ATLAS backup trigger unavailable", JSON.stringify({ name: error?.name || "Error", causeCode: error?.cause?.code || error?.cause?.name || null, message }));
   return new Response("Backup trigger unavailable", { status: 502 });
  }
 }
