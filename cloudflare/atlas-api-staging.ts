@@ -2,11 +2,13 @@ import postgres from "postgres";
 import { readBoundedText } from "../workers/bounded-response.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import { parseGdacsRss } from "./gdacs-rss";
+import { parseGoogleNewsRss } from "./google-news-rss";
 
 const SOURCES = {
   earthquakes: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
   naturalEvents: "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100",
   gdacs: "https://www.gdacs.org/xml/rss_24h.xml",
+  googleNews: "https://news.google.com/rss/search",
   weather: "https://api.open-meteo.com/v1/forecast",
   news: "https://api.gdeltproject.org/api/v2/doc/doc"
 };
@@ -85,6 +87,90 @@ async function getText(url: string, source: string): Promise<string> {
     throw new Error(source + "_INVALID_CONTENT_TYPE_" + contentType.slice(0, 80));
   }
   return readBoundedText(response, 2 * 1024 * 1024);
+}
+
+async function getGoogleNewsRss(query: string) {
+  const url = new URL(SOURCES.googleNews);
+  url.searchParams.set("q", query || "world");
+  url.searchParams.set("hl", "en");
+  url.searchParams.set("gl", "US");
+  url.searchParams.set("ceid", "US:en");
+  const requestedOrigin = url.origin;
+  const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
+    headers: {
+      "user-agent": "ATLAS-Global-Intelligence/1.0",
+      accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8"
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(8000)
+  };
+  init.cf = { cacheTtl: 300, cacheEverything: true };
+  const response = await fetch(url.toString(), init);
+  if (new URL(response.url || url.toString()).origin !== requestedOrigin) {
+    throw new Error("GOOGLE_NEWS_REDIRECT_ORIGIN_NOT_ALLOWED");
+  }
+  if (!response.ok) throw new Error("GOOGLE_NEWS_HTTP_" + response.status);
+  const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!["application/rss+xml", "application/xml", "text/xml"].includes(contentType)) {
+    throw new Error("GOOGLE_NEWS_INVALID_CONTENT_TYPE_" + contentType.slice(0, 80));
+  }
+  const xml = await readBoundedText(response, 2 * 1024 * 1024);
+  const parsed = parseGoogleNewsRss(xml);
+  if (parsed.total > 0 && parsed.records.length === 0) throw new Error("GOOGLE_NEWS_NO_VALID_RECORDS");
+  return { url: url.toString(), parsed };
+}
+
+async function fetchNewsRecords(query: string) {
+  const target = new URL(SOURCES.news);
+  target.search = new URLSearchParams({
+    query,
+    mode: "ArtList",
+    format: "json",
+    sort: "DateDesc",
+    maxrecords: "10",
+    timespan: "6h"
+  }).toString();
+  try {
+    const data = await getJson(target.toString(), "GDELT");
+    if (!Array.isArray(data.articles)) throw new Error("GDELT_INVALID_SCHEMA");
+    const articles = data.articles.slice(0, 12).map((article: any) => ({
+      title: String(article.title || ""),
+      url: String(article.url || ""),
+      domain: String(article.domain || "GDELT"),
+      published: article.seendate || null,
+      language: String(article.language || "English"),
+      sourceCountry: article.sourcecountry || null
+    })).filter((article: any) => article.title && /^https:\/\//i.test(article.url));
+    if (articles.length === 0) throw new Error("GDELT_EMPTY_RESULTS");
+    return {
+      source: SOURCES.news,
+      provider: "GDELT",
+      fetchedAt: new Date().toISOString(),
+      query,
+      items: articles
+    };
+  } catch (gdeltError) {
+    const fallback = await getGoogleNewsRss(query);
+    const reason = gdeltError instanceof Error ? gdeltError.message.slice(0, 160) : "GDELT_UNAVAILABLE";
+    return {
+      source: fallback.url,
+      provider: "Google News RSS",
+      fallbackFor: "GDELT",
+      fallbackReason: reason,
+      fetchedAt: new Date().toISOString(),
+      query,
+      items: fallback.parsed.records.slice(0, 12).map(article => ({
+        id: article.id,
+        title: article.title,
+        url: article.url,
+        domain: article.domain,
+        publisherUrl: article.publisherUrl,
+        published: article.published,
+        language: article.language,
+        sourceCountry: article.sourceCountry
+      }))
+    };
+  }
 }
 
 function validCoordinates(lat: string | null, lon: string | null) {
@@ -397,31 +483,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       }
       if (url.pathname === "/api/intelligence/news") {
         const query = String(url.searchParams.get("q") || "world").trim().slice(0, 120);
-        const target = new URL(SOURCES.news);
-        target.search = new URLSearchParams({
-          query,
-          mode: "ArtList",
-          format: "json",
-          sort: "DateDesc",
-          maxrecords: "10",
-          timespan: "6h"
-        }).toString();
-        const data = await getJson(target.toString(), "GDELT");
-        if (!Array.isArray(data.articles)) throw new Error("GDELT_INVALID_SCHEMA");
-        return json({
-          source: SOURCES.news,
-          provider: "GDELT",
-          fetchedAt: new Date().toISOString(),
-          query,
-          items: data.articles.map((article: any) => ({
-            title: article.title,
-            url: article.url,
-            domain: article.domain,
-            published: article.seendate,
-            language: article.language,
-            sourceCountry: article.sourcecountry
-          })).filter((article: any) => article.title && /^https?:\/\//i.test(article.url || ""))
-        });
+        return json(await fetchNewsRecords(query));
       }
       return json({ error: "Not found" }, 404);
     } catch (error) {
