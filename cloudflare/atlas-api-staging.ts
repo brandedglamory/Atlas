@@ -340,7 +340,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         } catch (nasaError) {
           const rss = await getText(SOURCES.gdacs, "GDACS");
           const parsed = parseGdacsRss(rss);
-          if (parsed.records.length === 0) throw new Error("GDACS_NO_VALID_RECORDS");
+          if (parsed.total > 0 && parsed.records.length === 0) throw new Error("GDACS_NO_VALID_RECORDS");
           const fallbackReason = nasaError instanceof Error ? nasaError.message.slice(0, 120) : "NASA_EONET_UNAVAILABLE";
           return json({
             source: SOURCES.gdacs,
