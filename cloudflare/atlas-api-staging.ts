@@ -143,8 +143,10 @@ async function databaseGraph(env: Env, limit: number) {
       items: nodes,
       edges
     });
-  } catch {
-    return json({ status: "unavailable", component: "knowledge_graph", reason: "staging_query_failed" }, 503);
+  } catch (error) {
+    const errorCode = typeof error?.code === "string" ? error.code : null;
+    console.error("ATLAS staging knowledge graph query failed", JSON.stringify({ name: error?.name || "Error", code: errorCode }));
+    return json({ status: "unavailable", component: "knowledge_graph", reason: "staging_query_failed", errorCode }, 503);
   } finally {
     await sql.end({ timeout: 1 }).catch(() => {});
   }
