@@ -91,7 +91,7 @@ async function getText(url: string, source: string): Promise<string> {
 
 async function getGoogleNewsRss(query: string) {
   const url = new URL(SOURCES.googleNews);
-  url.searchParams.set("q", query || "world");
+  url.searchParams.set("q", (query || "world") + " when:6h");
   url.searchParams.set("hl", "en");
   url.searchParams.set("gl", "US");
   url.searchParams.set("ceid", "US:en");
