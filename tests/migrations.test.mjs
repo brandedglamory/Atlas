@@ -141,5 +141,11 @@ test("staging migration runner verifies least-privilege roles without broadening
   assert.match(script, /worker_login_noinherit/);
   assert.match(script, /worker_can_set_reader_role/);
   assert.match(script, /runtime_update_backups/);
+  assert.match(script, /REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public\\.schema_migrations FROM atlas_worker/);
+  assert.match(script, /can_read_migration_ledger/);
+  assert.match(script, /can_insert_migration_ledger/);
+  assert.match(script, /can_update_migration_ledger/);
+  assert.match(script, /can_delete_migration_ledger/);
+  assert.match(script, /migration-ledger privilege verification failed/);
   assert.match(script, /Tenant RLS policy verification failed/);
 });
