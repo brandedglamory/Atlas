@@ -312,7 +312,7 @@ This update supersedes the 21:15 ingestion/Worker drift observations above.
 
 - The 21:14:23 UTC B2 backup remains the latest successful backup: `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes, AES-256-GCM client encryption, B2 server-side AES256, encrypted read-back verified.
 - The backup trigger is daily at 02:00 UTC and its schedule was read back after redeployment.
-- A restore-drill branch named `ATLAS staging restore drill 2026-12-15` exists and is empty, but it remains at schema version 6. The restore script requires schema version 7 and an explicit object key; the Render environment currently has the restore URL, allowed host and confirmation settings, but no `ATLAS_RESTORE_OBJECT_KEY` or `ATLAS_RESTORE_TESTED` flag. The independent B2 restore has not been run.
+- A candidate branch named `ATLAS staging restore drill 2026-12-15` exists at schema version 6, but it is NOT empty: it contains 5 audit events, 10 source checks, 529 knowledge nodes and 562 knowledge edges. The restore script correctly refuses non-empty targets. Do not use this branch as the restore target; create a fresh disposable branch, apply schema 7, and confirm the configured restore URL/allowed host point to it. The Render environment has restore URL, allowed host and confirmation settings, but no `ATLAS_RESTORE_OBJECT_KEY` or `ATLAS_RESTORE_TESTED` flag. The independent B2 restore has not been run.
 
 ### Remaining security and launch gates
 
