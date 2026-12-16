@@ -1,10 +1,9 @@
 -- STAGING ONLY: execute against atlas_staging, never production.
 -- The API Worker must execute SET ROLE atlas_api_reader before every DB query.
 -- The scheduled ingestion Worker retains the atlas_worker writer login.
--- The atlas_api_reader role is a member of atlas_worker only so the API can
--- assume the SELECT-only role without moving credentials into another
--- Hyperdrive configuration. The health probe still uses the transitional
--- login and should be retired or narrowed separately.
+-- The authenticated staging isolation probe also assumes atlas_api_reader
+-- while separately verifying that its login is atlas_worker. The scheduled
+-- ingestion Worker intentionally retains the writer login.
 --
 -- Required runtime access:
 --   SELECT: knowledge_nodes, knowledge_edges, source_checks, audit_events,
