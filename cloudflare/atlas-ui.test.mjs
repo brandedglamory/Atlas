@@ -34,7 +34,7 @@ test("dashboard requires fresh GDACS coverage while preserving NASA degraded sta
 
 test("dashboard identifies Google News RSS as a separate GDELT fallback", () => {
   assert.match(app, /newsProvider=data\.news\?\.provider\|\|"GDELT"/);
-  assert.match(app, /newsProvider==="Google News RSS"\?"RSS FALLBACK"/);
+  assert.match(app, /newsProvider==="GDELT"\?"AVAILABLE":"RSS FALLBACK"/);
   assert.match(app, /Google News RSS unavailable/);
 });
 
