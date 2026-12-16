@@ -3,11 +3,9 @@
   "name": "atlas-staging-ingest",
   "main": "atlas-staging-ingest.ts",
   "compatibility_date": "2026-12-11",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "workers_dev": true,
-  "triggers": {
-    "crons": ["*/5 * * * *"]
-  },
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "ATLAS_ENV": "staging"
   },
@@ -19,6 +17,7 @@
   ],
   "observability": {
     "enabled": true,
+    "redact_query_string": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },
     "traces": { "enabled": true, "head_sampling_rate": 0.1 }
   }
