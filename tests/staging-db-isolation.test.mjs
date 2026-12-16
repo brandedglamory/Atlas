@@ -8,6 +8,7 @@ const loginRoleAttributes = {
   rolcreaterole: false,
   rolcreatedb: false,
   rolbypassrls: false,
+  rolinherit: false,
 };
 const readerRoleAttributes = {
   rolcanlogin: false,
@@ -62,6 +63,12 @@ test("fails when the login inherits any role other than the read-only API role",
   const result = evaluate({ memberships: ["atlas_api_reader", "production_admin"] });
   assert.equal(result.passed, false);
   assert.deepEqual(result.inheritedRoles, ["atlas_api_reader", "production_admin"]);
+});
+
+test("fails when the shared login inherits role privileges by default", () => {
+  const result = evaluate({ roleAttributes: { ...loginRoleAttributes, rolinherit: true } });
+  assert.equal(result.passed, false);
+  assert.equal(result.checks.leastPrivilegeLoginRoleAttributes, false);
 });
 
 test("fails when the API role can log in directly", () => {
