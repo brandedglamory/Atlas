@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { evaluateStagingIsolation } from "../cloudflare/staging-db-isolation.mjs";
 
-const identity = { currentUser: "atlas_worker", currentDatabase: "atlas_staging" };
+const identity = { loginUser: "atlas_worker", currentUser: "atlas_api_reader", currentDatabase: "atlas_staging" };
 const loginRoleAttributes = {
   rolsuper: false,
   rolcreaterole: false,
@@ -42,7 +42,7 @@ function evaluate(overrides = {}) {
     roleAttributes: loginRoleAttributes,
     readerRoleAttributes,
     readerPrivileges,
-    memberships: ["atlas_worker", "atlas_api_reader"],
+    memberships: ["atlas_api_reader"],
     connectableDatabases: ["atlas_staging", "postgres", "template1"],
     ...overrides,
   });
@@ -59,7 +59,7 @@ test("passes when atlas_worker inherits only the NOLOGIN SELECT-only API role", 
 });
 
 test("fails when the login inherits any role other than the read-only API role", () => {
-  const result = evaluate({ memberships: ["atlas_worker", "atlas_api_reader", "production_admin"] });
+  const result = evaluate({ memberships: ["atlas_api_reader", "production_admin"] });
   assert.equal(result.passed, false);
   assert.deepEqual(result.inheritedRoles, ["atlas_api_reader", "production_admin"]);
 });
@@ -95,7 +95,7 @@ test("fails when the only connectable application database is not the current da
 });
 
 test("fails closed when identity or database visibility is missing", () => {
-  const result = evaluate({ identity: { currentUser: null, currentDatabase: null }, connectableDatabases: [] });
+  const result = evaluate({ identity: { loginUser: null, currentUser: null, currentDatabase: null }, connectableDatabases: [] });
   assert.equal(result.passed, false);
   assert.equal(result.checks.identityAvailable, false);
 });
