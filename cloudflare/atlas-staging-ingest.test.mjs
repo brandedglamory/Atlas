@@ -69,6 +69,14 @@ describe("ATLAS isolated staging ingestion worker", () => {
     await queued[0];
   });
 
+  test("scheduled staging backup uses the protected Render endpoint and a UTC daily window", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.match(source, /ATLAS_BACKUP_TRIGGER_SECRET/);
+    assert.match(source, /https:\\/\\/atlas-staging-app\\.onrender\\.com\\/internal\\/staging\\/backup/);
+    assert.match(source, /scheduledAt\\.getUTCHours\\(\\) === 2 && scheduledAt\\.getUTCMinutes\\(\\) === 15/);
+    assert.match(source, /ctx\\.waitUntil\\(triggerStagingBackup/);
+  });
+
   test("unknown routes return 404", async () => {
     const response = await worker.fetch(new Request("https://ingest.test/unknown"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 404);
