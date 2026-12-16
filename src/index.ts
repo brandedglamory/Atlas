@@ -81,7 +81,7 @@ const getCookie=req=>{const m=(req.headers.get("cookie")||"").split(";").map(x=>
 const setCookie=(v,age)=>"atlas_session="+v+"; Path=/; Max-Age="+age+"; SameSite=Lax; Secure; HttpOnly";
 const lookupUser=async req=>{const t=getCookie(req);if(!t)return null;const r=await rawSql.unsafe("SELECT u.id,u.email,u.display_name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled=false AND u.email_verified=true LIMIT 1",[await sha(t)]);return r[0]||null};
 const getUser=async req=>{const context=requestContext.getStore();if(context?.loaded)return context.user;return lookupUser(req)};
-const writeAudit=async(uid,action,type,id,details={})=>sql.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5::jsonb)",[uid,action,type,id,JSON.stringify(details)]);
+const writeAudit=async(uid,action,type,id,details={},auditUser=null)=>{const insert=()=>sql.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5::jsonb)",[uid,action,type,id,JSON.stringify(details)]);return auditUser?.id?requestContext.run({loaded:true,user:auditUser},insert):insert()};
 
 
 if (Bun.env.ATLAS_RUN_MIGRATIONS === "false") await assertMigrationsCurrent(sql);
@@ -176,7 +176,7 @@ if(u.pathname==="/api/auth/verify"&&req.method==="POST"){
   if(!rows.length)return null;
   await tx.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[rows[0].id]);
   await tx.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[rows[0].id,await sha(sessionToken)]);
-  await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'account.email.verify','user',$2,$3::jsonb)",[rows[0].id,String(rows[0].id),JSON.stringify({method:"one-time-email-token"})]);
+  await setRequestDatabaseContext(tx,rows[0]);await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'account.email.verify','user',$2,$3::jsonb)",[rows[0].id,String(rows[0].id),JSON.stringify({method:"one-time-email-token"})]);
   return rows[0];
  });
  if(!user)return Response.json({error:"Verification link is invalid or expired."},{status:400,headers});
@@ -213,7 +213,7 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
   try{await sendVerificationEmail({to:usr.email,token:verificationToken,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL,apiUrl:Bun.env.RESEND_API_URL})}
   catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:usr.id,errorType:error?.name||"Error"}));return Response.json({error:"Your account was created but the verification email could not be sent. Use the resend option later."},{status:503,headers})}
   await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
-  await writeAudit(usr.id,"account.register.pending_verification","user",usr.id);
+  await writeAudit(usr.id,"account.register.pending_verification","user",usr.id,{},usr);
   return Response.json({message:"Check your email to verify your account.",verificationRequired:true},{status:202,headers});
  }
  const r=await sql.unsafe("SELECT id,email,display_name,role,password_hash,disabled,email_verified FROM users WHERE email=$1 LIMIT 1",[email]);
@@ -223,7 +223,7 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
  const t=newToken();
  await sql.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[usr.id,await sha(t)]);
  await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
- await writeAudit(usr.id,"account.login","user",usr.id);
+ await writeAudit(usr.id,"account.login","user",usr.id,{},usr);
  return Response.json({message:"Account ready",id:usr.id,email:usr.email,displayName:usr.display_name,role:usr.role},{headers:{"set-cookie":setCookie(t,604800),"cache-control":"no-store"}});
 }
 if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=getCookie(req);if(t){const r=await sql.unsafe("DELETE FROM sessions WHERE token_hash=$1 RETURNING user_id",[await sha(t)]);if(r.length)await writeAudit(r[0].user_id,"account.logout","user",r[0].user_id)}return Response.json({ok:true},{headers:{"set-cookie":setCookie("",0)}})}
