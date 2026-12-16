@@ -66,7 +66,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
 ALTER ROLE atlas_api_reader NOLOGIN;
 ALTER ROLE atlas_ingest_writer NOLOGIN;
 ALTER ROLE atlas_worker NOINHERIT;
-GRANT atlas_api_reader TO atlas_worker;
+GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE;
 
 -- atlas_api_reader remains SELECT-only; atlas_ingest_writer retains its
 -- explicit table-level grants. New tables require explicit grants in review.
