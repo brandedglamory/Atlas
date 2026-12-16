@@ -84,6 +84,7 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.ok(source.includes("fetchGdacs()"));
     assert.ok(source.includes("init.cf = { cacheTtl: 300, cacheEverything: true }"));
     assert.ok(source.includes("parseGdacsRss(body)"));
+    assert.ok(source.includes('parsed.total > 0 && parsed.records.length === 0'));
     assert.ok(source.includes('key: "gdacs"'));
     assert.ok(source.includes('putNode("source:gdacs"'));
     assert.ok(source.includes('gdacs: { status: gdacs ? "ingested" : "unavailable"'));
