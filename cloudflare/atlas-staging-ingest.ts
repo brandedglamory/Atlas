@@ -51,7 +51,7 @@ async function fetchSource(url: string, source: string): Promise<any> {
     try {
       const response = await fetch(url, {
         method: "GET",
-        redirect: "follow",
+        redirect: "error",
         cache: "no-store",
         headers: { accept: "application/json, application/geo+json", "user-agent": "ATLAS-Staging-Ingestion/1.0" },
         signal: AbortSignal.timeout(8000)
@@ -97,7 +97,7 @@ async function fetchGdacs() {
   const requestedOrigin = new URL(GDACS_URL).origin;
   const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
     method: "GET",
-    redirect: "follow",
+    redirect: "error",
     headers: {
       accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
       "user-agent": "ATLAS-Staging-Ingestion/1.0"
