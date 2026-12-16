@@ -96,8 +96,6 @@ jobs:
             rm -f "$response_file"
             [ "$ok" = "true" ]
           }
-          verify_optional_live_feed "/api/intelligence/earthquakes" "USGS"
-          verify_optional_live_feed "/api/intelligence/natural-events" "NASA EONET"
           verify_optional_live_feed() {
             local path="$1"
             local provider="$2"
@@ -145,6 +143,8 @@ jobs:
             rm -f "$response_file"
             [ "$ok" = "true" ]
           }
+          verify_optional_live_feed "/api/intelligence/earthquakes" "USGS"
+          verify_optional_live_feed "/api/intelligence/natural-events" "NASA EONET"
           verify_live_weather
           # GDELT is primary; Google News, BBC World and Al Jazeera RSS are separately attributed fallbacks. If all are unavailable, report degraded.
           verify_optional_live_feed "/api/intelligence/news?q=world" "GDELT"
