@@ -136,5 +136,10 @@ test("staging migration runner verifies least-privilege roles without broadening
   assert.match(script, /atlas_api_reader/);
   assert.match(script, /atlas_ingest_writer/);
   assert.match(script, /atlas_backup_reader/);
+  assert.match(script, /reader_no_login/);
+  assert.match(script, /ingest_no_login/);
+  assert.match(script, /worker_login_noinherit/);
+  assert.match(script, /worker_can_set_reader_role/);
+  assert.match(script, /runtime_update_backups/);
   assert.match(script, /Tenant RLS policy verification failed/);
 });
