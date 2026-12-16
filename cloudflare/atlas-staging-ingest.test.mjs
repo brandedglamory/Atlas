@@ -78,13 +78,17 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.ok(source.includes("for (let attempt = 0; attempt <= delays.length; attempt++)"));
   });
 
-  test("undefined SQL values are normalized and failure stages are recorded", async () => {
+  test("graph upserts use typed JSONB recordsets and reject missing identities", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
-    assert.ok(source.includes("transform: { undefined: null }"));
+    assert.ok(source.includes("jsonb_to_recordset(${tx.json(nodeValues)}::jsonb)"));
+    assert.ok(source.includes("jsonb_to_recordset(${tx.json(edgeValues)}::jsonb)"));
+    assert.ok(source.includes("invalid_knowledge_node_id"));
+    assert.ok(source.includes("invalid_knowledge_edge_identity"));
     assert.ok(source.includes('stage = "knowledge_nodes_upsert"'));
     assert.ok(source.includes('stage = "audit_event_insert"'));
     assert.ok(source.includes("stage: body.stage || null"));
     assert.ok(source.includes("stage, reason: String(error).slice(0, 200)"));
+    assert.doesNotMatch(source, /transform:\s*\{\s*undefined/);
   });
 
   test("ingestion writes audit details as a JSONB object", async () => {
