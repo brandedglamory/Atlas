@@ -143,7 +143,7 @@ export default {
         roleAttributes: roleRows[0] || null,
         readerRoleAttributes: readerRoleRows[0] || null,
         readerPrivileges: readerPrivilegeRows[0] || null,
-        inheritedRoles: verdict.inheritedRoles,
+        membershipRoleNames: verdict.membershipRoleNames,
         connectableDatabases: verdict.connectableDatabases,
         currentDatabase: verdict.currentDatabase,
         writeTestPerformed: false,
