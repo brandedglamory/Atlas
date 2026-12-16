@@ -16,11 +16,13 @@ async function runBackup(env, scheduledTime) {
   console.error("ATLAS backup trigger configuration rejected");
   return new Response("Configuration error", { status: 500 });
  }
+ const controller = new AbortController();
+ const timeoutId = setTimeout(() => controller.abort(), 45000);
  try {
   const response = await fetch(url.toString(), {
    method: "POST",
    headers: { "Authorization": "Bearer " + token, "Accept": "application/json" },
-   signal: AbortSignal.timeout(45000),
+   signal: controller.signal,
    redirect: "error"
   });
   const body = await response.json().catch(() => ({}));
@@ -31,7 +33,9 @@ async function runBackup(env, scheduledTime) {
   console.log("ATLAS backup trigger completed", JSON.stringify({ status: body.status, verified: body.verified === true, scheduledTime }));
   return Response.json({ status: body.status, verified: body.verified === true });
  } catch (error) {
-  const message = String(error?.message || "").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [REDACTED]").slice(0, 180); console.error("ATLAS backup trigger unavailable", JSON.stringify({ name: error?.name || "Error", causeCode: error?.cause?.code || error?.cause?.name || null, message }));
+  const message = String(error?.message || "").replace(/Bearer\s+[^\s]+/gi, "Bearer [REDACTED]").slice(0, 180); console.error("ATLAS backup trigger unavailable", JSON.stringify({ name: error?.name || "Error", causeCode: error?.cause?.code || error?.cause?.name || null, message }));
   return new Response("Backup trigger unavailable", { status: 502 });
+ } finally {
+  clearTimeout(timeoutId);
  }
 }
