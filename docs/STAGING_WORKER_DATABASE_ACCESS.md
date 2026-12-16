@@ -1,52 +1,51 @@
 # Staging Worker Database Access Boundaries
 
-This document records the live database privilege boundary for the isolated ATLAS staging Workers. Production databases, Workers and credentials are not part of this configuration.
+This document records the observed database privilege boundary for the isolated ATLAS staging Workers. Production databases, Workers and credentials are not part of this configuration.
 
-## Current state
+## Live state audited 2026-12-16
 
-The API and ingestion Workers still share one Hyperdrive configuration and authenticate as the \x60atlas_worker\x60 PostgreSQL login. The database capability roles are separate:
+The API and ingestion Workers still share one Hyperdrive configuration and authenticate through the `atlas_worker` PostgreSQL login. The parent branch of the isolated `ATLAS-staging-isolated` Neon project is at schema version 6.
 
-- \x60atlas_api_reader\x60 is \x60NOLOGIN\x60, SELECT-only, and is the only role membership granted to \x60atlas_worker\x60.
-- \x60atlas_ingest_writer\x60 is \x60NOLOGIN\x60 and has only the explicit ingestion grants; it is reserved for a future separate login/Hyperdrive configuration.
-- \x60atlas_worker\x60 remains the staging login used by the scheduled ingestion Worker and has the union of the narrowly required ingestion grants.
+The live catalog audit found:
 
-The API Worker executes \x60SET ROLE atlas_api_reader\x60 before each database query path and verifies both \x60session_user = atlas_worker\x60 and \x60current_user = atlas_api_reader\x60. The authenticated staging isolation probe also switches to the read-only role before inspecting database state. It verifies the login identity, the single expected reader-role membership, the reader role's NOLOGIN/no-elevated-attributes status, its positive SELECT grants and negative write grants, and the single connectable application database.
+- `atlas_worker`: LOGIN, NOINHERIT, no SUPERUSER/CREATEROLE/CREATEDB/BYPASSRLS attributes. Its only role membership is `atlas_api_reader`, with inheritance disabled and explicit SET enabled.
+- `atlas_api_reader`: currently LOGIN and INHERIT enabled; it has SELECT-only grants on the five global intelligence, source-check, audit and migration tables. It has no INSERT, UPDATE or DELETE grants.
+- `atlas_ingest_writer`: currently LOGIN and INHERIT enabled; it has the limited graph and provider/audit write grants intended for ingestion. It is reserved for a future separate Hyperdrive login and is not the current Worker login.
+- `atlas_backup_reader`: LOGIN enabled and SELECT-only across the application tables needed for a logical backup.
+- Row-level security is not yet enabled on the 16 public application tables (0 RLS-enabled tables).
 
-This is a meaningful database-level reduction for API queries, but it is **not equivalent to separate service credentials**: the shared \x60atlas_worker\x60 login still has the direct ingestion write privileges. Separate Hyperdrive configurations remain the stronger final boundary. They have not been provisioned because the secure credential-transfer operation is blocked in the connected tooling; no passwords are copied into source files or logs.
+The `atlas_api_reader` and `atlas_ingest_writer` LOGIN flags do not match the intended NOLOGIN capability-role design. The staging-only ACL script at `cloudflare/staging-worker-least-privilege.sql` contains the corrective grants and role attributes, but it has **not** been applied. Do not describe the target state as live until the script is applied and the authenticated isolation workflow passes.
 
-## Role matrix
+The API Worker source executes `SET ROLE atlas_api_reader` before database query paths. The authenticated isolation probe is designed to verify `session_user = atlas_worker` and `current_user = atlas_api_reader`, plus role attributes, privileges, memberships and connectable databases. Runtime verification remains a release gate.
 
-| Role | Login | Required privileges | Use |
+## Target role matrix
+
+| Role | Target login | Target privileges | Use |
 |---|---|---|---|
-| \x60atlas_api_reader\x60 | NOLOGIN | SELECT on \x60schema_migrations\x60, \x60knowledge_nodes\x60, \x60knowledge_edges\x60, \x60source_checks\x60, \x60audit_events\x60; no writes | Assumed by API and authenticated isolation probe |
-| \x60atlas_ingest_writer\x60 | NOLOGIN | SELECT on \x60schema_migrations\x60; INSERT/UPDATE on graph nodes and edges; INSERT on source checks and audit events | Reserved for a future separate ingestion Hyperdrive login |
-| \x60atlas_worker\x60 | LOGIN | Explicit ingestion grants; no DELETE, no auth/user-table access, no elevated PostgreSQL attributes | Current staging Hyperdrive login; ingestion uses this directly |
+| `atlas_api_reader` | NOLOGIN | SELECT on `schema_migrations`, `knowledge_nodes`, `knowledge_edges`, `source_checks`, `audit_events`; no writes | Assumed by API and authenticated isolation probe |
+| `atlas_ingest_writer` | NOLOGIN | SELECT on `schema_migrations`; INSERT/UPDATE on graph nodes and edges; INSERT on source checks and audit events | Reserved for a future separate ingestion Hyperdrive login |
+| `atlas_worker` | LOGIN | Transitional union of the narrowly required ingestion grants; no DELETE, no auth/user-table access, no elevated PostgreSQL attributes | Current shared staging Hyperdrive login |
+| `atlas_backup_reader` | LOGIN | SELECT-only access required for logical backup | Render staging backup service |
 
-The only role membership of \x60atlas_worker\x60 is \x60atlas_api_reader\x60. The API and probe must assume it explicitly; they must not run queries as the shared writer login. The ingestion Worker intentionally does not assume the read-only role.
+The shared `atlas_worker` login remains a transitional boundary: it has direct ingestion write grants even though the API Worker switches to the SELECT-only reader role. Separate Hyperdrive configurations and separate credentials are the stronger final boundary. They have not been provisioned; no passwords are copied into source files or logs.
 
-## Current verification
+## Applied vs pending controls
 
-- The API reader role is NOLOGIN and has no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS attributes.
-- The API reader role has the required SELECT privileges and no INSERT, UPDATE or DELETE privileges on the intelligence, source-check and audit tables.
-- The ingestion writer role is NOLOGIN and has no elevated attributes.
-- The shared worker login has NOINHERIT, no elevated PostgreSQL attributes and only the expected reader-role membership with inheritance disabled and explicit SET enabled.
-- The shared worker login can connect only to \x60atlas_staging\x60.
-- The restore-test branch has been queried successfully from the existing Neon recovery snapshot.
+- Applied: `atlas_worker` is NOINHERIT and has only the expected `atlas_api_reader` membership with INHERIT FALSE and SET TRUE.
+- Applied: the reader role has SELECT-only table grants; the ingestion role has narrow write grants; the backup reader has SELECT-only grants.
+- Pending: change `atlas_api_reader` and `atlas_ingest_writer` to NOLOGIN using the staging-only ACL script.
+- Pending: enable and verify migration 0007 tenant RLS policies; current parent branch is schema 6 and RLS is disabled.
+- Pending: provision separate API-reader and ingestion-writer Hyperdrive configurations through a secure credential workflow.
+- Pending: bind `atlas-api-staging` and the isolation probe to the API-reader configuration, and `atlas-staging-ingest` to the ingestion-writer configuration.
+- Pending: complete encrypted off-platform backups to Backblaze B2 and a successful restore drill. The current backup audit has failed attempts and no successful encrypted read-back.
 
-## Remaining hardening
+## Safe rollout order
 
-1. Provision distinct Hyperdrive configurations using separate API-reader and ingestion-writer login credentials through a secure credential workflow.
-2. Bind \x60atlas-api-staging\x60 and the authenticated probe to the API-reader configuration; bind \x60atlas-staging-ingest\x60 to the ingestion-writer configuration.
-3. After the distinct bindings pass live tests, remove the shared \x60atlas_worker\x60 login and its direct writer grants from the API/probe path.
-4. Integrate encrypted off-platform PostgreSQL backups to the configured Backblaze B2 bucket. The current Neon free plan does not allow an additional snapshot or an automatic snapshot schedule; one existing recovery snapshot has been retained and extended.
-5. Complete authentication/RBAC design for any future interactive command or administrative write surfaces. The current API is public, read-only and GET/HEAD-only.
+1. Verify a successful encrypted staging backup and its read-back; retain the existing Neon recovery branch.
+2. Apply the reviewed staging-only ACL and RLS migrations to a disposable Neon branch first.
+3. Validate API reads under `current_user = atlas_api_reader`, ingestion writes under the intended writer identity, and backup reads under `atlas_backup_reader`.
+4. Apply the migrations to the isolated staging parent branch only after the backup and branch tests pass.
+5. Deploy the matching schema-aware Worker and Render application builds, then run the authenticated isolation workflow and end-to-end staging tests.
+6. Provision separate service credentials and Hyperdrive bindings; remove the transitional shared writer path only after both Workers pass live verification.
 
-## Acceptance evidence
-
-- API health and read queries pass under \x60current_user = atlas_api_reader\x60.
-- Scheduled ingestion continues to persist real provider, source-check, graph and audit records under the staging writer login.
-- The authenticated isolation workflow passes with exactly the expected read-only membership and one connectable application database.
-- Staging API live-source checks pass for USGS, NASA/GDACS and GDELT/RSS news.
-- No production database, production Worker or production credential has been changed.
-
-A green source CI run alone does not satisfy the remaining separate-credential and external-backup acceptance checks.
+Never run the staging SQL scripts against production. A green source CI run alone does not satisfy database isolation, backup or restore acceptance.
