@@ -51,7 +51,8 @@ jobs:
           jq -e '
             .status == "PASS" and
             .environment == "staging" and
-            .identity.currentUser == "atlas_worker" and
+            .identity.loginUser == "atlas_worker" and
+            .identity.currentUser == "atlas_api_reader" and
             .identity.currentDatabase == "atlas_staging" and
             .roleAttributes.rolsuper == false and
             .roleAttributes.rolcreaterole == false and
