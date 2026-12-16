@@ -59,5 +59,7 @@ test("dashboard marks old ingestion records stale instead of showing false avail
 test("static dashboard headers restrict content and browser permissions", () => {
   assert.match(headers, /Content-Security-Policy/);
   assert.match(headers, /frame-ancestors 'none'/);
-  assert.match(headers, /Permissions-Policy: geolocation=\(self\)/);
+  assert.match(headers, /Permissions-Policy: geolocation=\(\), camera=\(\), microphone=\(\)/);
+  assert.match(headers, /X-Frame-Options: DENY/);
+  assert.match(headers, /X-Robots-Tag: noindex, nofollow/);
 });
