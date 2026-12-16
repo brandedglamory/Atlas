@@ -278,6 +278,7 @@ describe("ATLAS free-tier staging API", () => {
   test("invalid GDELT schema falls back to attributed Google News RSS", async () => {
     let gdeltAttempts = 0;
     let googleAttempts = 0;
+    let googleQuery = "";
     const rss = `<?xml version="1.0"?><rss><channel><item>
       <title>Verified global news report</title>
       <link>https://news.google.com/rss/articles/CBMiExample</link>
@@ -293,6 +294,7 @@ describe("ATLAS free-tier staging API", () => {
         });
       }
       googleAttempts += 1;
+      googleQuery = new URL(String(input)).searchParams.get("q") || "";
       return new Response(rss, { status: 200, headers: { "content-type": "application/rss+xml" } });
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/news?q=world"), { ATLAS_ENV: "staging" });
@@ -300,6 +302,7 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(response.status, 200);
     assert.equal(gdeltAttempts, 1);
     assert.equal(googleAttempts, 1);
+    assert.equal(googleQuery, "world when:6h");
     assert.equal(body.provider, "Google News RSS");
     assert.equal(body.fallbackFor, "GDELT");
     assert.equal(body.fallbackReason, "GDELT_INVALID_SCHEMA");
