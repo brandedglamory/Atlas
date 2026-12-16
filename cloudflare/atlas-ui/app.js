@@ -41,9 +41,11 @@ function renderIngestion(data){
   const sources=Array.isArray(data.sources)?data.sources:[];
   const now=Date.now();
   const runFresh=Boolean(run&&isFreshTimestamp(run.completedAt,now));
-  const required=["usgs","nasa-eonet"].map(key=>sources.find(source=>source.sourceKey===key));
-  const checksFresh=required.length===2&&required.every(source=>source&&isFreshTimestamp(source.checkedAt,now));
-  const checksHealthy=required.length===2&&required.every(source=>source&&source.ok===true);
+  const required=["usgs","gdacs"].map(key=>sources.find(source=>source.sourceKey===key));
+  const nasaCheck=sources.find(source=>source.sourceKey==="nasa-eonet");
+  const checksFresh=required.length===2&&required.every(source=>source&&isFreshTimestamp(source.checkedAt,now))&&
+    Boolean(nasaCheck&&isFreshTimestamp(nasaCheck.checkedAt,now));
+  const checksHealthy=required.length===2&&required.every(source=>source&&source.ok===true)&&nasaCheck?.ok===true;
   const healthy=runFresh&&checksFresh&&checksHealthy;
   const pill=$("ingestion-status");
   pill.textContent=!run?"AWAITING FIRST RUN":!runFresh||!checksFresh?"STALE":!checksHealthy?"DEGRADED":"FRESH";
