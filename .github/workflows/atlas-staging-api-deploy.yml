@@ -161,5 +161,5 @@ jobs:
             [ "$ok" = "true" ]
           }
           verify_live_weather
-          # GDELT is primary; Google News RSS is a separately attributed live fallback. If both are unavailable, report degraded.
+          # GDELT is primary; Google News, BBC World and Al Jazeera RSS are separately attributed fallbacks. If all are unavailable, report degraded.
           verify_optional_live_feed "/api/intelligence/news?q=world" "GDELT"
