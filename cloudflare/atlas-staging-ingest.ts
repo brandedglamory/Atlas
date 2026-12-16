@@ -279,7 +279,12 @@ async function triggerStagingBackup(env: Env, scheduledTime: number) {
       redirect: "error",
       signal: AbortSignal.timeout(60000)
     });
-    const result = await response.json().catch(() => ({})) as { status?: string; code?: string; error?: string; verified?: boolean };
+    let result: { status?: string; code?: string; error?: string; verified?: boolean } = {};
+    try {
+      result = JSON.parse(await readBoundedText(response, 1024 * 1024)) as typeof result;
+    } catch {
+      result = {};
+    }
     if (!response.ok || !["success", "skipped"].includes(String(result.status || ""))) {
       console.error("ATLAS_BACKUP_TRIGGER_FAILED", JSON.stringify({
         httpStatus: response.status,
