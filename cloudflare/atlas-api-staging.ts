@@ -39,7 +39,7 @@ async function getJson(url: string, source: string): Promise<any> {
         if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
           throw new Error(source + "_INVALID_CONTENT_TYPE");
         }
-        const body = await readBoundedText(response, 5 * 1024 * 1024);
+        const body = await readBoundedText(response, 1024 * 1024);
         return JSON.parse(body);
       }
       const error = new Error(source + "_HTTP_" + response.status);
@@ -283,7 +283,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       const message = error instanceof Error ? error.message : String(error);
       const statusMatch = message.match(/_HTTP_(\d{3})/);
       const reason = statusMatch ? "upstream_http_error" :
-        message.includes("INVALID_SCHEMA") ? "upstream_invalid_response" : "upstream_unavailable";
+        (message.includes("INVALID_SCHEMA") || message.includes("Response exceeded size limit") || message.includes("Response is not valid UTF-8")) ? "upstream_invalid_response" : "upstream_unavailable";
       return json({
         status: "unavailable",
         reason,
