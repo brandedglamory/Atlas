@@ -53,6 +53,8 @@ export default {
 
     const sql = postgres(env.HYPERDRIVE.connectionString, {
       max: 1,
+      idle_timeout: 20,
+      connect_timeout: 8,
       fetch_types: false,
       connection: { application_name: "ATLAS staging isolation probe" },
     });
@@ -144,6 +146,7 @@ export default {
         readerRoleAttributes: readerRoleRows[0] || null,
         readerPrivileges: readerPrivilegeRows[0] || null,
         membershipRoleNames: verdict.membershipRoleNames,
+        roleMemberships: membershipRows.map((item) => ({ roleName: item.rolname, inheritOption: item.inherit_option, setOption: item.set_option })),
         connectableDatabases: verdict.connectableDatabases,
         currentDatabase: verdict.currentDatabase,
         writeTestPerformed: false,
