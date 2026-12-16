@@ -14,4 +14,4 @@ RUN bun install --frozen-lockfile --production
 COPY --chown=bun:bun . .
 
 EXPOSE 10000
-CMD ["sh", "-c", "if [ \"\${ATLAS_ENV:-}\" = \"staging\" ] && [ \"\${ATLAS_RESTORE_DRILL_ENABLED:-false}\" = \"true\" ]; then echo '[ATLAS] staging restore drill starting'; bun run restore:staging; restore_exit=$?; if [ \"$restore_exit\" -eq 0 ]; then echo '[ATLAS] staging restore drill completed'; else echo \"[ATLAS] staging restore drill failed with exit code $restore_exit\"; fi; fi; exec bun run start"]
+CMD ["sh", "-c", "if [ \"${ATLAS_ENV:-}\" = \"staging\" ] && [ \"${ATLAS_RESTORE_DRILL_ENABLED:-false}\" = \"true\" ]; then echo \"[ATLAS] staging restore drill starting\"; bun run restore:staging; restore_exit=$?; if [ \"$restore_exit\" -eq 0 ]; then echo \"[ATLAS] staging restore drill completed\"; else echo \"[ATLAS] staging restore drill failed with exit code $restore_exit\"; fi; fi; exec bun run start"]
