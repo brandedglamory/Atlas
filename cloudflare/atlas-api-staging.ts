@@ -76,7 +76,7 @@ async function getText(url: string, source: string): Promise<string> {
       accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8"
     },
     redirect: "follow",
-    signal: AbortSignal.timeout(8000)
+    signal: AbortSignal.timeout(5000)
   };
   init.cf = { cacheTtl: 300, cacheEverything: true };
   const response = await fetch(url, init);
