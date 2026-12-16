@@ -16,14 +16,19 @@ export function evaluateStagingIsolation({
   memberships,
   connectableDatabases
 }) {
-  const inheritedRoles = [...new Set(memberships)]
-    .filter((name) => name && name !== identity.loginUser)
-    .sort();
+  const roleMemberships = memberships.map((membership) => typeof membership === "string"
+    ? { roleName: membership, inheritOption: null, setOption: null }
+    : membership).filter((membership) => membership.roleName && membership.roleName !== identity.loginUser)
+    .sort((a, b) => a.roleName.localeCompare(b.roleName));
+  const inheritedRoles = [...new Set(roleMemberships.map((membership) => membership.roleName))].sort();
   const databases = [...new Set(connectableDatabases)]
     .filter((name) => !NEON_SYSTEM_DATABASES.has(name))
     .sort();
   const identityMatches = identity.loginUser === "atlas_worker" && identity.currentUser === "atlas_api_reader" && Boolean(identity.currentDatabase);
-  const expectedReaderMembership = inheritedRoles.length === 1 && inheritedRoles[0] === "atlas_api_reader";
+  const expectedReaderMembership = roleMemberships.length === 1
+    && roleMemberships[0].roleName === "atlas_api_reader"
+    && roleMemberships[0].inheritOption === false
+    && roleMemberships[0].setOption === true;
   const roleFlags = ["rolsuper", "rolcreaterole", "rolcreatedb", "rolbypassrls"];
   const leastPrivilegeLoginRole = Boolean(roleAttributes)
     && roleFlags.every((flag) => roleAttributes[flag] === false)
@@ -58,6 +63,7 @@ export function evaluateStagingIsolation({
       currentDatabaseIsOnlyConnectableApplicationDatabase: currentDatabaseOnly,
     },
     inheritedRoles,
+    roleMemberships,
     connectableDatabases: databases,
     currentDatabase: identity.currentDatabase || null,
   };
