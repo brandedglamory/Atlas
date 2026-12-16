@@ -2,50 +2,47 @@
 
 Status: pre-production only. The checks below describe the isolated Neon staging project and its Cloudflare/Render staging services. Production databases, services, credentials, DNS and traffic are outside this configuration.
 
-## Live staging state — 2026-12-16
+## Live staging state — 2026-12-16 21:36 UTC
 
-- The isolated Neon database `atlas_staging` is at migration version 7.
-- Migration 0007 enables row-level security on seven tenant-owned tables: `watchlists`, `watchlist_alerts`, `agent_jobs`, `endpoint_monitors`, `endpoint_monitor_checks`, `integration_registrations`, and `audit_events`.
-- The staging API and ingestion Workers now run the schema-7-compatible main-branch builds. The ingestion Worker has fresh persisted USGS, NASA EONET and GDACS checks; the latest recorded run accepted 218 USGS, 100 NASA EONET and 100 GDACS records.
+- The isolated Neon database `atlas_staging` is at migration version 7. RLS is enabled on seven tenant-owned tables: `watchlists`, `watchlist_alerts`, `agent_jobs`, `endpoint_monitors`, `endpoint_monitor_checks`, `integration_registrations`, and `audit_events`.
+- Main-branch staging API and ingestion Workers are deployed. At 21:30:34 UTC, USGS, NASA EONET and GDACS all persisted successful source checks. The graph contains 1,421 nodes and 1,526 edges.
 - The API and ingestion Workers still use the same staging Hyperdrive configuration. This is transitional, not final service-level credential separation.
-- A private Backblaze B2 staging backup was uploaded with client-side AES-256-GCM and server-side AES256 encryption; the application verified encrypted read-back. A disposable restore drill is still outstanding.
+- The private Backblaze B2 backup at `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc` (103,949 bytes) passed encrypted read-back verification with client-side AES-256-GCM and server-side AES256. The independent restore has not run; the backup-trigger schedule is temporarily paused pending Cloudflare/Render secret synchronization.
 
 ## Current parent-branch role inventory
 
 | Role | Live attributes / grants | Purpose and limitation |
 |---|---|---|
-| `atlas_worker` | LOGIN, NOINHERIT; no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS; membership in `atlas_api_reader` with INHERIT false and SET true. It still has the transitional ingestion write grants. | Shared Hyperdrive login for API and ingestion until the API read-only role switch and separate bindings are completed. |
-| `atlas_api_reader` | Currently LOGIN-enabled; SELECT-only on the five global intelligence, source-check, audit and migration tables. | Intended read-only role assumed by the API Worker. |
-| `atlas_ingest_writer` | Currently LOGIN-enabled; restricted ingestion grants. | Reserved for a future dedicated ingestion Hyperdrive login. |
+| `atlas_worker` | LOGIN, NOINHERIT; no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS; membership in `atlas_api_reader` with INHERIT false and SET true. Direct grants are limited to graph upserts and source/audit inserts. | Shared Hyperdrive login for API and ingestion until separate bindings are provisioned. |
+| `atlas_api_reader` | NOLOGIN; SELECT-only on graph, source-check, audit and migration tables. | Capability role assumed by the API Worker after connecting as `atlas_worker`. |
+| `atlas_ingest_writer` | NOLOGIN; restricted graph/source/audit ingestion grants. | Reserved capability role for a future dedicated ingestion Hyperdrive login. |
 | `atlas_backup_reader` | LOGIN-enabled, SELECT-only access required for logical backup. | Render staging backup process. |
-| `atlas_api_runtime` | LOGIN/INHERIT, no elevated attributes and owns no public tables. Current table grants are broader than the target. | Render application; tenant access relies on transaction-local `atlas.user_id` and `atlas.user_role` settings plus RLS. |
+| `atlas_api_runtime` | LOGIN/INHERIT, no elevated attributes and owns no public tables. Can upsert graph rows, append audit/backup history, and read source/migration metadata. Cannot delete shared graph rows or update/delete audit/backup history. Future table defaults are SELECT-only. | Render application; tenant access relies on transaction-local `atlas.user_id` and `atlas.user_role` settings plus RLS. |
+| `atlas_restore_runner` | LOGIN, non-superuser and non-BYPASSRLS; read/write and sequence grants scoped to the separate `atlas_staging_restore_drill` database. | Disposable B2 restore drill only. |
 
-The staging parent currently has no user accounts or tenant-owned rows. Do not claim end-to-end cross-tenant isolation has been proven with real authenticated users. The elevated `atlas_owner` role is migration-only and must never be used as an application runtime login.
+The Worker ACL and API-runtime ACL scripts were first applied and verified on a disposable validation branch, then applied in one transaction to the isolated staging parent at 21:32 UTC. The API Worker successfully executed `SET ROLE atlas_api_reader`, read graph data and reset to `atlas_worker`; ingestion continued with all three providers healthy. No production database was changed.
 
-## Disposable validation performed
+The staging parent currently has zero user accounts and zero tenant-owned rows. Do not claim end-to-end cross-tenant isolation has been proven with real authenticated users. The elevated `atlas_owner` role is migration-only and must never be used as an application runtime login.
 
-The staging-only scripts `cloudflare/staging-worker-least-privilege.sql` and `cloudflare/staging-api-runtime-least-privilege.sql` were applied only to the disposable Neon branch `atlas-privilege-validation-20261216`, not to the parent staging branch.
+## Remaining database security review
 
-Read-only catalog and role-switch checks on that branch confirmed:
+- The Neon-managed non-login `authenticated` role has broad DML grants and is a member role for LOGIN role `authenticator` and platform role `neon_service`. Data API exposure and RLS context behavior must be confirmed before launch; these roles were not modified.
+- The app and ingestion Workers still share one Hyperdrive configuration. Provision separate API-reader and ingestion identities and bind each Worker to its dedicated configuration.
+- The RLS policies use `atlas.user_id` and `atlas.user_role`; actual cross-tenant behavior requires real authenticated users/tenant rows. No synthetic data was inserted.
 
-- `atlas_api_reader` and `atlas_ingest_writer` become NOLOGIN capability roles.
-- `atlas_worker` remains LOGIN/NOINHERIT and can explicitly `SET ROLE atlas_api_reader`.
-- Under that role switch, `session_user = atlas_worker` and `current_user = atlas_api_reader`; the reader can SELECT graph/audit data but cannot INSERT or UPDATE it.
-- The runtime role cannot DELETE shared graph rows, mutate or delete audit/backup history, write provider checks, or alter migration history after the proposed runtime ACL script.
-- The scripts were not applied to the parent database. The current deployed API Worker therefore must not yet be assumed to use the read-only role.
+## Restore drill state
 
-## Candidate code and required rollout
+A new empty schema-7 database named `atlas_staging_restore_drill` exists on the separate `ATLAS staging restore drill 2026-12-15` branch. All restore tables are empty; the scoped `atlas_restore_runner` role can connect, read schema version 7, acquire the restore locks and update the required sequences. The existing `atlas_staging` database on that branch contains rows and must not be used as the restore target.
 
-The staging role-hardening candidate adds `SET ROLE atlas_api_reader` to each API database query path, upgrades the authenticated isolation probe to check both login and effective role, and adds security headers plus regression tests. It must pass CI before deployment.
+The Render restore route is deployed but not triggered. Render's `ATLAS_BACKUP_TRIGGER_SECRET` has been rotated; Cloudflare's corresponding Worker secret binding has not been synchronized. The backup-trigger cron is paused to prevent a failed scheduled backup. Synchronize the secret, run the restore once, compare row counts/checksums, set `ATLAS_RESTORE_TESTED=true`, disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
 
-Safe rollout sequence:
+## Safe rollout sequence
 
-1. Retain the verified encrypted B2 backup and keep production isolated.
-2. Review and merge the staging-only role-hardening code after CI passes.
-3. Apply the reviewed worker ACL script to the isolated staging parent during a controlled staging change; immediately verify role flags, memberships, table grants and sequence grants.
-4. Deploy the API Worker with `SET ROLE atlas_api_reader`; run the authenticated isolation workflow and live API read checks.
-5. Deploy the narrowed `atlas_api_runtime` grants only after application write-path coverage is confirmed; run staging application integration and auth flows.
-6. Provision separate API-reader and ingestion-writer Hyperdrive configurations and bind each Worker to its dedicated identity; remove the shared transitional credential only after both paths pass.
-7. Restore the encrypted B2 snapshot into a separate empty disposable Neon branch; compare schema, table/sequence allowlists, row counts and checksums, and record measured RTO before declaring recovery verified.
+1. Synchronize the Cloudflare Worker secret binding with the Render staging secret; keep the schedule paused until this is complete.
+2. Run the encrypted B2 object restore into `atlas_staging_restore_drill`; compare schema, table/sequence allowlists, row counts and checksums, and record measured RTO.
+3. Review Neon Data API/authenticator role exposure and confirm RLS behavior for all externally exposed tables.
+4. Provision separate API-reader and ingestion-writer Hyperdrive configurations and bind each Worker to its dedicated identity.
+5. Provision a real owner/admin account and complete email verification, account recovery and tenant isolation tests using real authenticated tenant data.
+6. Complete South African operator/Information Officer details, POPIA/privacy/legal review, custom domain/TLS, alert routing, incident response and independent security review.
 
-Never execute these staging scripts against production. A green CI run, a successful upload/read-back, or a successful role test on a disposable branch does not by itself establish production readiness.
+Never execute these staging scripts against production. A green CI run, successful upload/read-back, or role test on a disposable branch does not by itself establish production readiness.
