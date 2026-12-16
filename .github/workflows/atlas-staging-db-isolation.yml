@@ -47,7 +47,7 @@ jobs:
             jq '{status, environment, error, checks, identity}' "$response_file" || true
             exit 1
           fi
-          jq '{status, environment, checkedAt, identity, checks, roleAttributes, readerRoleAttributes, readerPrivileges, inheritedRoles, connectableDatabases, currentDatabase, writeTestPerformed}' "$response_file"
+          jq '{status, environment, checkedAt, identity, checks, roleAttributes, readerRoleAttributes, readerPrivileges, inheritedRoles, roleMemberships, connectableDatabases, currentDatabase, writeTestPerformed}' "$response_file"
           jq -e '
             .status == "PASS" and
             .environment == "staging" and
