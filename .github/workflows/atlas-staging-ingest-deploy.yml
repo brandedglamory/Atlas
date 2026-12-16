@@ -67,9 +67,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           printf '%s' "$ATLAS_INGEST_TOKEN" | bunx wrangler@4 secret put ATLAS_INGEST_TOKEN --config cloudflare/wrangler.atlas-staging-ingest.jsonc
-      - name: Verify public liveness and authentication guard
+      - name: Verify public liveness, authentication guard and live ingestion
         shell: bash
+        env:
+          ATLAS_INGEST_TOKEN: ${{ secrets.ATLAS_INGEST_TOKEN }}
         run: |
+          set -euo pipefail
           url="https://atlas-staging-ingest.brandedglamory-atlas.workers.dev"
           for attempt in {1..12}; do
             if curl --fail --silent --show-error --connect-timeout 5 --max-time 15 "$url/healthz"; then
@@ -86,3 +89,16 @@ jobs:
           test "$get_status" = "405" || { echo "Expected GET /run to return 405; received $get_status."; exit 1; }
           post_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 --request POST "$url/run")"
           test "$post_status" = "401" || { echo "Expected unauthenticated POST /run to return 401; received $post_status."; exit 1; }
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          http_code="$(curl --silent --show-error --connect-timeout 5 --max-time 90 \
+            --header "Authorization: Bearer $ATLAS_INGEST_TOKEN" \
+            --header "Content-Type: application/json" --data '{}' \
+            --output "$response_file" --write-out '%{http_code}' "$url/run" || true)"
+          if [ "$http_code" != "200" ] && [ "$http_code" != "207" ]; then
+            echo "Authenticated ingestion returned HTTP $http_code" >&2
+            cat "$response_file" >&2
+            exit 1
+          fi
+          jq -e '.environment == "staging" and .database == "atlas_staging" and (.status == "operational" or .status == "partial") and ((.providers.USGS.status == "ingested") or (.providers.NASA_EONET.status == "ingested") or (.providers.GDACS.status == "ingested"))' "$response_file"
+          jq '{status, environment, database, fetchedAt, providers, upsertAttempts}' "$response_file"
