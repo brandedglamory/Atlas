@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { readBoundedText } from "../workers/bounded-response.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
-import { parseGdacsRss } from "./gdacs-rss";
+import { parseGdacsRss } from "./gdacs-rss.ts";
 
 const USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
