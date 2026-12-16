@@ -119,6 +119,7 @@ describe("ATLAS isolated staging ingestion worker", () => {
   test("ingestion transaction returns the defined upsert counters", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.ok(source.includes("return upsertAttempts;"));
+    assert.ok(source.includes('stage = "transaction_return"'));
     assert.doesNotMatch(source, /return \{ nodes, edges \};/);
   });
 
