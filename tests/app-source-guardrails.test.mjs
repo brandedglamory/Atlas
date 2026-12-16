@@ -144,3 +144,18 @@ test("API responses carry browser security headers", () => {
     "permissions-policy"
   ]) assert.ok(source.includes(header), `Missing response security header: ${header}`);
 });
+
+
+test("staging restore drill endpoint is disabled by default and requires explicit authentication", () => {
+  const start = source.indexOf('if(u.pathname==="/internal/staging/restore-drill"');
+  const end = source.indexOf('if(u.pathname==="/healthz"', start);
+  const route = source.slice(start, end);
+  assert.ok(start >= 0, "missing restore drill route");
+  assert.match(route, /ATLAS_ENV!=="staging"/);
+  assert.match(route, /ATLAS_RESTORE_DRILL_ENABLED!=="true"/);
+  assert.match(route, /ATLAS_BACKUP_TRIGGER_SECRET/);
+  assert.match(route, /timingSafeEqual/);
+  assert.match(route, /RESTORE_CONFIRMATION/);
+  assert.match(route, /ATLAS_RESTORE_OBJECT_KEY/);
+  assert.match(route, /Bun\.spawn/);
+});
