@@ -223,3 +223,15 @@ This section supersedes older staging observations above where they conflict. It
 10. Attach current live provider freshness evidence and a reviewed, restorable production release plan before any production cutover.
 
 Production remains isolated and is not approved for deployment.
+
+
+### Follow-up verification — 2026-12-16 20:42 UTC
+
+- A staging Render deploy of the newest B2 branch commit built successfully but failed at startup because the app requires migration version 7 and the isolated database is still at version 6. The previous live staging deployment remains in service. No migration was applied to the parent database.
+- A disposable Neon migration branch was used to test the proposed version-7 RLS migration with synthetic test rows. The initial policy set exposed two defects: the API reader could not see system ingestion audit events, and the ingestion-writer role could not insert system audit events. No changes were made to the parent database during that test.
+- The RLS migration and executable migration source were corrected in the open B2 staging feature branch: `atlas_api_reader` and the transitional `atlas_worker` can read only system audit rows (`user_id IS NULL`); `atlas_ingest_writer` and `atlas_worker` can insert only system audit rows. Disposable-branch tests confirmed tenant row isolation for the application runtime, system-only visibility for the API reader, system-only inserts for the ingestion writer, and read-only full snapshot access for the backup reader.
+- The temporary migration branch was discarded after testing. Schema version 7 remains unapplied on the isolated parent staging database until the API and ingestion deployment paths are aligned to the same schema version.
+- The ingestion Worker was temporarily uploaded with code expecting schema version 7 while the database remained at version 6. It was rolled back to the last pre-schema-7 deployed Worker version (`46567dcc-7388-4c93-8dba-1c5608967f20`) at 20:42 UTC. Its existing five-minute schedule and staging-only bindings were retained. Verify fresh provider checks after the next scheduled execution before treating ingestion as restored.
+- The Render staging service remains on its previous successful live deployment; the failed update did not replace it. No production deployment or migration occurred.
+
+The open feature branch still needs a coordinated, staging-only schema-7 rollout: deploy the compatible API and ingestion Workers, apply the reviewed migration to the isolated Neon parent, deploy the updated Render app, then verify real ingestion, backup and restore. Do not apply schema version 7 or retry the new Render deployment in isolation.
