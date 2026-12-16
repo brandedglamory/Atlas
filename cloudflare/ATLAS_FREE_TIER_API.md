@@ -6,7 +6,7 @@ This is a separate, staging-only Worker. It does not replace the existing `atlas
 
 - Read-only public-source endpoints for USGS earthquakes, NASA EONET natural events, Open-Meteo weather and GDELT news.
 - Database readiness check through the existing staging Hyperdrive binding.
-- The database check fails closed unless the connected identity is `atlas_worker`, database is `atlas_staging`, and schema migration version is 5.
+- The database check fails closed unless the connected identity is `atlas_worker`, database is `atlas_staging`, and schema migration version is 6.
 - No database writes, schema migrations, authentication changes, production bindings, production data or production credentials.
 - Upstream errors return an explicit unavailable response; no fake or seeded records are generated.
 

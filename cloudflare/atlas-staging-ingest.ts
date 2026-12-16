@@ -59,7 +59,7 @@ async function fetchSource(url: string, source: string): Promise<any> {
       }
       if (!response.ok) {
         const error = new Error(source + "_HTTP_" + response.status);
-        if (response.status < 500 && response.status !== 429) throw error;
+        if (response.status < 500) throw error;
         lastError = error;
       } else {
         const type = response.headers.get("content-type") || "";
@@ -80,7 +80,7 @@ async function fetchSource(url: string, source: string): Promise<any> {
       const message = error instanceof Error ? error.message : String(error);
       const statusMatch = message.match(/_HTTP_(\d{3})/);
       const status = statusMatch ? Number(statusMatch[1]) : null;
-      if ((status !== null && status < 500 && status !== 429) ||
+      if ((status !== null && status < 500) ||
           message.includes("_REDIRECT_ORIGIN_NOT_ALLOWED") ||
           message.includes("_INVALID_CONTENT_TYPE") ||
           message.includes("_INVALID_JSON")) throw error;
@@ -137,6 +137,7 @@ async function ingest(env: Env, requestId: string) {
     return reply({ status: "unavailable", reason: "staging_binding_not_configured" }, 503, requestId);
   }
 
+  let stage = "provider_fetch";
   const [usgsResult, eonetResult] = await Promise.allSettled([
     fetchSource(USGS_URL, "USGS").then(validateUsgs),
     fetchSource(EONET_URL, "NASA_EONET").then(validateEonet)
@@ -147,6 +148,7 @@ async function ingest(env: Env, requestId: string) {
     return reply({
       status: "unavailable",
       reason: "all_sources_unavailable",
+      stage: "provider_fetch",
       providers: {
         USGS: usgsResult.status === "rejected" ? String(usgsResult.reason).slice(0, 180) : "available",
         NASA_EONET: eonetResult.status === "rejected" ? String(eonetResult.reason).slice(0, 180) : "available"
@@ -159,11 +161,14 @@ async function ingest(env: Env, requestId: string) {
     connect_timeout: 8,
     idle_timeout: 10,
     fetch_types: false,
+    transform: { undefined: null },
     connection: { application_name: "ATLAS isolated staging ingestion" }
   });
 
   try {
+    stage = "transaction_begin";
     const result = await sql.begin(async tx => {
+      stage = "identity_check";
       const identity = await tx`
         SELECT current_user AS role_name,
                current_database() AS database_name,
@@ -232,6 +237,7 @@ async function ingest(env: Env, requestId: string) {
       }));
       const edgeValues = Array.from(edgeRows.values());
       if (nodeValues.length) {
+        stage = "knowledge_nodes_upsert";
         await tx`
           INSERT INTO knowledge_nodes (id, type, label, properties, source_url)
           VALUES ${tx(nodeValues, "id", "type", "label", "properties", "source_url")}
@@ -242,6 +248,7 @@ async function ingest(env: Env, requestId: string) {
         `;
       }
       if (edgeValues.length) {
+        stage = "knowledge_edges_upsert";
         await tx`
           INSERT INTO knowledge_edges (from_id, to_id, relation, source_url)
           VALUES ${tx(edgeValues, "from_id", "to_id", "relation", "source_url")}
@@ -274,12 +281,14 @@ async function ingest(env: Env, requestId: string) {
             : String(eonetResult.status === "rejected" ? eonetResult.reason : "unavailable").slice(0, 500)
         }
       ];
+      stage = "source_checks_insert";
       for (const check of providerChecks) {
         await tx`
           INSERT INTO source_checks (source_key, ok, detail)
           VALUES (${check.key}, ${check.ok}, ${check.detail})
         `;
       }
+      stage = "audit_event_insert";
       await tx`
         INSERT INTO audit_events (action, entity_type, entity_id, details)
         VALUES (
@@ -314,7 +323,7 @@ async function ingest(env: Env, requestId: string) {
       upsertAttempts: result
     }, usgs && eonet ? 200 : 207, requestId);
   } catch (error) {
-    return reply({ status: "unavailable", reason: String(error).slice(0, 200) }, 503, requestId);
+    return reply({ status: "unavailable", stage, reason: String(error).slice(0, 200) }, 503, requestId);
   } finally {
     await sql.end({ timeout: 1 }).catch(() => {});
   }
@@ -341,6 +350,7 @@ export default {
         const summary = {
           httpStatus: response.status,
           status: body.status || null,
+          stage: body.stage || null,
           providers: body.providers || null,
           upsertAttempts: body.upsertAttempts || null,
           reason: typeof body.reason === "string" ? body.reason.slice(0, 200) : null
