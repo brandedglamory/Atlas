@@ -22,6 +22,21 @@ test("dashboard reports missing source data honestly and does not seed demo metr
   assert.doesNotMatch(app, /demoData|fakeData|mockData|sampleEvents/i);
 });
 
+test("dashboard JavaScript parses before deployment", () => {
+  assert.doesNotThrow(() => new Function(app));
+});
+
+test("dashboard marks old ingestion records stale instead of showing false availability", () => {
+  assert.match(app, /INGESTION_FRESHNESS_LIMIT_MS=10\*60\*1000/);
+  assert.match(app, /Date.parse\(value\|\|""\)/);
+  assert.match(app, /now-timestamp<=INGESTION_FRESHNESS_LIMIT_MS/);
+  assert.match(app, /runFresh/);
+  assert.match(app, /checksFresh/);
+  assert.match(app, /"STALE"/);
+  assert.match(app, /"DEGRADED"/);
+  assert.match(app, /"FRESH"/);
+});
+
 test("static dashboard headers restrict content and browser permissions", () => {
   assert.match(headers, /Content-Security-Policy/);
   assert.match(headers, /frame-ancestors 'none'/);
