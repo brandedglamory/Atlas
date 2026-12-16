@@ -58,6 +58,7 @@ jobs:
             .roleAttributes.rolcreaterole == false and
             .roleAttributes.rolcreatedb == false and
             .roleAttributes.rolbypassrls == false and
+            .roleAttributes.rolinherit == false and
             .checks.expectedReadOnlyRoleMembership == true and
             .checks.readerRoleCannotLogin == true and
             .checks.readerRoleIsSelectOnly == true and
