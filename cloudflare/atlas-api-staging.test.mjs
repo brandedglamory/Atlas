@@ -21,6 +21,17 @@ describe("ATLAS free-tier staging API", () => {
     });
   });
 
+  test("API responses include restrictive security headers", async () => {
+    const response = await atlas.fetch(new Request("https://atlas.test/healthz"), { ATLAS_ENV: "staging" });
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
+    assert.equal(response.headers.get("permissions-policy"), "geolocation=(), camera=(), microphone=()");
+    assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
+    assert.equal(response.headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.equal(response.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
+  });
+
   test("ingestion status refuses an unconfigured database binding", async () => {
     const response = await atlas.fetch(new Request("https://atlas.test/api/system/ingestion"), { ATLAS_ENV: "staging" });
     assert.equal(response.status, 503);
