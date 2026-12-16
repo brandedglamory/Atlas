@@ -252,3 +252,48 @@ The open feature branch still needs a coordinated, staging-only schema-7 rollout
 - PR #55 and PR #56 remain draft, stacked staging changes and are not merged. PR #113 remains open because its database isolation tests require the separate API-reader Hyperdrive identity that is not yet bound.
 - The Render staging service is on the previous schema-6 deployment. The newer schema-7 application deployment failed safely; no schema migration was applied to the parent staging database.
 - The separate Hyperdrive configs, verified B2 backup/read-back, restore drill, email delivery, legal/operator details, custom domain, alert routing, and production security review remain release blockers.
+
+
+## Current staging evidence — 2026-12-16 21:15 UTC
+
+This section supersedes the older 2026-12-15 and 2026-12-16 20:36/20:42/20:52 staging observations above where they conflict. It is not a production approval.
+
+### Database and application deployment
+
+- The isolated Neon staging parent database is now at schema migration version 7. Migration 0007 was recorded at 2026-12-16 21:04:54 UTC. Seven public application tables have RLS enabled. The database is still the separate project `ATLAS-staging-isolated`; no production database was queried or changed.
+- Render reports the schema-7 staging application deployment at commit `4bc7f90c1710a2e5cca549b982632f735c8154af` as live. This is the staging application only.
+- The live role audit still finds a least-privilege mismatch: `atlas_worker` is LOGIN/NOINHERIT and has only the `atlas_api_reader` membership with INHERIT FALSE and SET TRUE; `atlas_api_reader` and `atlas_ingest_writer` remain LOGIN- and INHERIT-enabled, although their table grants are restricted. The ACL script in PR #113 has not been applied. The Render app connects as `atlas_api_runtime` (LOGIN/INHERIT, no BYPASSRLS and owns no tables) with broad CRUD grants; the seven tenant-table RLS policies therefore depend on transaction-local `app.user_id` and `app.user_role` context. There are currently zero users and zero tenant rows, so cross-tenant isolation has not been proven with real tenant data. Do not describe the target NOLOGIN role design or end-to-end tenant isolation as complete.
+- The main-branch Worker migration registry still advertised schema version 6 while the live database was version 7. PR #117 was opened to append the reviewed version-7 migration to the main migration registry without changing main's existing migration-6 SQL. The branch test was corrected to preserve migration-6 parity; final CI is pending. Do not deploy the main-branch Workers until PR #117 passes and the schema-7 deployment is verified.
+
+### Ingestion and provider freshness
+
+- The live `atlas-staging-ingest` Worker schedule is `*/5 * * * *` and was read back from Cloudflare. Cloudflare telemetry shows a 21:10 UTC ingestion invocation with USGS HTTP 200 and NASA EONET HTTP 429.
+- The latest persisted `source_checks` rows still date from 21:00 UTC at this audit. The deployed Worker bundle at version `833493d2-ce1e-47cc-91d3-40d6fca83e9a` does not include the GDACS provider that exists in the current main-branch source. A successful persisted ingestion after the 21:07 deployment has not yet been demonstrated. Treat ingestion as needing recovery/verification, not healthy.
+- The long-lived PR #56 branch is 50 commits behind and 285 commits ahead of main. Its Worker source is stale relative to main and must not be merged or deployed as-is. PR #56 remains draft despite its four validation jobs passing after a retry.
+
+### Backups and recovery
+
+- Render staging storage configuration is saved for the private Backblaze B2 bucket `atlas-staging-objects`, endpoint `https://s3.us-east-005.backblazeb2.com`, signing region `us-east-005`. Secret values were not read or exposed.
+- A real staging backup succeeded at 2026-12-16 21:14:23 UTC: record ID 11, object key `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes. The application recorded: “Logical JSON snapshot; gzip; client-side AES-256-GCM; server-side AES256; encrypted read-back verified.” This proves the upload and encrypted read-back path for this backup.
+- The Cloudflare backup-trigger Worker schedule has been restored to daily `0 2 * * *` (02:00 UTC) and read back after redeploying the same Worker version. Its workers.dev subdomain is disabled. The temporary diagnostic schedule is no longer active.
+- A successful restore into a separate disposable Neon branch has **not** yet been demonstrated. The restore drill remains a mandatory release blocker; do not set `ATLAS_RESTORE_TESTED=true` until an independent restore has been verified.
+
+### Repository and release state
+
+- PR #56 remains draft. Its four validation jobs passed on rerun, but the branch divergence and stale Worker source prevent merge/deployment.
+- PR #113 remains open. Its source tests passed after correcting two assertions, but its staging-only role ACL script is still unapplied and the live role flags do not meet the target NOLOGIN design.
+- PR #117 is the clean main-based change that aligns the main Worker migration registry with the already-applied schema 7. It must pass CI before merge/deployment.
+- No production database, production service, production credential, DNS, custom domain, or production traffic was changed.
+
+### Remaining mandatory release blockers
+
+1. Pass PR #117 CI and deploy the main-branch schema-7 Workers, then verify current GDACS-enabled ingestion writes fresh source checks and graph updates.
+2. Test and apply the reviewed staging-only role ACL script after a verified backup; prove API-reader, ingestion-writer and backup-reader boundaries with live authenticated probes.
+3. Complete an independent restore drill from the encrypted B2 object into a disposable isolated database; record integrity, schema version and measured RTO.
+4. Provision separate API-reader and ingestion-writer Hyperdrive configurations and bind the correct Worker to each.
+5. Complete email verification, endpoint-monitor SSRF protections, request-size enforcement, account recovery and admin authorization tests.
+6. Complete South African legal/POPIA review, operator and Information Officer details, privacy/support contacts and cross-border processing review.
+7. Configure custom domain/TLS, alert routing, on-call ownership, incident response and disaster-recovery procedures.
+8. Complete accessibility and native mobile authentication/device tests, independent security review and the requested 3D visualization layer.
+
+ATLAS remains pre-production. The successful encrypted backup is one important control, not a restore test or production-readiness declaration.

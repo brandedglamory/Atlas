@@ -1,15 +1,15 @@
 # ATLAS production release gates
 
-Status date: 2026-12-15
+Status date: 2026-12-16
 Current state: **not production-ready**. Live Railway production services remain untouched; a separate Cloudflare/Neon pre-production staging path is now deployed and verified.
 
-## Current Cloudflare/Neon staging evidence (2026-12-15)
+## Current Cloudflare/Neon staging evidence (2026-12-16)
 
 - Staging UI/API: https://atlas-api-staging.brandedglamory-atlas.workers.dev/
 - API health: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
 - Ingestion status: https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/ingestion
 - Ingestion Worker health: https://atlas-staging-ingest.brandedglamory-atlas.workers.dev/healthz
-- Isolated Neon database: `atlas_staging`, schema version 6, accessed through staging Hyperdrive. Authenticated isolation evidence: [successful GitHub Actions run](https://github.com/brandedglamory/Atlas/actions/runs/49604769539).
+- Isolated Neon database: `atlas_staging`, schema version 7, accessed through staging Hyperdrive. Authenticated isolation evidence: [successful GitHub Actions run](https://github.com/brandedglamory/Atlas/actions/runs/49604769539).
 - The staging ingestion gate verified both USGS and NASA source checks as successful and confirmed 527 graph nodes / 560 relationships in PostgreSQL.
 - A completed live API smoke run verified USGS, NASA EONET, GDELT and Open-Meteo. GDELT rate limiting is treated as a provider-degraded state, not a fabricated empty feed.
 - The ingestion audit JSONB writer/reader fix is deployed; the next scheduled run must verify new audit details are stored as JSONB objects.
@@ -24,11 +24,11 @@ Current state: **not production-ready**. Live Railway production services remain
 | Endpoint monitor SSRF | DNS-pinned request module and unit tests pass | Live staging HTTPS/TLS test, redirects, mixed DNS, timeout and body cap |
 | Request bodies | Streaming 1 MiB parser and unit tests pass | Staging requests with chunked/oversized payloads and 400/413/415 verification |
 | Email verification | One-time hashed token flow and mocked Resend tests pass | Configure verified sender, deliver real email, consume token, test expiry/resend/rate limits |
-| Database migrations | Four ordered migrations and fake-DB tests pass | Apply to disposable staging DB, test clean install/upgrade/rollback/restore |
+| Database migrations | Seven ordered migrations; schema 7 and tenant RLS are applied on isolated staging | Complete live role/tenant isolation tests, separate Hyperdrive bindings, and restore verification |
 | Archive ingestion | Source handler exists; historical 404s remain unexplained | Controlled authenticated staging test for 401/403/400/success and audit writes |
-| Backups | No current verified backup/restore evidence for the active Neon staging database | Configure encrypted automated backups, retention, integrity checks and an independent current restore drill; define RPO/RTO |
+| Backups | One encrypted Backblaze B2 backup and encrypted read-back verified on 2026-12-16; independent restore not yet tested | Complete a disposable restore drill, retention verification, alerting, and define RPO/RTO |
 | Security | Static guardrails and staging API/ingestion tests pass; dashboard is still public/read-only | Add production authentication/access policy, MFA/admin authorization, independent security review and live penetration testing |
-| Monitoring | Cloudflare Worker telemetry and scheduled ingestion verified; provider degradation is surfaced | Configure alerts, freshness thresholds, on-call ownership, backup alerts and recovery runbooks |
+| Monitoring | Cloudflare telemetry enabled; five-minute ingestion schedule restored; latest persisted provider checks need refresh after Worker schema alignment | Configure alerts, freshness thresholds, on-call ownership, backup alerts and recovery runbooks |
 
 ## Operator and compliance gates
 
@@ -65,3 +65,27 @@ The Railway variable-name inventory was inspected without exposing variable valu
 - The monitoring worker has the expected S3-compatible backup variable names configured; values were withheld and were not inspected.
 
 Consequently, the email verification flow cannot send real verification emails yet, and the legal/operator/domain release gates remain unmet. No variables were added or changed.
+
+
+## Latest staging verification — 2026-12-16 21:15 UTC
+
+This section supersedes older status statements above where they conflict.
+
+- Schema migration 0007 is recorded on the isolated Neon staging parent at 21:04:54 UTC. Seven public application tables have RLS enabled. The main-branch migration registry was still at version 6; PR #117 updates the main runtime registry and tests to version 7. CI must pass before deploying the main-branch Workers.
+- Render staging application commit 4bc7f90c1710a2e5cca549b982632f735c8154af is live against schema 7.
+- A real backup completed at 21:14:23 UTC: B2 object atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc, 103,949 bytes, gzip-compressed, client-side AES-256-GCM, server-side AES256, encrypted read-back verified. The backup trigger has been restored to daily 02:00 UTC and the schedule was read back after deployment.
+- The restore drill is still not complete. Do not set ATLAS_RESTORE_TESTED=true until the encrypted object has been restored into a separate empty Neon branch and row counts/schema integrity have been verified.
+- Live role audit: atlas_worker is LOGIN/NOINHERIT with only atlas_api_reader membership (INHERIT false, SET true). atlas_api_reader and atlas_ingest_writer remain LOGIN/INHERIT-enabled, despite restricted grants. The PR #113 ACL script is not applied.
+- The current deployed ingestion Worker bundle is schema-7 compatible but lacks the GDACS provider present in main; no persisted source_checks newer than 21:00 UTC were recorded at the audit. PR #117 must pass and the main-branch GDACS-enabled Worker must be deployed and verified.
+- PR #56 remains draft and its branch is 50 commits behind / 285 ahead of main. It must be reconciled before merge. PR #113 remains open pending role ACL hardening and authenticated isolation proof.
+- Production remains untouched: no production database, credentials, services, DNS, domain or traffic were changed.
+
+The successful encrypted backup closes the upload/read-back gate only. It does not close the independent restore, live tenant-isolation, role-separation, security, legal or operator-approval gates.
+
+
+### Application runtime role audit (2026-12-16)
+
+- Render application sessions use `atlas_api_runtime`, not `atlas_worker`. This role is LOGIN/INHERIT, has no SUPERUSER/CREATEDB/CREATEROLE/BYPASSRLS attributes, owns no public tables, and is not a member of `atlas_owner`.
+- `atlas_api_runtime` currently has broad CRUD grants across application tables. RLS is enabled on seven tenant tables, so row access depends on the app setting transaction-local `app.user_id` and `app.user_role` values. The runtime context was set successfully in a read-only check.
+- The database has zero users and zero tenant rows in watchlists, agent_jobs, endpoint_monitors and integration_registrations. No synthetic records were created; end-to-end cross-tenant isolation remains unproven until real authenticated tenant data exists.
+- `atlas_owner` has BYPASSRLS and elevated database privileges; it must never be used as the app runtime login. A separate grant review is required for `atlas_api_runtime`, especially append-only audit_events/backup_runs and read-only schema_migrations/source_checks.
