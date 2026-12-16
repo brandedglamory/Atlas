@@ -245,13 +245,16 @@ async function databaseHealth(env: Env) {
     connection: { application_name: "ATLAS staging API" }
   });
   try {
+    await sql`SET ROLE atlas_api_reader`;
     const rows = await sql`
-      SELECT current_user AS role_name,
+      SELECT session_user AS login_role,
+             current_user AS role_name,
              current_database() AS database_name,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = rows[0];
-    if (identity?.role_name !== "atlas_worker" ||
+    if (identity?.login_role !== "atlas_worker" ||
+        identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
       return json({ status: "unavailable", component: "database", reason: "staging_identity_or_schema_check_failed" }, 503);
@@ -297,13 +300,16 @@ async function databaseGraph(env: Env, limit: number) {
     connection: { application_name: "ATLAS staging knowledge graph" }
   });
   try {
+    await sql`SET ROLE atlas_api_reader`;
     const identityRows = await sql`
-      SELECT current_user AS role_name,
+      SELECT session_user AS login_role,
+             current_user AS role_name,
              current_database() AS database_name,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = identityRows[0];
-    if (identity?.role_name !== "atlas_worker" ||
+    if (identity?.login_role !== "atlas_worker" ||
+        identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
       return json({ status: "unavailable", component: "knowledge_graph", reason: "staging_identity_or_schema_check_failed" }, 503);
@@ -352,13 +358,16 @@ async function databaseIngestionStatus(env: Env) {
     connection: { application_name: "ATLAS staging ingestion status" }
   });
   try {
+    await sql`SET ROLE atlas_api_reader`;
     const identityRows = await sql`
-      SELECT current_user AS role_name,
+      SELECT session_user AS login_role,
+             current_user AS role_name,
              current_database() AS database_name,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = identityRows[0];
-    if (identity?.role_name !== "atlas_worker" ||
+    if (identity?.login_role !== "atlas_worker" ||
+        identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
       return json({ status: "unavailable", component: "ingestion_status", reason: "staging_identity_or_schema_check_failed" }, 503);
