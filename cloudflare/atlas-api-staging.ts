@@ -21,21 +21,25 @@ function json(data: unknown, status = 200): Response {
 }
 
 async function getJson(url: string, source: string): Promise<any> {
-  const delays = [250, 750];
+  const requestedOrigin = new URL(url).origin;
+  const delays = [1000, 2000];
   let lastError: unknown;
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
-        redirect: "error",
-        signal: AbortSignal.timeout(6000)
+        redirect: "follow",
+        signal: AbortSignal.timeout(10000)
       });
+      if (new URL(response.url || url).origin !== requestedOrigin) {
+        throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
+      }
       if (response.ok) {
         const contentType = response.headers.get("content-type") || "";
         if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
           throw new Error(source + "_INVALID_CONTENT_TYPE");
         }
-        const body = await readBoundedText(response, 1024 * 1024);
+        const body = await readBoundedText(response, 5 * 1024 * 1024);
         return JSON.parse(body);
       }
       const error = new Error(source + "_HTTP_" + response.status);
