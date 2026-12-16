@@ -81,27 +81,52 @@ jobs:
           api="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
           response_file="$(mktemp)"
           trap 'rm -f "$response_file"' EXIT
+          timestamp_epoch() {
+            local value="$1"
+            if [ -z "$value" ]; then
+              echo 0
+            else
+              date -u -d "$value" +%s 2>/dev/null || echo 0
+            fi
+          }
+
           for attempt in {1..30}; do
             http_code="$(curl --silent --show-error --connect-timeout 5 --max-time 20 \
               --output "$response_file" --write-out '%{http_code}' \
               "$api/api/system/ingestion" || true)"
-            if [ "$http_code" = "200" ] && jq -e '
-              .environment == "staging" and
-              .database == "atlas_staging" and
-              .schemaVersion == 6 and
-              .lastRun != null and
-              .counts.nodes > 0 and
-              .counts.edges > 0 and
-              ([.sources[] | select(.sourceKey == "usgs" and .ok == true)] | length) > 0 and
-              ([.sources[] | select(.sourceKey == "nasa-eonet" and .ok == true)] | length) > 0
-            ' "$response_file" >/dev/null; then
+            now_epoch="$(date -u +%s)"
+            last_run="$(jq -r '.lastRun.completedAt // empty' "$response_file" 2>/dev/null || true)"
+            usgs_checked="$(jq -r '[.sources[]? | select(.sourceKey == "usgs")][0].checkedAt // empty' "$response_file" 2>/dev/null || true)"
+            nasa_checked="$(jq -r '[.sources[]? | select(.sourceKey == "nasa-eonet")][0].checkedAt // empty' "$response_file" 2>/dev/null || true)"
+            last_run_epoch="$(timestamp_epoch "$last_run")"
+            usgs_epoch="$(timestamp_epoch "$usgs_checked")"
+            nasa_epoch="$(timestamp_epoch "$nasa_checked")"
+            fresh_after=$((now_epoch - 600))
+            echo "Ingestion record ages (seconds): run=$((now_epoch - last_run_epoch)) USGS=$((now_epoch - usgs_epoch)) NASA=$((now_epoch - nasa_epoch))"
+
+            if [ "$http_code" = "200" ] &&
+              [ "$last_run_epoch" -ge "$fresh_after" ] &&
+              [ "$usgs_epoch" -ge "$fresh_after" ] &&
+              [ "$nasa_epoch" -ge "$fresh_after" ] &&
+              jq -e '
+                .status == "operational" and
+                .environment == "staging" and
+                .database == "atlas_staging" and
+                .schemaVersion == 6 and
+                .lastRun.providers.usgs.status == "ingested" and
+                .lastRun.providers.nasaEonet.status == "ingested" and
+                .counts.nodes > 0 and
+                .counts.edges > 0 and
+                ([.sources[] | select(.sourceKey == "usgs" and .ok == true)] | length) > 0 and
+                ([.sources[] | select(.sourceKey == "nasa-eonet" and .ok == true)] | length) > 0
+              ' "$response_file" >/dev/null; then
               jq '{lastRun, counts, sources}' "$response_file"
-              echo "Verified both live providers persisted into isolated staging PostgreSQL."
+              echo "Verified fresh USGS and NASA ingestion records persisted into isolated staging PostgreSQL."
               exit 0
             fi
-            echo "Waiting for a completed ingestion run with both providers healthy (attempt $attempt/30)."
+            echo "Waiting for a fresh completed ingestion run with both providers healthy (attempt $attempt/30)."
             jq '{status, lastRun, counts, sources}' "$response_file" || cat "$response_file"
             sleep 15
           done
-          echo "Staging ingestion did not persist successful USGS and NASA source checks within 7.5 minutes." >&2
+          echo "Staging ingestion did not persist fresh successful USGS and NASA source checks within 7.5 minutes." >&2
           exit 1
