@@ -14,7 +14,8 @@ describe("ATLAS free-tier staging API", () => {
     assert.match(source, /login_role_inherit/);
     assert.match(source, /reader_role_inherit_option/);
     assert.match(source, /reader_role_set_option/);
-    assert.match(source, /role_name !== "atlas_api_reader"/);
+    assert.match(source, /identity\\.role_name === "atlas_api_reader"/);
+    assert.match(source, /Number\\(identity\\.schema_version\\) === LATEST_MIGRATION_VERSION/);
   });
 
   test("staging schema guard tracks the latest source migration", () => {
