@@ -251,11 +251,19 @@ async function databaseHealth(env: Env) {
              current_user AS role_name,
              current_database() AS database_name,
              (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
+             (SELECT m.inherit_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_inherit_option,
+             (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = rows[0];
     if (identity?.login_role !== "atlas_worker" ||
         identity?.login_role_inherit !== false ||
+        identity?.reader_role_inherit_option !== false ||
+        identity?.reader_role_set_option !== true ||
         identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
@@ -308,11 +316,19 @@ async function databaseGraph(env: Env, limit: number) {
              current_user AS role_name,
              current_database() AS database_name,
              (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
+             (SELECT m.inherit_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_inherit_option,
+             (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = identityRows[0];
     if (identity?.login_role !== "atlas_worker" ||
         identity?.login_role_inherit !== false ||
+        identity?.reader_role_inherit_option !== false ||
+        identity?.reader_role_set_option !== true ||
         identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
@@ -368,11 +384,19 @@ async function databaseIngestionStatus(env: Env) {
              current_user AS role_name,
              current_database() AS database_name,
              (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
+             (SELECT m.inherit_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_inherit_option,
+             (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = identityRows[0];
     if (identity?.login_role !== "atlas_worker" ||
         identity?.login_role_inherit !== false ||
+        identity?.reader_role_inherit_option !== false ||
+        identity?.reader_role_set_option !== true ||
         identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
