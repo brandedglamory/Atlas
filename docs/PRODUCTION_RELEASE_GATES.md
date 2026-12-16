@@ -86,6 +86,18 @@ The successful encrypted backup closes the upload/read-back gate only. It does n
 ### Application runtime role audit (2026-12-16)
 
 - Render application sessions use `atlas_api_runtime`, not `atlas_worker`. This role is LOGIN/INHERIT, has no SUPERUSER/CREATEDB/CREATEROLE/BYPASSRLS attributes, owns no public tables, and is not a member of `atlas_owner`.
-- `atlas_api_runtime` currently has broad CRUD grants across application tables. RLS is enabled on seven tenant tables, so row access depends on the app setting transaction-local `app.user_id` and `app.user_role` values. The runtime context was set successfully in a read-only check.
+- `atlas_api_runtime` currently has broad CRUD grants across application tables. RLS is enabled on seven tenant tables, so row access depends on the app setting transaction-local `atlas.user_id` and `atlas.user_role` values. The runtime context was set successfully in a read-only check.
 - The database has zero users and zero tenant rows in watchlists, agent_jobs, endpoint_monitors and integration_registrations. No synthetic records were created; end-to-end cross-tenant isolation remains unproven until real authenticated tenant data exists.
 - `atlas_owner` has BYPASSRLS and elevated database privileges; it must never be used as the app runtime login. A separate grant review is required for `atlas_api_runtime`, especially append-only audit_events/backup_runs and read-only schema_migrations/source_checks.
+
+
+## Post-merge staging verification — 2026-12-16 21:25 UTC
+
+- PR #117 merged successfully; main-branch staging API and ingestion deployments plus CI validation all passed.
+- At 21:20:32 UTC, USGS (218), NASA EONET (100) and GDACS (100) all reported successful persisted source checks. The audit row records 739 node and 736 edge upsert attempts. The graph contains 1,421 nodes and 1,526 edges, latest observation 21:20:32 UTC.
+- The live ingestion schedule remains every five minutes; the backup trigger remains daily at 02:00 UTC.
+- The encrypted B2 backup/read-back succeeded at 21:14:23 UTC (103,949 bytes). The independent restore drill remains pending; the existing restore-drill branch is empty but schema 6, and the restore script requires schema 7 plus an explicit object key.
+- RLS is enabled on seven tables, but the database has zero users/tenant rows. The Render app uses atlas_api_runtime, which has no BYPASSRLS but broad CRUD and broad default privileges. The proposed app-runtime and Worker ACL scripts in PR #113 are not applied.
+- No owner account, legal operator/Information Officer details, POPIA approval, verified email sender, custom domain, alert routing, or independent security review is complete.
+
+This confirms staging data ingestion and encrypted backup read-back, not production readiness. Restore, tenant isolation with real users, least privilege, authentication, compliance and operations remain release blockers.
