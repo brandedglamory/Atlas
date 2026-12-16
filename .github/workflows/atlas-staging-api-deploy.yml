@@ -2,7 +2,7 @@ name: ATLAS staging API deployment
 
 on:
   push:
-    branches: [main]
+    branches: [main, atlas/tigris-staging-storage-2026-12-14]
     paths:
       - "cloudflare/atlas-api-staging.ts"
       - "cloudflare/gdacs-rss.ts"
