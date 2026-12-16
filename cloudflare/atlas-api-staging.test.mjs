@@ -254,7 +254,7 @@ describe("ATLAS free-tier staging API", () => {
   });
 
 
-  test("provider requests reject cross-origin redirects after following", async () => {
+  test("provider requests reject cross-origin redirects before following", async () => {
     let redirectMode;
     globalThis.fetch = async (_url, init) => {
       redirectMode = init.redirect;
@@ -267,7 +267,7 @@ describe("ATLAS free-tier staging API", () => {
       };
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
-    assert.equal(redirectMode, "follow");
+    assert.equal(redirectMode, "error");
     assert.equal(response.status, 503);
     assert.equal((await response.json()).reason, "upstream_redirect_rejected");
   });

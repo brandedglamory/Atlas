@@ -36,7 +36,7 @@ async function getJson(url: string, source: string): Promise<any> {
       const requestedOrigin = new URL(url).origin;
       const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
-        redirect: "follow",
+        redirect: "error",
         signal: AbortSignal.timeout(timeoutMs)
       };
       if (isGdelt) init.cf = { cacheTtl: 300, cacheEverything: true };
@@ -75,7 +75,7 @@ async function getText(url: string, source: string): Promise<string> {
       "user-agent": "ATLAS-Global-Intelligence/1.0",
       accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8"
     },
-    redirect: "follow",
+    redirect: "error",
     signal: AbortSignal.timeout(5000)
   };
   init.cf = { cacheTtl: 300, cacheEverything: true };
@@ -97,7 +97,7 @@ async function getPublisherRss(url: string, provider: string, allowedHosts: stri
       "user-agent": "ATLAS-Global-Intelligence/1.0",
       accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8"
     },
-    redirect: "follow",
+    redirect: "error",
     signal: AbortSignal.timeout(8000)
   };
   init.cf = { cacheTtl: 300, cacheEverything: true };
