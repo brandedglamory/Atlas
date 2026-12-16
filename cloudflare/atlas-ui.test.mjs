@@ -32,6 +32,12 @@ test("dashboard requires fresh GDACS coverage while preserving NASA degraded sta
   assert.match(app, /nasaCheck\?\.ok===true/);
 });
 
+test("dashboard identifies Google News RSS as a separate GDELT fallback", () => {
+  assert.match(app, /newsProvider=data\.news\?\.provider\|\|"GDELT"/);
+  assert.match(app, /newsProvider==="Google News RSS"\?"RSS FALLBACK"/);
+  assert.match(app, /Google News RSS unavailable/);
+});
+
 test("dashboard labels and maps GDACS natural-event fallback records", () => {
   assert.match(app, /eventProvider=data\.events\?\.provider\|\|"NASA EONET"/);
   assert.match(app, /item\.coordinates&&Number\.isFinite/);
