@@ -70,7 +70,7 @@ jobs:
           grep -qi "referrer-policy: no-referrer" /tmp/atlas-api-health.headers
           graph_response="$(curl --connect-timeout 5 --max-time 30 --silent --show-error "$base/api/knowledge/graph?limit=1" || true)"
           echo "$graph_response" | jq '{status, source, reason, errorCode, itemsCount: (.items | length), edgesCount: (.edges | length)}'
-          echo "$graph_response" | jq -e '.status == "operational" and .source == "ATLAS staging PostgreSQL" and (.items | type == "array") and ((.items | length) == 0 or (.items[0].properties | type == "object"))'
+          echo "$graph_response" | jq -e '.status == "operational" and .source == "ATLAS staging PostgreSQL" and (.items | type == "array") and (.edges | type == "array") and ((.items | length) == 0 or ((.items[0].id | type) == "string" and (.items[0].label | type) == "string"))'
           response_file="$(mktemp)"
           headers_file="$(mktemp)"
           trap 'rm -f "$response_file" "$headers_file"' EXIT
