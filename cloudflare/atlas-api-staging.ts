@@ -245,13 +245,26 @@ async function databaseHealth(env: Env) {
     connection: { application_name: "ATLAS staging API" }
   });
   try {
+    await sql`SET ROLE atlas_api_reader`;
     const rows = await sql`
-      SELECT current_user AS role_name,
+      SELECT session_user AS login_role,
+             current_user AS role_name,
              current_database() AS database_name,
+             (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
+             (SELECT m.inherit_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_inherit_option,
+             (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = rows[0];
-    if (identity?.role_name !== "atlas_worker" ||
+    if (identity?.login_role !== "atlas_worker" ||
+        identity?.login_role_inherit !== false ||
+        identity?.reader_role_inherit_option !== false ||
+        identity?.reader_role_set_option !== true ||
+        identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
       return json({ status: "unavailable", component: "database", reason: "staging_identity_or_schema_check_failed" }, 503);
@@ -297,13 +310,26 @@ async function databaseGraph(env: Env, limit: number) {
     connection: { application_name: "ATLAS staging knowledge graph" }
   });
   try {
+    await sql`SET ROLE atlas_api_reader`;
     const identityRows = await sql`
-      SELECT current_user AS role_name,
+      SELECT session_user AS login_role,
+             current_user AS role_name,
              current_database() AS database_name,
+             (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
+             (SELECT m.inherit_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_inherit_option,
+             (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = identityRows[0];
-    if (identity?.role_name !== "atlas_worker" ||
+    if (identity?.login_role !== "atlas_worker" ||
+        identity?.login_role_inherit !== false ||
+        identity?.reader_role_inherit_option !== false ||
+        identity?.reader_role_set_option !== true ||
+        identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
       return json({ status: "unavailable", component: "knowledge_graph", reason: "staging_identity_or_schema_check_failed" }, 503);
@@ -352,13 +378,26 @@ async function databaseIngestionStatus(env: Env) {
     connection: { application_name: "ATLAS staging ingestion status" }
   });
   try {
+    await sql`SET ROLE atlas_api_reader`;
     const identityRows = await sql`
-      SELECT current_user AS role_name,
+      SELECT session_user AS login_role,
+             current_user AS role_name,
              current_database() AS database_name,
+             (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
+             (SELECT m.inherit_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_inherit_option,
+             (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+               WHERE r.rolname = 'atlas_api_reader'
+                 AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = identityRows[0];
-    if (identity?.role_name !== "atlas_worker" ||
+    if (identity?.login_role !== "atlas_worker" ||
+        identity?.login_role_inherit !== false ||
+        identity?.reader_role_inherit_option !== false ||
+        identity?.reader_role_set_option !== true ||
+        identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
       return json({ status: "unavailable", component: "ingestion_status", reason: "staging_identity_or_schema_check_failed" }, 503);
@@ -560,6 +599,14 @@ export default {
     const response = await handleRequest(request, env);
     const headers = new Headers(response.headers);
     headers.set("x-request-id", crypto.randomUUID());
+    headers.set("x-content-type-options", "nosniff");
+    headers.set("referrer-policy", "no-referrer");
+    headers.set("x-frame-options", "DENY");
+    headers.set("x-robots-tag", "noindex, nofollow");
+    headers.set("permissions-policy", "geolocation=(), camera=(), microphone=()");
+    headers.set("strict-transport-security", "max-age=31536000");
+    headers.set("cross-origin-opener-policy", "same-origin");
+    headers.set("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
     if (request.method === "HEAD") {
       return new Response(null, { status: response.status, headers });
     }
