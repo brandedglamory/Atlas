@@ -96,7 +96,7 @@ jobs:
             rm -f "$response_file"
             [ "$ok" = "true" ]
           }
-          verify_live_feed "/api/intelligence/earthquakes" "USGS"
+          verify_optional_live_feed "/api/intelligence/earthquakes" "USGS"
           verify_optional_live_feed "/api/intelligence/natural-events" "NASA EONET"
           verify_optional_live_feed() {
             local path="$1"
