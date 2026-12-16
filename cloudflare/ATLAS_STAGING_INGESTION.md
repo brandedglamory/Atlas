@@ -6,15 +6,16 @@ This is a separate Worker. It does not reuse the production monitor worker or it
 
 - Authenticated `POST /run` is available for deliberate manual runs; the deployed Worker also runs on a five-minute Cloudflare Cron Trigger.
 - Scheduled runs do not require or expose the bearer token; public manual POST requests still require the `ATLAS_INGEST_TOKEN` secret.
-- Fetches live USGS earthquakes and NASA EONET open natural events.
+- Fetches live USGS earthquakes, NASA EONET open natural events and the official GDACS 24-hour disaster RSS feed.
+- GDACS provides independently attributed natural-disaster coverage when NASA EONET is rate-limited; NASA remains separately recorded and is never relabelled as GDACS.
 - Validates provider response shapes and record identity before writes.
 - Uses stable IDs and PostgreSQL upserts, so repeated runs update existing records rather than duplicate them.
 - Preserves provider URLs, provider event timestamps, categories and coordinates.
 - Does not delete old graph data.
-- If one source is unavailable, the other may still be ingested and the response reports partial status. If both fail, no database writes are attempted.
+- If a provider is unavailable, the other live providers may still be ingested and the response records each provider independently. If all providers fail, no database writes are attempted.
 - HTTP 429 responses are recorded as provider-degraded without immediate retries; transient 5xx responses receive bounded retries. This avoids amplifying provider rate limits.
 - A database transaction wraps each run; an identity or write failure rolls back the run.
-- Successful or partial runs append one `audit_events` record and one `source_checks` record per provider in the same transaction as graph upserts. The audit records include request ID, provider outcomes and accepted/rejected counts, but never the bearer token.
+- Successful or partial runs append one `audit_events` record and one `source_checks` record per provider (USGS, NASA EONET and GDACS) in the same transaction as graph upserts. The audit records include request ID, provider outcomes and accepted/rejected counts, but never the bearer token.
 - No production connection, data, secret or binding is referenced.
 
 ## Staging database permissions
@@ -35,7 +36,7 @@ Before deployment, configure a random token of at least 32 characters as the Wor
 
 ```sh
 bun install --frozen-lockfile
-bun test cloudflare/atlas-staging-ingest.test.mjs
+bun test cloudflare/atlas-staging-ingest.test.mjs cloudflare/gdacs-rss.test.mjs
 bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-staging-ingest.jsonc
 bunx wrangler@4 secret put ATLAS_INGEST_TOKEN --config cloudflare/wrangler.atlas-staging-ingest.jsonc
 ```
@@ -46,4 +47,4 @@ The `/run` endpoint is not usable until the secret is configured. Keep the token
 
 `POST https://atlas-staging-ingest.<account-subdomain>.workers.dev/run`
 
-The deployed schedule is `*/5 * * * *` (every five minutes). Verify the latest `audit_events` row and provider-specific `source_checks` before treating ingestion as healthy.
+The deployed schedule is `*/5 * * * *` (every five minutes). The staging deployment gate requires fresh successful USGS and GDACS ingestion plus a recent NASA status; NASA unavailability is surfaced as a warning and the dashboard remains DEGRADED. Verify the latest `audit_events` row and provider-specific `source_checks` before treating provider coverage as healthy.
