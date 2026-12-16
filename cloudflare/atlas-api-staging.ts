@@ -250,10 +250,12 @@ async function databaseHealth(env: Env) {
       SELECT session_user AS login_role,
              current_user AS role_name,
              current_database() AS database_name,
+             (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = rows[0];
     if (identity?.login_role !== "atlas_worker" ||
+        identity?.login_role_inherit !== false ||
         identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
@@ -305,10 +307,12 @@ async function databaseGraph(env: Env, limit: number) {
       SELECT session_user AS login_role,
              current_user AS role_name,
              current_database() AS database_name,
+             (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = identityRows[0];
     if (identity?.login_role !== "atlas_worker" ||
+        identity?.login_role_inherit !== false ||
         identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
@@ -363,10 +367,12 @@ async function databaseIngestionStatus(env: Env) {
       SELECT session_user AS login_role,
              current_user AS role_name,
              current_database() AS database_name,
+             (SELECT rolinherit FROM pg_roles WHERE rolname = session_user) AS login_role_inherit,
              COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
     `;
     const identity = identityRows[0];
     if (identity?.login_role !== "atlas_worker" ||
+        identity?.login_role_inherit !== false ||
         identity?.role_name !== "atlas_api_reader" ||
         identity?.database_name !== "atlas_staging" ||
         identity?.schema_version !== LATEST_MIGRATION_VERSION) {
