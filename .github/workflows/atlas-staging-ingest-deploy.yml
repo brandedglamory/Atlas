@@ -75,7 +75,7 @@ jobs:
           test "$status" = "405" || { echo "Expected GET /run to return 405; received $status."; exit 1; }
           echo "The Worker retains its existing authentication secret and runs its isolated ingestion on the configured five-minute cron."
 
-      - name: Verify scheduled ingestion persists both live providers
+      - name: Verify fresh staging ingestion and explicit provider status
         shell: bash
         run: |
           api="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
@@ -114,19 +114,23 @@ jobs:
                 .database == "atlas_staging" and
                 .schemaVersion == 6 and
                 .lastRun.providers.usgs.status == "ingested" and
-                .lastRun.providers.nasaEonet.status == "ingested" and
+                (.lastRun.providers.nasaEonet.status == "ingested" or .lastRun.providers.nasaEonet.status == "unavailable") and
                 .counts.nodes > 0 and
                 .counts.edges > 0 and
                 ([.sources[] | select(.sourceKey == "usgs" and .ok == true)] | length) > 0 and
-                ([.sources[] | select(.sourceKey == "nasa-eonet" and .ok == true)] | length) > 0
+                ([.sources[] | select(.sourceKey == "nasa-eonet")] | length) > 0
               ' "$response_file" >/dev/null; then
               jq '{lastRun, counts, sources}' "$response_file"
-              echo "Verified fresh USGS and NASA ingestion records persisted into isolated staging PostgreSQL."
+              if jq -e '.lastRun.providers.nasaEonet.status == "unavailable"' "$response_file" >/dev/null; then
+                echo "::warning::NASA EONET is unavailable or rate-limited. Fresh USGS ingestion and audit persistence are verified; the dashboard must remain DEGRADED."
+              else
+                echo "Verified fresh USGS and NASA ingestion records persisted into isolated staging PostgreSQL."
+              fi
               exit 0
             fi
             echo "Waiting for a fresh completed ingestion run with both providers healthy (attempt $attempt/30)."
             jq '{status, lastRun, counts, sources}' "$response_file" || cat "$response_file"
             sleep 15
           done
-          echo "Staging ingestion did not persist fresh successful USGS and NASA source checks within 7.5 minutes." >&2
+          echo "Staging ingestion did not persist a fresh successful USGS run and a recent NASA provider status within 7.5 minutes." >&2
           exit 1
