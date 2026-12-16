@@ -12,17 +12,10 @@ let sql;
 let s3;
 let phase = "target_validation";
 function safeRestoreDiagnostic(error) {
-  const rawMessage = String(error?.message || "");
-  const message = rawMessage
-    .replace(/postgres(?:ql)?:\/\/[^@\s]+@/gi, "postgres://[REDACTED]@")
-    .replace(/Bearer\s+[^\s]+/gi, "Bearer [REDACTED]")
-    .replace(/(authorization|accesskeyid|secretaccesskey|password|token|x-amz-signature|x-amz-credential)\s*[:=]\s*[^,\s]+/gi, "$1=[REDACTED]")
-    .slice(0, 180);
   const status = Number(error?.$metadata?.httpStatusCode);
   return {
     code: safeBackupErrorCode(error),
     name: String(error?.name || "Error").slice(0, 80),
-    message,
     providerCode: String(error?.Code || error?.code || "").slice(0, 80),
     httpStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
     requestId: String(error?.$metadata?.requestId || "").slice(0, 80),
