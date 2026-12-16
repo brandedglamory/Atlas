@@ -39,7 +39,7 @@ async function getJson(url: string, source: string): Promise<any> {
         if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
           throw new Error(source + "_INVALID_CONTENT_TYPE");
         }
-        const body = await readBoundedText(response, 5 * 1024 * 1024);
+        const body = await readBoundedText(response, 1024 * 1024);
         return JSON.parse(body);
       }
       const error = new Error(source + "_HTTP_" + response.status);
