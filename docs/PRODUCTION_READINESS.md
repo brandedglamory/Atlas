@@ -333,25 +333,45 @@ This update supersedes the earlier ACL and restore-target status above.
 ### Live ingestion and database access
 
 - Main-branch staging API and ingestion Workers are deployed. The GDACS-enabled ingestion schedule is every five minutes. USGS, NASA EONET and GDACS all persisted OK checks at 21:30:34 UTC after the database ACL changes. The graph currently contains 1,421 nodes and 1,526 edges.
-- Both reviewed ACL scripts from PR #113 have now been applied to the isolated staging parent, after first applying and testing them on the disposable validation branch. The live catalog confirms \`atlas_api_reader\` and \`atlas_ingest_writer\` are NOLOGIN; \`atlas_worker\` is LOGIN/NOINHERIT; \`atlas_api_runtime\` retains only required graph upsert, evidence append and metadata read privileges; default table privileges for the app runtime are SELECT-only. The API Worker successfully SET ROLE to \`atlas_api_reader\` after the change, and ingestion continued successfully.
-- The Neon-managed \`authenticated\` role still has broad DML grants and is a member role for \`authenticator\`/\`neon_service\`. Its Data API exposure is not yet confirmed; review before launch. Do not claim every database role is least-privileged.
-- The Render app role is \`atlas_api_runtime\`, no BYPASSRLS and no table ownership. RLS uses transaction-local \`atlas.user_id\` and \`atlas.user_role\`. The staging database still has zero users and zero tenant rows, so real cross-tenant isolation remains unproven.
+- Both reviewed ACL scripts from PR #113 have now been applied to the isolated staging parent, after first applying and testing them on the disposable validation branch. The live catalog confirms `atlas_api_reader` and `atlas_ingest_writer` are NOLOGIN; `atlas_worker` is LOGIN/NOINHERIT; `atlas_api_runtime` retains only required graph upsert, evidence append and metadata read privileges; default table privileges for the app runtime are SELECT-only. The API Worker successfully SET ROLE to `atlas_api_reader` after the change, and ingestion continued successfully.
+- The Neon-managed non-login `authenticated` role retains broad DML grants and membership for `authenticator`/`neon_service`, but the Neon Data API was confirmed active and then disabled on the staging parent only. The repository has no Data API client references and pg_stat_activity showed no authenticator/authenticated sessions. The role was not modified; production Data API configuration was not inspected or changed.
+- The Render app role is `atlas_api_runtime`, no BYPASSRLS and no table ownership. RLS uses transaction-local `atlas.user_id` and `atlas.user_role`. The staging database still has zero users and zero tenant rows, so real cross-tenant isolation remains unproven.
 
 ### Restore drill preparation and trigger status
 
-- A new empty database \`atlas_staging_restore_drill\` was created on the separate \`ATLAS staging restore drill 2026-12-15\` branch. It is at schema version 7; all restore tables are empty. The existing \`atlas_staging\` database on that branch is not empty and must not be used as the restore target.
-- The non-BYPASSRLS \`atlas_restore_runner\` role has read/write and sequence privileges scoped to the new restore database. It successfully connected, read schema version 7, and acquired the table locks required by the restore script.
-- Render staging environment is configured with the new target URL/allowed host, the verified B2 object key, and the script's exact \`RESTORE_TO_DISPOSABLE_STAGING\` confirmation. \`ATLAS_RESTORE_TESTED\` is not set.
-- The authenticated staging restore route is deployed in Render commit \`1397605fb6117a81ff8ad349aa9053d020e11e26\` and is gated by staging environment, an explicit enable flag, constant-time bearer authentication, exact restore confirmation and required target/object configuration. It has not been triggered.
-- The Render \`ATLAS_BACKUP_TRIGGER_SECRET\` was rotated. The Cloudflare backup-trigger Worker still has its previous secret binding; the connector blocked the secret write. To prevent a scheduled failure, its cron schedule is temporarily paused (empty). The next restore trigger and the daily backup schedule must remain paused until the Cloudflare secret binding is synchronized with the Render value.
-- The B2 backup/read-back remains verified: object \`atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc\`, 103,949 bytes, AES-256-GCM client encryption and B2 server-side AES256. This is not yet an independent restore.
+- A new empty database `atlas_staging_restore_drill` was created on the separate `ATLAS staging restore drill 2026-12-15` branch. It is at schema version 7; all restore tables are empty. The existing `atlas_staging` database on that branch is not empty and must not be used as the restore target.
+- The non-BYPASSRLS `atlas_restore_runner` role has read/write and sequence privileges scoped to the new restore database. It successfully connected, read schema version 7, and acquired the table locks required by the restore script.
+- Render staging environment is configured with the new target URL/allowed host, the verified B2 object key, and the script's exact `RESTORE_TO_DISPOSABLE_STAGING` confirmation. `ATLAS_RESTORE_TESTED` is not set.
+- The authenticated staging restore route is deployed in Render commit `1397605fb6117a81ff8ad349aa9053d020e11e26` and is gated by staging environment, an explicit enable flag, constant-time bearer authentication, exact restore confirmation and required target/object configuration. It has not been triggered.
+- The Render `ATLAS_BACKUP_TRIGGER_SECRET` was rotated. The Cloudflare backup-trigger Worker still has its previous secret binding; the connector blocked the secret write. To prevent a scheduled failure, its cron schedule is temporarily paused (empty). The next restore trigger and the daily backup schedule must remain paused until the Cloudflare secret binding is synchronized with the Render value.
+- The B2 backup/read-back remains verified: object `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes, AES-256-GCM client encryption and B2 server-side AES256. This is not yet an independent restore.
 
 ### Remaining release blockers
 
-1. Synchronize the Cloudflare Worker secret binding with the Render staging secret; then run the restore route once, verify restored row counts/checksums, mark \`ATLAS_RESTORE_TESTED=true\`, disable the temporary route, and restore daily 02:00 UTC backup scheduling.
-2. Review the Neon \`authenticated\`/\`authenticator\` roles and confirm Data API exposure/RLS behavior.
+1. Synchronize the Cloudflare Worker secret binding with the Render staging secret; then run the restore route once, verify restored row counts/checksums, mark `ATLAS_RESTORE_TESTED=true`, disable the temporary route, and restore daily 02:00 UTC backup scheduling.
+2. Review the Neon `authenticated`/`authenticator` roles and confirm Data API exposure/RLS behavior.
 3. Provision a real owner/admin account and complete email verification delivery/recovery tests.
 4. Complete South African operator details, Information Officer, POPIA/privacy and legal review.
 5. Complete SSRF/DNS-pinning and request-size runtime tests, custom domain/TLS, alert routing, incident response, RTO/RPO and independent security review.
 
 ATLAS remains pre-production. The ingestion and database worker/app ACL gates are now verified on staging; independent restore and the paused backup trigger remain immediate operational blockers.
+
+
+## Final staging operational update — 2026-12-16 21:50 UTC
+
+- The API Worker now performs each read through a read-only database transaction and uses `SET LOCAL ROLE atlas_api_reader` inside that transaction. This is required with Hyperdrive connection pooling; the previous standalone role switch did not reliably persist between pooled queries.
+- The staging API Worker redeployed successfully. Its live verification passed `/healthz`, the database identity/schema check (schema 7, login `atlas_worker`, active role `atlas_api_reader`), knowledge graph retrieval and ingestion-status retrieval. The API health response now exposes the non-secret role identity fields required by the deployment check.
+- The staging API and ingestion Workers now use `redirect: "error"` for external provider fetches, retaining response-origin checks as defense in depth. The ingestion Worker deployment succeeded; all three sources remain healthy.
+- The live staging parent has 1,453 knowledge nodes and 1,559 edges. The last recorded successful source checks were USGS, NASA EONET and GDACS at 21:30:34 UTC.
+- The Neon Data API was confirmed active on the staging parent and then disabled. No repository Data API client references or active authenticator/authenticated sessions were found. The Neon-managed roles remain unchanged; production Data API settings were not inspected or changed.
+- The Render restore endpoint is deployed but has not been triggered. The empty schema-7 restore database and scoped restore role are ready; the B2 object is verified, but independent restore verification is still outstanding.
+- The Render trigger secret was rotated, while the Cloudflare Worker secret binding remains on its previous value. The backup-trigger cron is intentionally paused (empty schedule) until the secret is synchronized. The last successful B2 backup remains available, but automated daily backups are not currently scheduled.
+
+### Immediate next actions
+
+1. Synchronize the Cloudflare `ATLAS_BACKUP_TRIGGER_SECRET` binding with the Render staging value; keep the cron paused until verified.
+2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and set `ATLAS_RESTORE_TESTED=true`.
+3. Disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
+4. Keep the separate Neon Data API review for production, real authenticated tenant isolation, owner/admin account provisioning, email verification, South African POPIA/legal review, custom domain/TLS, alerting and independent security review as open launch gates.
+
+ATLAS remains pre-production. The staging API/ingestion and role hardening checks are now green; the independent restore and reactivation of scheduled backups remain immediate blockers.
