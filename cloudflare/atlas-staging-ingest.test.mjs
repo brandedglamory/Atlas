@@ -116,6 +116,12 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.ok(!source.includes("await putEdge("));
   });
 
+  test("ingestion transaction returns the defined upsert counters", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.ok(source.includes("return upsertAttempts;"));
+    assert.doesNotMatch(source, /return \{ nodes, edges \};/);
+  });
+
   test("scheduled ingestion logs structured success and failure summaries", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.ok(source.includes("ATLAS_INGEST_SCHEDULED_SUCCESS"));
