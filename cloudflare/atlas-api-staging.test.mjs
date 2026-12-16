@@ -10,6 +10,8 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal((source.match(/SET ROLE atlas_api_reader/g) || []).length, 3);
     assert.match(source, /session_user AS login_role/);
     assert.match(source, /login_role_inherit/);
+    assert.match(source, /reader_role_inherit_option/);
+    assert.match(source, /reader_role_set_option/);
     assert.match(source, /role_name !== "atlas_api_reader"/);
   });
 
