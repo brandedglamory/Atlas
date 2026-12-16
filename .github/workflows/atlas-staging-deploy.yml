@@ -85,43 +85,50 @@ jobs:
           set -euo pipefail
           response_file="$(mktemp)"
           trap 'rm -f "$response_file"' EXIT
-          http_code="$(curl --silent --show-error \
-            --connect-timeout 10 --max-time 45 \
-            --output "$response_file" --write-out '%{http_code}' \
-            --header "Authorization: Bearer ${ATLAS_STAGING_CHECK_TOKEN}" \
-            --header "Accept: application/json" \
-            https://atlas-staging.brandedglamory-atlas.workers.dev/_internal/staging/db-isolation)"
-          if [ "$http_code" != "200" ]; then
-            echo "Staging isolation endpoint returned HTTP $http_code" >&2
-            jq '{status, environment, error, identity, checks, roleAttributes, readerRoleAttributes, readerPrivileges, membershipRoleNames, roleMemberships, connectableDatabases, currentDatabase}' "$response_file" || true
+          isolation_ok=false
+          for attempt in {1..12}; do
+            http_code="$(curl -q --silent --show-error --connect-timeout 10 --max-time 45 \
+              --output "$response_file" --write-out '%{http_code}' \
+              --header "Authorization: Bearer ${ATLAS_STAGING_CHECK_TOKEN}" \
+              --header "Accept: application/json" \
+              https://atlas-staging.brandedglamory-atlas.workers.dev/_internal/staging/db-isolation || true)"
+            if [ "$http_code" = "200" ] && jq -e '
+              .status == "PASS" and
+              .environment == "staging" and
+              .identity.loginUser == "atlas_worker" and
+              .identity.currentUser == "atlas_api_reader" and
+              .identity.currentDatabase == "atlas_staging" and
+              .roleAttributes.rolsuper == false and
+              .roleAttributes.rolcreaterole == false and
+              .roleAttributes.rolcreatedb == false and
+              .roleAttributes.rolbypassrls == false and
+              .roleAttributes.rolinherit == false and
+              .checks.expectedReadOnlyRoleMembership == true and
+              .checks.leastPrivilegeLoginRoleAttributes == true and
+              .checks.readerRoleCannotLogin == true and
+              .checks.readerRoleIsSelectOnly == true and
+              .readerRoleAttributes.rolcanlogin == false and
+              .readerRoleAttributes.rolsuper == false and
+              .readerRoleAttributes.rolcreaterole == false and
+              .readerRoleAttributes.rolcreatedb == false and
+              .readerRoleAttributes.rolbypassrls == false and
+              (.membershipRoleNames == ["atlas_api_reader"]) and
+              (.roleMemberships == [{"roleName":"atlas_api_reader","inheritOption":false,"setOption":true}]) and
+              (.connectableDatabases == ["atlas_staging"]) and
+              .currentDatabase == "atlas_staging" and
+              .writeTestPerformed == false and
+              ([.checks[]] | all)
+            ' "$response_file" >/dev/null; then
+              isolation_ok=true
+              break
+            fi
+            echo "Staging isolation attempt $attempt/12 returned HTTP $http_code; waiting for edge propagation or role check completion." >&2
+            jq '{status, environment, error, identity, checks, roleAttributes, readerRoleAttributes, membershipRoleNames, roleMemberships, connectableDatabases, currentDatabase}' "$response_file" >&2 || cat "$response_file" >&2
+            sleep 5
+          done
+          if [ "$isolation_ok" != "true" ]; then
+            echo "ATLAS staging database isolation did not pass after 12 attempts." >&2
             exit 1
           fi
           jq '{status, environment, checkedAt, identity, checks, roleAttributes, readerRoleAttributes, readerPrivileges, membershipRoleNames, roleMemberships, connectableDatabases, currentDatabase, writeTestPerformed}' "$response_file"
-          jq -e '
-            .status == "PASS" and
-            .environment == "staging" and
-            .identity.loginUser == "atlas_worker" and
-            .identity.currentUser == "atlas_api_reader" and
-            .identity.currentDatabase == "atlas_staging" and
-            .roleAttributes.rolsuper == false and
-            .roleAttributes.rolcreaterole == false and
-            .roleAttributes.rolcreatedb == false and
-            .roleAttributes.rolbypassrls == false and
-            .roleAttributes.rolinherit == false and
-            .checks.expectedReadOnlyRoleMembership == true and
-            .checks.leastPrivilegeLoginRoleAttributes == true and
-            .checks.readerRoleCannotLogin == true and
-            .checks.readerRoleIsSelectOnly == true and
-            .readerRoleAttributes.rolcanlogin == false and
-            .readerRoleAttributes.rolsuper == false and
-            .readerRoleAttributes.rolcreaterole == false and
-            .readerRoleAttributes.rolcreatedb == false and
-            .readerRoleAttributes.rolbypassrls == false and
-            (.membershipRoleNames == ["atlas_api_reader"]) and
-            (.roleMemberships == [{"roleName":"atlas_api_reader","inheritOption":false,"setOption":true}]) and
-            (.connectableDatabases == ["atlas_staging"]) and
-            .currentDatabase == "atlas_staging" and
-            .writeTestPerformed == false and
-            ([.checks[]] | all)
-          ' "$response_file" >/dev/null
           echo "ATLAS staging database isolation: PASS"
