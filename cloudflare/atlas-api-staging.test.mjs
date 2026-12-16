@@ -87,6 +87,20 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(body.upstreamStatus, 503);
   });
 
+  test("upstream 429 is reported as degraded without immediate retries", async () => {
+    let attempts = 0;
+    globalThis.fetch = async () => {
+      attempts += 1;
+      return new Response("rate limited", { status: 429 });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(attempts, 1);
+    assert.equal(body.status, "unavailable");
+    assert.equal(body.upstreamStatus, 429);
+  });
+
   test("upstream failures are reported as unavailable, never as empty success", async () => {
     globalThis.fetch = async () => new Response("unavailable", { status: 503 });
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
