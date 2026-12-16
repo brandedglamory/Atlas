@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 
 describe("ATLAS isolated staging ingestion worker", () => {
   test("staging schema guard tracks the latest source migration", () => {
-    assert.equal(LATEST_MIGRATION_VERSION, 6);
+    assert.equal(LATEST_MIGRATION_VERSION, 7);
   });
 
   test("live provider JSON is read with a five-megabyte response cap", async () => {
