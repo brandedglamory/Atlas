@@ -8,27 +8,51 @@
  */
 const NEON_SYSTEM_DATABASES = new Set(["postgres", "template1"]);
 
-export function evaluateStagingIsolation({ identity, roleAttributes = {}, memberships, connectableDatabases }) {
+export function evaluateStagingIsolation({
+  identity,
+  roleAttributes = {},
+  readerRoleAttributes = {},
+  readerPrivileges = {},
+  memberships,
+  connectableDatabases
+}) {
   const inheritedRoles = [...new Set(memberships)]
     .filter((name) => name && name !== identity.currentUser)
     .sort();
   const databases = [...new Set(connectableDatabases)]
     .filter((name) => !NEON_SYSTEM_DATABASES.has(name))
     .sort();
-  const identityMatches = Boolean(identity.currentUser && identity.currentDatabase);
-  const noInheritedRoles = inheritedRoles.length === 0;
+  const identityMatches = identity.currentUser === "atlas_worker" && Boolean(identity.currentDatabase);
+  const expectedReaderMembership = inheritedRoles.length === 1 && inheritedRoles[0] === "atlas_api_reader";
   const roleFlags = ["rolsuper", "rolcreaterole", "rolcreatedb", "rolbypassrls"];
-  const leastPrivilegeRole = Boolean(roleAttributes)
+  const leastPrivilegeLoginRole = Boolean(roleAttributes)
     && roleFlags.every((flag) => roleAttributes[flag] === false);
+  const readerRoleCannotLogin = readerRoleAttributes.rolcanlogin === false
+    && roleFlags.every((flag) => readerRoleAttributes[flag] === false);
+  const readerSelects = [
+    "knowledge_nodes_select", "knowledge_edges_select", "source_checks_select",
+    "audit_events_select", "schema_migrations_select"
+  ];
+  const readerWrites = [
+    "knowledge_nodes_insert", "knowledge_nodes_update", "knowledge_nodes_delete",
+    "knowledge_edges_insert", "knowledge_edges_update", "knowledge_edges_delete",
+    "source_checks_insert", "source_checks_update", "source_checks_delete",
+    "audit_events_insert", "audit_events_update", "audit_events_delete"
+  ];
+  const readerRoleIsSelectOnly = readerSelects.every((key) => readerPrivileges[key] === true)
+    && readerWrites.every((key) => readerPrivileges[key] === false);
   const exactlyOneDatabase = databases.length === 1;
   const currentDatabaseOnly = exactlyOneDatabase && databases[0] === identity.currentDatabase;
 
   return {
-    passed: identityMatches && noInheritedRoles && leastPrivilegeRole && currentDatabaseOnly,
+    passed: identityMatches && expectedReaderMembership && leastPrivilegeLoginRole
+      && readerRoleCannotLogin && readerRoleIsSelectOnly && currentDatabaseOnly,
     checks: {
       identityAvailable: identityMatches,
-      noInheritedRoleMemberships: noInheritedRoles,
-      leastPrivilegeRoleAttributes: leastPrivilegeRole,
+      expectedReadOnlyRoleMembership: expectedReaderMembership,
+      leastPrivilegeLoginRoleAttributes: leastPrivilegeLoginRole,
+      readerRoleCannotLogin,
+      readerRoleIsSelectOnly,
       exactlyOneConnectableApplicationDatabase: exactlyOneDatabase,
       currentDatabaseIsOnlyConnectableApplicationDatabase: currentDatabaseOnly,
     },
