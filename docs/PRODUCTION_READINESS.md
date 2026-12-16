@@ -324,3 +324,38 @@ This update supersedes the 21:15 ingestion/Worker drift observations above.
 - Email verification sender configuration and end-to-end delivery are not verified. Endpoint-monitor SSRF/DNS-pinning and request-body limits still require runtime tests. Alert routing, incident response, independent security review and RTO/RPO validation remain open.
 
 ATLAS is still pre-production. The main staging Workers and real-source ingestion are now healthy, and the encrypted backup upload/read-back gate is closed. Independent restore, complete least privilege, tenant-data isolation, authentication, legal/compliance and operational release gates remain open.
+
+
+## Latest verified staging state — 2026-12-16 21:42 UTC
+
+This section supersedes earlier role, deployment and backup status notes above.
+
+### Database and role boundary
+
+- Schema migration 7 is applied to the isolated Neon project `ATLAS-staging-isolated`; seven tenant tables have RLS enabled with nine expected policies.
+- PR #119 merged. Its role-boundary SQL was first tested on a disposable Neon branch, then applied to the isolated staging parent and verified there.
+- `atlas_worker` is LOGIN/NOINHERIT, has no elevated role flags, and has exactly one membership: `atlas_api_reader` with INHERIT FALSE and SET TRUE. A live `SET ROLE atlas_api_reader` test returned login role `atlas_worker`, active role `atlas_api_reader`, database `atlas_staging`.
+- `atlas_api_reader` and `atlas_ingest_writer` are NOLOGIN. The reader is SELECT-only; the ingest capability role has only scoped graph/audit/source-check write privileges. `atlas_backup_reader` remains a read-only login.
+- `atlas_api_runtime` remains the Render app login. Its staging grants now preserve tenant CRUD under RLS, remove graph DELETE, keep audit/backup history append-only, and make `source_checks` and `schema_migrations` read-only to the app.
+- The migration-runner hardening PR #120 is still pending. The GitHub secret `ATLAS_STAGING_MIGRATION_DATABASE_URL` must be rotated after the `atlas_owner` password reset before future automated migrations can run. Schema 7 itself is already applied.
+
+### Live ingestion and graph
+
+- The main-branch ingestion Worker is deployed with a five-minute schedule. The latest persisted provider checks at 21:20:32 UTC were successful for USGS (218 records), NASA EONET (100), and GDACS (100); no synthetic records were inserted.
+- The staging graph contains 1,421 knowledge nodes and 1,526 edges. The audit log contains 188 rows and the source-check table 554 rows at the latest count.
+- The API Worker source on main uses `SET ROLE atlas_api_reader` for database reads. Its deployment uploaded successfully after PR #119, but the post-deploy smoke gate still needs a clean pass: Open-Meteo returned an explicit upstream 503, and the worker-deployment isolation gate still had the pre-role-assumption assertion. PR #123 updates the API smoke gate to treat explicit upstream outages as degraded without synthetic data; PR #127 aligns the Worker isolation gate with the new role model. Both are pending merge/reverification.
+
+### Backup and restore
+
+- The Render staging application successfully wrote and read back encrypted B2 backup `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc` (103,949 bytes). Client-side AES-256-GCM, B2 server-side AES256, and encrypted read-back verification passed.
+- The backup trigger is restored to its daily 02:00 UTC schedule.
+- Independent restore is NOT complete. The existing branch `ATLAS staging restore drill 2026-12-15` is populated (not empty) and remains schema 6; do not use it as a restore target. A fresh disposable branch must be created, brought to schema 7, explicitly configured as the restore target, and successfully restored from the recorded object key. No destructive restore was run.
+
+### Release blockers
+
+- The Render staging app is still deployed from `atlas/tigris-staging-storage-2026-12-14` at commit `4bc7f90`. That branch is 305 commits ahead and 51 behind main; the app, Dockerfile, Render configuration and B2 backup route are not yet integrated into main. A controlled mainline port/merge is required before production release.
+- The database currently has zero users and zero tenant rows. Structural RLS checks pass, but cross-tenant isolation with real authenticated tenants is not proven. No synthetic tenant accounts were created.
+- Legal operator name/address, privacy/support contact, Information Officer and South African POPIA/legal approval remain unconfigured. Verified email delivery, custom domain, alert routing, incident response, independent security review, RTO/RPO proof, accessibility/native-mobile authentication, and the requested 3D visualization layer remain open.
+- No production database, production credentials or production deployment was changed.
+
+ATLAS remains pre-production. The successful live ingestion, role hardening and encrypted backup are verified staging controls; they do not substitute for restore proof, a mainline application release, real-tenant isolation, compliance and operational readiness.
