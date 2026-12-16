@@ -233,6 +233,7 @@ function validCoordinates(lat: string | null, lon: string | null) {
   return { latitude, longitude };
 }
 
+// Hyperdrive can pool backend sessions between statements; keep the reader role local to each read-only transaction.
 function pgBooleanIs(value: unknown, expected: boolean): boolean {
   return expected
     ? value === true || value === "t" || value === "true"
