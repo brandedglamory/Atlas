@@ -7,6 +7,7 @@ import { assertMigrationsCurrent, runMigrations } from "./migrations.mjs";
 import { validateMonitorTarget, requestPinned } from "../workers/ssrf-safe-fetch.mjs";
 import { sendVerificationEmail } from "../workers/email-verification.mjs";
 import { timingSafeEqual } from "node:crypto";
+import { RESTORE_CONFIRMATION } from "../workers/restore-safety.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectVersionsCommand, DeleteObjectsCommand } from "@aws-sdk/client-s3";
@@ -35,6 +36,7 @@ const sql={
 
 const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
 let backupInFlight=false;
+let restoreInFlight=false;
 async function executeStagingBackup(){
  if(Bun.env.ATLAS_ENV!=="staging")throw Object.assign(new Error("Staging only"),{status:404});
  if(!backupSql)throw new Error("Backup reader is not configured");
@@ -253,6 +255,33 @@ if(u.pathname==="/api/docs"&&req.method==="GET")return new Response("<!doctype h
  try{return Response.json(await executeStagingBackup(),{headers})}
  catch(error){console.error("ATLAS_STAGING_BACKUP_FAILED",JSON.stringify({code:safeBackupErrorCode(error)}));return Response.json({error:"Backup execution failed",code:safeBackupErrorCode(error)},{status:Number(error?.status)||502,headers})}
  finally{backupInFlight=false}
+}
+if(u.pathname==="/internal/staging/restore-drill"&&req.method==="POST"){
+  if(Bun.env.ATLAS_ENV!=="staging"||Bun.env.ATLAS_RESTORE_DRILL_ENABLED!=="true")return Response.json({error:"Not found"},{status:404,headers});
+  const expected=String(Bun.env.ATLAS_BACKUP_TRIGGER_SECRET||"");
+  const supplied=String(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+  const a=Buffer.from(expected),b=Buffer.from(supplied);
+  if(!expected||a.length!==b.length||!timingSafeEqual(a,b))return Response.json({error:"Unauthorized"},{status:401,headers});
+  if(Bun.env.ATLAS_RESTORE_CONFIRM!==RESTORE_CONFIRMATION)return Response.json({error:"Restore confirmation is not configured"},{status:403,headers});
+  if(!Bun.env.ATLAS_RESTORE_DATABASE_URL||!Bun.env.ATLAS_RESTORE_ALLOWED_HOST||!Bun.env.ATLAS_RESTORE_OBJECT_KEY)return Response.json({error:"Restore target configuration is incomplete"},{status:503,headers});
+  if(restoreInFlight)return Response.json({status:"busy"},{status:409,headers});
+  restoreInFlight=true;
+  try{
+   const child=Bun.spawn(["bun","workers/restore-staging-backup.mjs"],{stdout:"pipe",stderr:"pipe"});
+   const [stdout,stderr,exitCode]=await Promise.all([new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited]);
+   const resultLine=stdout.trim().split("\\n").filter(Boolean).at(-1)||"";
+   let result={};try{result=JSON.parse(resultLine)}catch{}
+   if(exitCode!==0||result.status!=="success"){
+    const errorLine=stderr.trim().split("\\n").filter(Boolean).at(-1)||"";
+    let failure={};try{failure=JSON.parse(errorLine)}catch{}
+    const code=String(failure.error||"RESTORE_FAILED").slice(0,80);
+    console.error("ATLAS_STAGING_RESTORE_FAILED",JSON.stringify({requestId,code}));
+    return Response.json({status:"failed",code,requestId},{status:502,headers});
+   }
+   console.log("ATLAS_STAGING_RESTORE_SUCCEEDED",JSON.stringify({requestId,objectKey:result.objectKey,restoredRows:result.restoredRows,schemaVersion:result.schemaVersion}));
+   return Response.json(result,{headers});
+  }catch(error){const code=safeBackupErrorCode(error);console.error("ATLAS_STAGING_RESTORE_FAILED",JSON.stringify({requestId,code}));return Response.json({status:"failed",code,requestId},{status:502,headers})}
+  finally{restoreInFlight=false}
 }
 if(u.pathname==="/healthz")return Response.json({status:"ok",service:"ATLAS",time:stamp()});if(u.pathname==="/api/earthquakes")return Response.json(await earthquakes(),{headers});if(u.pathname==="/api/knowledge/graph"&&req.method==="GET"){const limit=Math.max(20,Math.min(2000,Number(u.searchParams.get("limit")||500)));const nodes=await sql.unsafe("SELECT id,type,label,properties,source_url,observed_at FROM knowledge_nodes ORDER BY observed_at DESC LIMIT $1",[limit]);const edges=await sql.unsafe("SELECT from_id,to_id,relation,source_url,observed_at FROM knowledge_edges ORDER BY observed_at DESC LIMIT $1",[limit*2]);return Response.json({source:"ATLAS persistent knowledge graph",fetchedAt:stamp(),nodes,edges,warning:"Edges represent source attribution and reported location only; they do not imply causation."})}if(u.pathname==="/api/earth/events"&&req.method==="GET")return Response.json(await earthEvents(),{headers});if(u.pathname==="/api/news")return Response.json(await news(u.searchParams.get("q")),{headers});if(u.pathname==="/api/weather")return Response.json(await weather(u.searchParams.get("lat"),u.searchParams.get("lon")),{headers});if(u.pathname==="/api/ai/status")return Response.json({available:Boolean(Bun.env.OLLAMA_BASE_URL),model:Bun.env.OLLAMA_MODEL||(Bun.env.OLLAMA_BASE_URL?"llama3.2":null),reason:Bun.env.OLLAMA_BASE_URL?null:"No local model endpoint configured."},{headers});if(u.pathname==="/api/ai/analyze"&&req.method==="POST"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401,headers});if(me.role==="viewer")return Response.json({error:"Viewer role cannot use the analysis engine"},{status:403,headers});const b=await readJson(req);if(typeof b.prompt!=="string"||!b.prompt.trim()||b.prompt.length>4000)return Response.json({error:"Prompt must contain 1–4000 characters"},{status:400,headers});const q=await earthquakes().catch(()=>null),n=await news("world").catch(()=>null);const context=JSON.stringify({earthquakes:q?{fetchedAt:q.fetchedAt,items:q.items.slice(0,30)}:"UNAVAILABLE",news:n?{fetchedAt:n.fetchedAt,items:n.items.slice(0,15)}:"UNAVAILABLE"});return Response.json(await localAI("User request: "+b.prompt+"\n\nVerified source context: "+context),{headers})}return Response.json({error:"Not found"},{status:404,headers})}catch(e){console.error("ATLAS_REQUEST_FAILED",JSON.stringify({requestId,method:req.method,path:u.pathname,errorType:e?.name||"Error",...(Bun.env.ATLAS_TEST_MODE==="true"?{testError:String(e).slice(0,500)}:{})}));const status=Number(e?.status)||502,publicError=status===413?"Request body too large":status===415?"Unsupported media type":status===400?"Invalid request body":"Request could not be completed";return Response.json({error:publicError,requestId,sourceStatus:"unavailable",fetchedAt:stamp()},{status,headers})}})}});
 console.log("ATLAS server listening on "+PORT);
