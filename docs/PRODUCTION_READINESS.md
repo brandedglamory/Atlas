@@ -174,3 +174,52 @@ Evidence: resource inventory, redacted configuration, TLS checks, and isolation 
 ## Release decision
 
 Production-ready means every critical gate above has evidence, no unresolved critical/high security or data-integrity defect remains, and the release owner has signed the final decision. Until then, ATLAS must be labelled pre-production and must not accept operational reliance.
+
+
+## Verified staging audit — 2026-12-16 20:36 UTC
+
+This section supersedes older staging observations above where they conflict. It is an evidence record, not a production approval.
+
+### Database and identity checks
+
+- Confirmed isolated Neon project `ATLAS-staging-isolated`, project ID `little-grass-75795160`, PostgreSQL 17, database `atlas_staging`, schema migration version 6. No production project was queried or modified.
+- Live SQL login checks succeeded for `atlas_api_reader`, `atlas_ingest_writer`, and `atlas_backup_reader` against the isolated staging database.
+- `atlas_api_reader` is SELECT-only on the graph, source-check, audit and migration tables. It cannot read `users` or `sessions`, and cannot write graph or backup records.
+- `atlas_ingest_writer` can INSERT/UPDATE graph nodes and edges, INSERT source-check and audit records, and use only the required sequences. It cannot read `users` or `sessions`, DELETE graph data, or write backup records.
+- `atlas_backup_reader` has read-only access for the backup snapshot, including users and sessions; it cannot write application or backup tables.
+- All three roles are non-superusers and cannot create databases or roles or bypass RLS. The transitional `atlas_worker` login remains active and similarly has no access to `users` or `sessions`.
+- The staging API and ingestion Workers still bind to the shared Hyperdrive configuration `atlashyperdrive` using `atlas_worker`. Separate Hyperdrive configurations for `atlas_api_reader` and `atlas_ingest_writer` have NOT been created or bound. The roles are ready, but service-level separation is not complete.
+- No public application table currently has PostgreSQL row-level security enabled. Do not treat tenant isolation as complete until RLS policies are designed, reviewed and tested against the application’s actual access patterns.
+- Staging currently contains 1,163 knowledge nodes and 1,252 edges. Latest recorded provider checks at audit time were 16:10:32 UTC: USGS and GDACS succeeded; NASA EONET was unavailable. Those records are stale relative to this audit and do not prove current provider freshness.
+- Audit rows include 177 JSONB objects and 3 legacy JSON strings. Newer rows use the expected JSONB object form.
+- Staging `users`, `sessions` and `backup_runs` tables are currently empty. No backup record or successful restore was evidenced.
+
+### Backup path and scheduler
+
+- Render service `atlas-staging-app` is live on the staging branch `atlas/tigris-staging-storage-2026-12-14`. Its environment contains the expected B2, backup encryption and backup-reader variable names; secret values and bucket/key scope were not read or echoed.
+- The deployed Cloudflare Worker `atlas-staging-backup-trigger` calls the authenticated staging backup endpoint on the Render service. A daily Cloudflare cron trigger, `0 2 * * *` (02:00 UTC), was configured and read back successfully on 2026-12-16.
+- No backup invocation, encrypted B2 read-back, retention run or restore drill has yet been verified. The daily schedule is configured, not evidence of a successful backup.
+- The backup integration remains under review in PR #56 and must not be treated as a production backup control until live upload, checksum/read-back, version-retention and disposable restore tests pass.
+
+### Repository and deployment evidence
+
+- GitHub Actions validation run [#1525](https://github.com/brandedglamory/Atlas/actions/runs/49844263094) passed the ingestion, app integration, mobile and Synapse Android validation jobs on 2026-12-16. The associated isolated staging ingestion deployment run [#25](https://github.com/brandedglamory/Atlas/actions/runs/49844211424) also succeeded.
+- PR #56 (Backblaze B2 staging backup path) remains open and stacked on PR #55; the staging Render service is deployed from its feature branch, not merged into `main`.
+- PR #113 (API/dashboard response-header hardening) remains open. Its latest check run had a failing ingestion-validation job and a successful mobile-validation job; it must not be merged until the failure is resolved and checks pass.
+- The deployed API and ingestion Workers still use the shared staging Hyperdrive binding. The API Worker has no Worker secrets configured; the read-only data endpoints remain publicly reachable on the staging workers.dev host.
+- The backup-trigger Worker’s daily schedule is a staging-only change. No production database, Railway production service, production credential, production deployment, custom domain or DNS route was changed.
+
+### Remaining mandatory release gates
+
+1. Create and bind separate Hyperdrive configurations for API-reader and ingestion-writer credentials, then deploy and prove live database identity and denied privileges from each Worker.
+2. Confirm the running application uses a dedicated least-privilege runtime identity; do not infer the identity from environment-variable names.
+3. Run a real encrypted B2 upload/read-back, verify SSE-B2 and SHA-256 integrity, test cross-bucket denial and retention, and complete a restore into a disposable isolated database.
+4. Verify the daily backup scheduler end-to-end, including a successful `backup_runs` record, alerting on failure and a documented recovery-key custody procedure.
+5. Complete PostgreSQL RLS/tenant-isolation design and tests for all user-owned tables, plus independent application security review and penetration testing.
+6. Configure alert routing, an on-call owner, incident response and disaster-recovery procedures; test them.
+7. Complete production authentication, MFA and admin authorization review, verified email sender and account recovery tests.
+8. Complete South African legal/POPIA and cross-border processing review, operator/Information Officer details, CIPC status, privacy/terms/support contacts.
+9. Complete domain/TLS, accessibility, native mobile authentication/device builds and the requested 3D globe/visualization layer.
+10. Attach current live provider freshness evidence and a reviewed, restorable production release plan before any production cutover.
+
+Production remains isolated and is not approved for deployment.
