@@ -328,7 +328,8 @@ async function ingest(env: Env, requestId: string) {
           })}
         )
       `;
-      return { nodes, edges };
+      stage = "transaction_return";
+      return upsertAttempts;
     });
 
     return reply({
