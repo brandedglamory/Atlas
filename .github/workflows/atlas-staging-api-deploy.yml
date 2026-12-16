@@ -1,0 +1,165 @@
+name: ATLAS staging API deployment
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/atlas-api-staging.ts"
+      - "cloudflare/gdacs-rss.ts"
+      - "cloudflare/google-news-rss.ts"
+      - "cloudflare/wrangler.atlas-api-staging.jsonc"
+      - "cloudflare/atlas-ui/**"
+      - "src/migrations.mjs"
+      - "migrations/**"
+      - ".github/workflows/atlas-staging-api-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-api-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: test
+    steps:
+      - name: Check out validated source
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify staging-only target
+        shell: bash
+        run: |
+          node -e 'const fs=require("fs"); const s=fs.readFileSync("cloudflare/wrangler.atlas-api-staging.jsonc","utf8"); for (const v of ["atlas-api-staging","66f7687aaa804ebe9b9b4bbe8a7edd7c","HYPERDRIVE","ATLAS_ENV","atlas-ui","redact_query_string","fetch_redirect_error"]) if (!s.includes(v)) throw new Error("Staging config missing marker: "+v); if (s.includes("production")) throw new Error("Refusing production target");'
+
+      - name: Dry-run staging API bundle
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-api-staging.jsonc --dry-run
+
+      - name: Deploy only atlas-api-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-api-staging.jsonc
+
+      - name: Verify live staging health and database schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
+          curl --connect-timeout 5 --max-time 15 --fail --silent --show-error --dump-header /tmp/atlas-index.headers --output /tmp/atlas-index.html "$base/"
+          grep -q "ATLAS | Global Intelligence Command" /tmp/atlas-index.html
+          grep -qi "content-security-policy" /tmp/atlas-index.headers
+          grep -qi "frame-ancestors 'none'" /tmp/atlas-index.headers
+          curl --connect-timeout 5 --max-time 15 --fail --silent --show-error --output /tmp/atlas-app.js "$base/app.js"
+          grep -q "/api/intelligence/earthquakes" /tmp/atlas-app.js
+          curl --connect-timeout 5 --max-time 15 --fail --silent --show-error "$base/healthz" | jq -e '.status == "ok" and .environment == "staging"'
+          curl --connect-timeout 5 --max-time 30 --fail --silent --show-error "$base/api/system/health" | jq -e '.status == "operational" and .environment == "staging" and .schemaVersion == 7'
+          curl --connect-timeout 5 --max-time 30 --fail --silent --show-error "$base/api/knowledge/graph?limit=1" | jq -e '.status == "operational" and .source == "ATLAS staging PostgreSQL" and (.items | length > 0) and (.items[0].properties | type == "object")'
+          response_file="$(mktemp)"
+          headers_file="$(mktemp)"
+          trap 'rm -f "$response_file" "$headers_file"' EXIT
+          ingestion_ok=false
+          for attempt in {1..12}; do
+            http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
+              --dump-header "$headers_file" --output "$response_file" --write-out '%{http_code}' \
+              "$base/api/system/ingestion" || true)"
+            if [ "$http_code" = "200" ] && jq -e '.status == "operational" and .environment == "staging" and .database == "atlas_staging" and .schemaVersion == 7' "$response_file" >/dev/null; then
+              jq '{status, environment, database, schemaVersion, sources, lastRun, counts}' "$response_file"
+              ingestion_ok=true
+              break
+            fi
+            echo "Ingestion status attempt $attempt returned HTTP $http_code; request-id: $(grep -i '^x-request-id:' "$headers_file" | tail -1 | tr -d '\r' || true)"
+            sleep 5
+          done
+          if [ "$ingestion_ok" != "true" ]; then
+            echo "Staging ingestion status endpoint did not pass after retries" >&2
+            cat "$response_file"
+            exit 1
+          fi
+          verify_live_feed() {
+            local path="$1"
+            local provider="$2"
+            local max_attempts="${3:-3}"
+            local response_file
+            response_file="$(mktemp)"
+            local ok=false
+            for ((attempt=1; attempt<=max_attempts; attempt++)); do
+              local http_code
+              http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
+                --output "$response_file" --write-out '%{http_code}' "$base$path")"
+              if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '(.provider == $provider or (.provider == "GDACS" and .fallbackFor == $provider)) and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
+                jq '{provider, fallbackFor, fallbackReason, fetchedAt, records: (.items | length)}' "$response_file"
+                ok=true
+                break
+              fi
+              echo "Live feed $provider attempt $attempt returned HTTP $http_code" >&2
+              jq '{status, reason, upstreamStatus, provider, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+              sleep 3
+            done
+            rm -f "$response_file"
+            [ "$ok" = "true" ]
+          }
+          verify_live_feed "/api/intelligence/earthquakes" "USGS"
+          verify_optional_live_feed "/api/intelligence/natural-events" "NASA EONET"
+          verify_optional_live_feed() {
+            local path="$1"
+            local provider="$2"
+            local response_file
+            response_file="$(mktemp)"
+            local http_code
+            http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
+              --output "$response_file" --write-out '%{http_code}' "$base$path" || true)"
+            if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '(.provider == $provider or ((.provider == "Google News RSS" or .provider == "BBC News RSS" or .provider == "Al Jazeera RSS") and .fallbackFor == $provider)) and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
+              jq '{provider, fallbackFor, fallbackReason, fallbackAttempts, fetchedAt, records: (.items | length)}' "$response_file"
+            elif [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and (.reason == "upstream_unavailable" or (.reason == "upstream_http_error" and (.upstreamStatus == 429 or .upstreamStatus >= 500)))' "$response_file" >/dev/null; then
+              echo "WARNING: $provider is degraded at its upstream; no synthetic fallback is used." >&2
+              jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2
+            else
+              echo "Unexpected $provider response HTTP $http_code" >&2
+              jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+              rm -f "$response_file"
+              return 1
+            fi
+            rm -f "$response_file"
+          }
+          verify_live_weather() {
+            local response_file
+            response_file="$(mktemp)"
+            local ok=false
+            for attempt in 1 2 3; do
+              local http_code
+              http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
+                --output "$response_file" --write-out '%{http_code}' \
+                "$base/api/intelligence/weather?lat=0&lon=0")"
+              if [ "$http_code" = "200" ] && jq -e '.provider == "Open-Meteo" and (.current | type == "object") and (.daily | type == "object")' "$response_file" >/dev/null; then
+                jq '{provider, fetchedAt, timezone, current, forecastDays: (.daily.time | length)}' "$response_file"
+                ok=true
+                break
+              fi
+              echo "Live feed Open-Meteo attempt $attempt returned HTTP $http_code" >&2
+              jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
+              sleep 3
+            done
+            rm -f "$response_file"
+            [ "$ok" = "true" ]
+          }
+          verify_live_weather
+          # GDELT is primary; Google News, BBC World and Al Jazeera RSS are separately attributed fallbacks. If all are unavailable, report degraded.
+          verify_optional_live_feed "/api/intelligence/news?q=world" "GDELT"
