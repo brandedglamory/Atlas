@@ -28,7 +28,7 @@ async function getJson(url: string, source: string): Promise<any> {
     try {
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
-        redirect: "follow",
+        redirect: "error",
         signal: AbortSignal.timeout(10000)
       });
       if (new URL(response.url || url).origin !== requestedOrigin) {
@@ -39,7 +39,7 @@ async function getJson(url: string, source: string): Promise<any> {
         if (!/(application\/json|application\/[^;]+\+json)/i.test(contentType)) {
           throw new Error(source + "_INVALID_CONTENT_TYPE");
         }
-        const body = await readBoundedText(response, 5 * 1024 * 1024);
+        const body = await readBoundedText(response, 1024 * 1024);
         return JSON.parse(body);
       }
       const error = new Error(source + "_HTTP_" + response.status);
