@@ -58,8 +58,10 @@ export default {
     });
 
     try {
+      await sql`SET ROLE atlas_api_reader`;
       const identityRows = await sql`
         SELECT
+          session_user AS login_role,
           current_user AS active_role,
           current_database() AS active_database,
           version() AS server_version,
@@ -68,13 +70,13 @@ export default {
       const roleRows = await sql`
         SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
         FROM pg_roles
-        WHERE rolname = current_user
+        WHERE rolname = session_user
       `;
       const membershipRows = await sql`
         SELECT r.rolname
         FROM pg_roles r
-        WHERE r.rolname <> current_user
-          AND pg_has_role(current_user, r.oid, 'MEMBER')
+        WHERE r.rolname <> session_user
+          AND pg_has_role(session_user, r.oid, 'MEMBER')
         ORDER BY r.rolname
       `;
       const readerRoleRows = await sql`
@@ -111,12 +113,13 @@ export default {
         FROM pg_database
         WHERE NOT datistemplate
           AND datname <> 'postgres'
-          AND has_database_privilege(current_user, datname, 'CONNECT')
+          AND has_database_privilege(session_user, datname, 'CONNECT')
         ORDER BY datname
       `;
 
       const row = identityRows[0];
       const identity = {
+        loginUser: row.login_role,
         currentUser: row.active_role,
         currentDatabase: row.active_database,
         serverVersion: row.server_version,
