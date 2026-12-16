@@ -95,16 +95,17 @@ async function fetchSource(url: string, source: string): Promise<any> {
 
 async function fetchGdacs() {
   const requestedOrigin = new URL(GDACS_URL).origin;
-  const response = await fetch(GDACS_URL, {
+  const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
     method: "GET",
     redirect: "follow",
-    cache: "no-store",
     headers: {
       accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
       "user-agent": "ATLAS-Staging-Ingestion/1.0"
     },
     signal: AbortSignal.timeout(8000)
-  });
+  };
+  init.cf = { cacheTtl: 300, cacheEverything: true };
+  const response = await fetch(GDACS_URL, init);
   if (new URL(response.url || GDACS_URL).origin !== requestedOrigin) {
     throw new Error("GDACS_REDIRECT_ORIGIN_NOT_ALLOWED");
   }
