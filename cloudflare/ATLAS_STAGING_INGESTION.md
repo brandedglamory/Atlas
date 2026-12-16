@@ -17,6 +17,18 @@ This is a separate Worker. It does not reuse the production monitor worker or it
 - Successful or partial runs append one `audit_events` record and one `source_checks` record per provider in the same transaction as graph upserts. The audit records include request ID, provider outcomes and accepted/rejected counts, but never the bearer token.
 - No production connection, data, secret or binding is referenced.
 
+## Staging database permissions
+
+The current Hyperdrive binding uses a transitional shared `atlas_worker` login. Its staging grants are restricted to the union of the two prepared least-privilege roles:
+
+- Read-only access to `knowledge_nodes`, `knowledge_edges`, `source_checks`, `audit_events` and `schema_migrations`.
+- INSERT/UPDATE only on graph nodes and edges.
+- INSERT only on provider checks and audit events.
+- USAGE only on the three sequences required by those inserts.
+- No DELETE privileges and no access to `users` or `sessions`.
+
+The `atlas_api_reader` role remains SELECT-only and `atlas_ingest_writer` retains its explicit ingestion grants. The Cloudflare Workers are not yet bound to those separate logins; separate Hyperdrive configurations are still required to enforce service-level isolation. The staging-only ACL script is `cloudflare/staging-worker-least-privilege.sql`. Never run it against production.
+
 ## Secret and deployment
 
 Before deployment, configure a random token of at least 32 characters as the Worker secret `ATLAS_INGEST_TOKEN`. Do not place it in source control, plain-text vars, logs or chat. Deploy with:
