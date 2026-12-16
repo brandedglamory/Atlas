@@ -29,7 +29,7 @@ The only role membership of \x60atlas_worker\x60 is \x60atlas_api_reader\x60. Th
 - The API reader role is NOLOGIN and has no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS attributes.
 - The API reader role has the required SELECT privileges and no INSERT, UPDATE or DELETE privileges on the intelligence, source-check and audit tables.
 - The ingestion writer role is NOLOGIN and has no elevated attributes.
-- The shared worker login has no elevated PostgreSQL attributes and only the expected reader-role membership.
+- The shared worker login has NOINHERIT, no elevated PostgreSQL attributes and only the expected reader-role membership.
 - The shared worker login can connect only to \x60atlas_staging\x60.
 - The restore-test branch has been queried successfully from the existing Neon recovery snapshot.
 
