@@ -26,6 +26,7 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     assert.equal(response.headers.get("x-frame-options"), "DENY");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
     assert.equal(response.headers.get("permissions-policy"), "geolocation=(), camera=(), microphone=()");
     assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
     assert.equal(response.headers.get("cross-origin-opener-policy"), "same-origin");
