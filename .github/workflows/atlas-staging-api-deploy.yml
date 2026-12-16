@@ -149,6 +149,11 @@ jobs:
                 jq '{provider, fetchedAt, timezone, current, forecastDays: (.daily.time | length)}' "$response_file"
                 ok=true
                 break
+              elif [ "$http_code" = "503" ] && jq -e '.status == "unavailable" and (.reason == "upstream_unavailable" or (.reason == "upstream_http_error" and (.upstreamStatus == 429 or .upstreamStatus >= 500)))' "$response_file" >/dev/null; then
+                echo "WARNING: Open-Meteo is degraded at its upstream; no synthetic weather is used." >&2
+                jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2
+                ok=true
+                break
               fi
               echo "Live feed Open-Meteo attempt $attempt returned HTTP $http_code" >&2
               jq '{status, reason, upstreamStatus, errorName, detail}' "$response_file" >&2 || cat "$response_file" >&2
