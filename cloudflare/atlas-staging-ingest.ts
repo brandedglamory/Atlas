@@ -8,6 +8,7 @@ const EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=1
 type Env = {
   ATLAS_ENV?: string;
   ATLAS_INGEST_TOKEN?: string;
+  ATLAS_BACKUP_TRIGGER_SECRET?: string;
   HYPERDRIVE?: { connectionString: string };
 };
 
@@ -265,6 +266,37 @@ async function ingest(env: Env, requestId: string) {
   }
 }
 
+async function triggerStagingBackup(env: Env, scheduledTime: number) {
+  const token = env.ATLAS_BACKUP_TRIGGER_SECRET;
+  if (!token) {
+    console.error("ATLAS_BACKUP_TRIGGER_SKIPPED", "missing_secret");
+    return;
+  }
+  try {
+    const response = await fetch("https://atlas-staging-app.onrender.com/internal/staging/backup", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, accept: "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(60000)
+    });
+    const result = await response.json().catch(() => ({})) as { status?: string; code?: string; error?: string; verified?: boolean };
+    if (!response.ok || !["success", "skipped"].includes(String(result.status || ""))) {
+      console.error("ATLAS_BACKUP_TRIGGER_FAILED", JSON.stringify({
+        httpStatus: response.status,
+        code: result.code || result.error || "unexpected_response"
+      }));
+      return;
+    }
+    console.log("ATLAS_BACKUP_TRIGGER_COMPLETE", JSON.stringify({
+      status: result.status,
+      verified: result.verified === true,
+      scheduledTime
+    }));
+  } catch (error) {
+    console.error("ATLAS_BACKUP_TRIGGER_EXCEPTION", error instanceof Error ? error.name : "Error");
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const requestId = crypto.randomUUID();
@@ -285,6 +317,11 @@ export default {
     ctx: { waitUntil(promise: Promise<unknown>): void }
   ) {
     if (env.ATLAS_ENV !== "staging") return;
+    const scheduledAt = new Date(controller.scheduledTime);
+    if ((scheduledAt.getUTCHours() === 2 && scheduledAt.getUTCMinutes() === 15) ||
+        (scheduledAt.getUTCHours() === 16 && scheduledAt.getUTCMinutes() === 20)) {
+      ctx.waitUntil(triggerStagingBackup(env, controller.scheduledTime));
+    }
     const requestId = crypto.randomUUID();
     ctx.waitUntil((async () => {
       try {
