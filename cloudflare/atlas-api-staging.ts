@@ -2,13 +2,15 @@ import postgres from "postgres";
 import { readBoundedText } from "../workers/bounded-response.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import { parseGdacsRss } from "./gdacs-rss";
-import { parseGoogleNewsRss } from "./google-news-rss";
+import { parseNewsRss } from "./google-news-rss";
 
 const SOURCES = {
   earthquakes: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
   naturalEvents: "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100",
   gdacs: "https://www.gdacs.org/xml/rss_24h.xml",
   googleNews: "https://news.google.com/rss/search",
+  bbcWorld: "https://feeds.bbci.co.uk/news/world/rss.xml",
+  alJazeera: "https://www.aljazeera.com/xml/rss/all.xml",
   weather: "https://api.open-meteo.com/v1/forecast",
   news: "https://api.gdeltproject.org/api/v2/doc/doc"
 };
@@ -89,13 +91,7 @@ async function getText(url: string, source: string): Promise<string> {
   return readBoundedText(response, 2 * 1024 * 1024);
 }
 
-async function getGoogleNewsRss(query: string) {
-  const url = new URL(SOURCES.googleNews);
-  url.searchParams.set("q", (query || "world") + " when:6h");
-  url.searchParams.set("hl", "en");
-  url.searchParams.set("gl", "US");
-  url.searchParams.set("ceid", "US:en");
-  const requestedOrigin = url.origin;
+async function getPublisherRss(url: string, provider: string, allowedHosts: string[]) {
   const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
     headers: {
       "user-agent": "ATLAS-Global-Intelligence/1.0",
@@ -105,19 +101,32 @@ async function getGoogleNewsRss(query: string) {
     signal: AbortSignal.timeout(8000)
   };
   init.cf = { cacheTtl: 300, cacheEverything: true };
-  const response = await fetch(url.toString(), init);
-  if (new URL(response.url || url.toString()).origin !== requestedOrigin) {
-    throw new Error("GOOGLE_NEWS_REDIRECT_ORIGIN_NOT_ALLOWED");
+  const response = await fetch(url, init);
+  const finalUrl = new URL(response.url || url);
+  const finalHostAllowed = allowedHosts.some(host => finalUrl.hostname === host || finalUrl.hostname.endsWith("." + host));
+  if (finalUrl.protocol !== "https:" || !finalHostAllowed) {
+    throw new Error(provider.toUpperCase().replace(/\\s+/g, "_") + "_REDIRECT_ORIGIN_NOT_ALLOWED");
   }
-  if (!response.ok) throw new Error("GOOGLE_NEWS_HTTP_" + response.status);
+  if (!response.ok) throw new Error(provider.toUpperCase().replace(/\\s+/g, "_") + "_HTTP_" + response.status);
   const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!["application/rss+xml", "application/xml", "text/xml"].includes(contentType)) {
-    throw new Error("GOOGLE_NEWS_INVALID_CONTENT_TYPE_" + contentType.slice(0, 80));
+    throw new Error(provider.toUpperCase().replace(/\\s+/g, "_") + "_INVALID_CONTENT_TYPE_" + contentType.slice(0, 80));
   }
   const xml = await readBoundedText(response, 2 * 1024 * 1024);
-  const parsed = parseGoogleNewsRss(xml);
-  if (parsed.total > 0 && parsed.records.length === 0) throw new Error("GOOGLE_NEWS_NO_VALID_RECORDS");
-  return { url: url.toString(), parsed };
+  const parsed = parseNewsRss(xml, provider, allowedHosts);
+  if (parsed.total > 0 && parsed.records.length === 0) {
+    throw new Error(provider.toUpperCase().replace(/\\s+/g, "_") + "_NO_VALID_RECORDS");
+  }
+  return { url, provider, parsed };
+}
+
+async function getGoogleNewsRss(query: string) {
+  const url = new URL(SOURCES.googleNews);
+  url.searchParams.set("q", (query || "world") + " when:6h");
+  url.searchParams.set("hl", "en");
+  url.searchParams.set("gl", "US");
+  url.searchParams.set("ceid", "US:en");
+  return getPublisherRss(url.toString(), "Google News RSS", ["news.google.com"]);
 }
 
 function normalizeGdeltDate(value: unknown): string | null {
@@ -163,26 +172,56 @@ async function fetchNewsRecords(query: string) {
       items: articles
     };
   } catch (gdeltError) {
-    const fallback = await getGoogleNewsRss(query);
-    const reason = gdeltError instanceof Error ? gdeltError.message.slice(0, 160) : "GDELT_UNAVAILABLE";
-    return {
-      source: fallback.url,
-      provider: "Google News RSS",
-      fallbackFor: "GDELT",
-      fallbackReason: reason,
-      fetchedAt: new Date().toISOString(),
-      query,
-      items: fallback.parsed.records.slice(0, 12).map(article => ({
-        id: article.id,
-        title: article.title,
-        url: article.url,
-        domain: article.domain,
-        publisherUrl: article.publisherUrl,
-        published: article.published,
-        language: article.language,
-        sourceCountry: article.sourceCountry
-      }))
-    };
+    const fallbackReason = gdeltError instanceof Error ? gdeltError.message.slice(0, 160) : "GDELT_UNAVAILABLE";
+    const attempts = [
+      () => getGoogleNewsRss(query),
+      () => getPublisherRss(SOURCES.bbcWorld, "BBC News RSS", ["bbc.com", "bbc.co.uk", "bbci.co.uk"]),
+      () => getPublisherRss(SOURCES.alJazeera, "Al Jazeera RSS", ["aljazeera.com"])
+    ];
+    const failures: string[] = [];
+    let emptyFallback: Awaited<ReturnType<typeof getGoogleNewsRss>> | null = null;
+    for (const attempt of attempts) {
+      try {
+        const fallback = await attempt();
+        if (fallback.parsed.records.length > 0) {
+          return {
+            source: fallback.url,
+            provider: fallback.provider,
+            fallbackFor: "GDELT",
+            fallbackReason,
+            fallbackAttempts: failures,
+            fetchedAt: new Date().toISOString(),
+            query,
+            items: fallback.parsed.records.slice(0, 12).map(article => ({
+              id: article.id,
+              title: article.title,
+              url: article.url,
+              domain: article.domain,
+              publisherUrl: article.publisherUrl,
+              published: article.published,
+              language: article.language,
+              sourceCountry: article.sourceCountry
+            }))
+          };
+        }
+        emptyFallback ||= fallback;
+      } catch (error) {
+        failures.push(error instanceof Error ? error.message.slice(0, 120) : "RSS_PROVIDER_UNAVAILABLE");
+      }
+    }
+    if (emptyFallback) {
+      return {
+        source: emptyFallback.url,
+        provider: emptyFallback.provider,
+        fallbackFor: "GDELT",
+        fallbackReason,
+        fallbackAttempts: failures,
+        fetchedAt: new Date().toISOString(),
+        query,
+        items: []
+      };
+    }
+    throw new Error("NEWS_FALLBACKS_UNAVAILABLE:" + failures.join(";").slice(0, 300));
   }
 }
 
