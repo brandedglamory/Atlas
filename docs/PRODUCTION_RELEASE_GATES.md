@@ -75,7 +75,7 @@ This section supersedes older status statements above where they conflict.
 - Render staging application commit 4bc7f90c1710a2e5cca549b982632f735c8154af is live against schema 7.
 - A real backup completed at 21:14:23 UTC: B2 object atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc, 103,949 bytes, gzip-compressed, client-side AES-256-GCM, server-side AES256, encrypted read-back verified. The backup trigger has been restored to daily 02:00 UTC and the schedule was read back after deployment.
 - The restore drill is still not complete. Do not set ATLAS_RESTORE_TESTED=true until the encrypted object has been restored into a separate empty Neon branch and row counts/schema integrity have been verified.
-- Live role audit: atlas_worker is LOGIN/NOINHERIT with only atlas_api_reader membership (INHERIT false, SET true). atlas_api_reader and atlas_ingest_writer remain LOGIN/INHERIT-enabled, despite restricted grants. The PR #113 ACL script is not applied.
+- Live role audit after ACL rollout: atlas_worker is LOGIN/NOINHERIT with atlas_api_reader membership (INHERIT false, SET true); atlas_api_reader and atlas_ingest_writer are NOLOGIN. The Worker and app-runtime ACL scripts are applied to the isolated staging parent.
 - The current deployed ingestion Worker bundle is schema-7 compatible but lacks the GDACS provider present in main; no persisted source_checks newer than 21:00 UTC were recorded at the audit. PR #117 must pass and the main-branch GDACS-enabled Worker must be deployed and verified.
 - PR #56 remains draft and its branch is 50 commits behind / 285 ahead of main. It must be reconciled before merge. PR #113 remains open for code integration; its Worker/app ACL scripts are applied to staging, while authenticated tenant isolation remains unproven.
 - Production remains untouched: no production database, credentials, services, DNS, domain or traffic were changed.
@@ -97,7 +97,7 @@ The successful encrypted backup closes the upload/read-back gate only. It does n
 - At 21:20:32 UTC, USGS (218), NASA EONET (100) and GDACS (100) all reported successful persisted source checks. The audit row records 739 node and 736 edge upsert attempts. The graph contains 1,421 nodes and 1,526 edges, latest observation 21:20:32 UTC.
 - The live ingestion schedule remains every five minutes; the backup trigger remains daily at 02:00 UTC.
 - The encrypted B2 backup/read-back succeeded at 21:14:23 UTC (103,949 bytes). The independent restore drill remains pending; the existing restore-drill branch is empty but schema 6, and the restore script requires schema 7 plus an explicit object key.
-- RLS is enabled on seven tables, but the database has zero users/tenant rows. The Render app uses atlas_api_runtime, which has no BYPASSRLS but broad CRUD and broad default privileges. The proposed app-runtime and Worker ACL scripts in PR #113 are not applied.
+- RLS is enabled on seven tables, but the database has zero users/tenant rows. The Render app uses atlas_api_runtime, which has no BYPASSRLS and now has narrowed graph/evidence/metadata privileges with SELECT-only future-table defaults. The ACL scripts are applied; real tenant isolation remains unproven.
 - No owner account, legal operator/Information Officer details, POPIA approval, verified email sender, custom domain, alert routing, or independent security review is complete.
 
 This confirms staging data ingestion and encrypted backup read-back, not production readiness. Restore, tenant isolation with real users, least privilege, authentication, compliance and operations remain release blockers.
