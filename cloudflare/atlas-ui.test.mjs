@@ -32,6 +32,13 @@ test("dashboard requires fresh GDACS coverage while preserving NASA degraded sta
   assert.match(app, /nasaCheck\?\.ok===true/);
 });
 
+test("dashboard labels and maps GDACS natural-event fallback records", () => {
+  assert.match(app, /eventProvider=data\.events\?\.provider\|\|"NASA EONET"/);
+  assert.match(app, /item\.coordinates&&Number\.isFinite/);
+  assert.match(app, /provider==="GDACS"/);
+  assert.match(app, /link\.href=e\.url/);
+});
+
 test("dashboard marks old ingestion records stale instead of showing false availability", () => {
   assert.match(app, /INGESTION_FRESHNESS_LIMIT_MS=10\*60\*1000/);
   assert.match(app, /Date.parse\(value\|\|""\)/);
