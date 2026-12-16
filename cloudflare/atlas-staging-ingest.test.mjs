@@ -78,13 +78,17 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.ok(source.includes("for (let attempt = 0; attempt <= delays.length; attempt++)"));
   });
 
-  test("undefined SQL values are normalized and failure stages are recorded", async () => {
+  test("graph upserts use typed JSONB recordsets and reject missing identities", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
-    assert.ok(source.includes("transform: { undefined: null }"));
+    assert.ok(source.includes("jsonb_to_recordset(${tx.json(nodeValues)}::jsonb)"));
+    assert.ok(source.includes("jsonb_to_recordset(${tx.json(edgeValues)}::jsonb)"));
+    assert.ok(source.includes("invalid_knowledge_node_id"));
+    assert.ok(source.includes("invalid_knowledge_edge_identity"));
     assert.ok(source.includes('stage = "knowledge_nodes_upsert"'));
     assert.ok(source.includes('stage = "audit_event_insert"'));
     assert.ok(source.includes("stage: body.stage || null"));
     assert.ok(source.includes("stage, reason: String(error).slice(0, 200)"));
+    assert.doesNotMatch(source, /transform:\s*\{\s*undefined/);
   });
 
   test("ingestion writes audit details as a JSONB object", async () => {
@@ -95,15 +99,17 @@ describe("ATLAS isolated staging ingestion worker", () => {
 
   test("knowledge node properties are written as JSONB objects", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
-    assert.ok(source.includes("properties: tx.json(node.properties)"));
+    assert.ok(source.includes("properties: node.properties ?? {}"));
+    assert.ok(source.includes("properties jsonb"));
+    assert.ok(source.includes("jsonb_to_recordset(${tx.json(nodeValues)}::jsonb)"));
     assert.ok(!source.includes("JSON.stringify(properties)}::jsonb"));
   });
   test("staging ingestion batches deduplicated graph upserts", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.ok(source.includes("const nodeRows = new Map"));
     assert.ok(source.includes("const edgeRows = new Map"));
-    assert.ok(source.includes("VALUES ${tx(nodeValues,"));
-    assert.ok(source.includes("VALUES ${tx(edgeValues,"));
+    assert.ok(source.includes("FROM jsonb_to_recordset(${tx.json(nodeValues)}::jsonb)"));
+    assert.ok(source.includes("FROM jsonb_to_recordset(${tx.json(edgeValues)}::jsonb)"));
     assert.ok(source.includes("uniqueNodes: nodeValues.length"));
     assert.ok(source.includes("uniqueEdges: edgeValues.length"));
     assert.ok(!source.includes("await putNode("));

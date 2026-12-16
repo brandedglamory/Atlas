@@ -161,7 +161,6 @@ async function ingest(env: Env, requestId: string) {
     connect_timeout: 8,
     idle_timeout: 10,
     fetch_types: false,
-    transform: { undefined: null },
     connection: { application_name: "ATLAS isolated staging ingestion" }
   });
 
@@ -232,15 +231,34 @@ async function ingest(env: Env, requestId: string) {
       }
 
       const nodeValues = Array.from(nodeRows.values()).map(node => ({
-        ...node,
-        properties: tx.json(node.properties)
+        id: node.id,
+        type: node.type,
+        label: node.label,
+        properties: node.properties ?? {},
+        source_url: node.source_url ?? null
       }));
-      const edgeValues = Array.from(edgeRows.values());
+      const edgeValues = Array.from(edgeRows.values()).map(edge => ({
+        from_id: edge.from_id,
+        to_id: edge.to_id,
+        relation: edge.relation,
+        source_url: edge.source_url ?? null
+      }));
+      if (nodeValues.some(node => typeof node.id !== "string" || node.id.length === 0)) {
+        throw new Error("invalid_knowledge_node_id");
+      }
+      if (edgeValues.some(edge => typeof edge.from_id !== "string" || !edge.from_id ||
+          typeof edge.to_id !== "string" || !edge.to_id ||
+          typeof edge.relation !== "string" || !edge.relation)) {
+        throw new Error("invalid_knowledge_edge_identity");
+      }
       if (nodeValues.length) {
         stage = "knowledge_nodes_upsert";
         await tx`
           INSERT INTO knowledge_nodes (id, type, label, properties, source_url)
-          VALUES ${tx(nodeValues, "id", "type", "label", "properties", "source_url")}
+          SELECT node.id, node.type, node.label, node.properties, node.source_url
+          FROM jsonb_to_recordset(${tx.json(nodeValues)}::jsonb) AS node(
+            id text, type text, label text, properties jsonb, source_url text
+          )
           ON CONFLICT (id) DO UPDATE SET
             type = EXCLUDED.type, label = EXCLUDED.label,
             properties = EXCLUDED.properties, source_url = EXCLUDED.source_url,
@@ -251,7 +269,10 @@ async function ingest(env: Env, requestId: string) {
         stage = "knowledge_edges_upsert";
         await tx`
           INSERT INTO knowledge_edges (from_id, to_id, relation, source_url)
-          VALUES ${tx(edgeValues, "from_id", "to_id", "relation", "source_url")}
+          SELECT edge.from_id, edge.to_id, edge.relation, edge.source_url
+          FROM jsonb_to_recordset(${tx.json(edgeValues)}::jsonb) AS edge(
+            from_id text, to_id text, relation text, source_url text
+          )
           ON CONFLICT (from_id, to_id, relation) DO UPDATE SET
             source_url = EXCLUDED.source_url, observed_at = now()
         `;
