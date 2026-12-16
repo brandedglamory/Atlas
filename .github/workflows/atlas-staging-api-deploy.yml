@@ -63,14 +63,11 @@ jobs:
         run: |
           set -euo pipefail
           base="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
-          curl --connect-timeout 5 --max-time 15 --fail --silent --show-error --dump-header /tmp/atlas-index.headers --output /tmp/atlas-index.html "$base/"
-          grep -q "ATLAS | Global Intelligence Command" /tmp/atlas-index.html
-          grep -qi "content-security-policy" /tmp/atlas-index.headers
-          grep -qi "frame-ancestors 'none'" /tmp/atlas-index.headers
-          curl --connect-timeout 5 --max-time 15 --fail --silent --show-error --output /tmp/atlas-app.js "$base/app.js"
-          grep -q "/api/intelligence/earthquakes" /tmp/atlas-app.js
           curl --connect-timeout 5 --max-time 15 --fail --silent --show-error "$base/healthz" | jq -e '.status == "ok" and .environment == "staging"'
-          curl --connect-timeout 5 --max-time 30 --fail --silent --show-error "$base/api/system/health" | jq -e '.status == "operational" and .environment == "staging" and .schemaVersion == 7'
+          curl --connect-timeout 5 --max-time 30 --fail --silent --show-error --dump-header /tmp/atlas-api-health.headers --output /tmp/atlas-api-health.json "$base/api/system/health"
+          jq -e '.status == "operational" and .environment == "staging" and .schemaVersion == 7' /tmp/atlas-api-health.json
+          grep -qi "x-content-type-options: nosniff" /tmp/atlas-api-health.headers
+          grep -qi "referrer-policy: no-referrer" /tmp/atlas-api-health.headers
           curl --connect-timeout 5 --max-time 30 --fail --silent --show-error "$base/api/knowledge/graph?limit=1" | jq -e '.status == "operational" and .source == "ATLAS staging PostgreSQL" and (.items | length > 0) and (.items[0].properties | type == "object")'
           response_file="$(mktemp)"
           headers_file="$(mktemp)"
