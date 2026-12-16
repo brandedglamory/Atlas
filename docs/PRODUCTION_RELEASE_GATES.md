@@ -81,3 +81,11 @@ This section supersedes older status statements above where they conflict.
 - Production remains untouched: no production database, credentials, services, DNS, domain or traffic were changed.
 
 The successful encrypted backup closes the upload/read-back gate only. It does not close the independent restore, live tenant-isolation, role-separation, security, legal or operator-approval gates.
+
+
+### Application runtime role audit (2026-12-16)
+
+- Render application sessions use `atlas_api_runtime`, not `atlas_worker`. This role is LOGIN/INHERIT, has no SUPERUSER/CREATEDB/CREATEROLE/BYPASSRLS attributes, owns no public tables, and is not a member of `atlas_owner`.
+- `atlas_api_runtime` currently has broad CRUD grants across application tables. RLS is enabled on seven tenant tables, so row access depends on the app setting transaction-local `app.user_id` and `app.user_role` values. The runtime context was set successfully in a read-only check.
+- The database has zero users and zero tenant rows in watchlists, agent_jobs, endpoint_monitors and integration_registrations. No synthetic records were created; end-to-end cross-tenant isolation remains unproven until real authenticated tenant data exists.
+- `atlas_owner` has BYPASSRLS and elevated database privileges; it must never be used as the app runtime login. A separate grant review is required for `atlas_api_runtime`, especially append-only audit_events/backup_runs and read-only schema_migrations/source_checks.
