@@ -6,6 +6,7 @@ on:
     paths:
       - "cloudflare/atlas-api-staging.ts"
       - "cloudflare/wrangler.atlas-api-staging.jsonc"
+      - "cloudflare/atlas-ui/**"
       - "src/migrations.mjs"
       - "migrations/**"
       - ".github/workflows/atlas-staging-api-deploy.yml"
