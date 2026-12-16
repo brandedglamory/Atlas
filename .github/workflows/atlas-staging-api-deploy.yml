@@ -104,7 +104,7 @@ jobs:
               local http_code
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' "$base$path")"
-              if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '(.provider == $provider or (.provider == "Google News RSS" and .fallbackFor == $provider)) and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
+              if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '(.provider == $provider or ((.provider == "GDACS" or .provider == "Google News RSS") and .fallbackFor == $provider)) and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
                 jq '{provider, fallbackFor, fallbackReason, fetchedAt, records: (.items | length)}' "$response_file"
                 ok=true
                 break
