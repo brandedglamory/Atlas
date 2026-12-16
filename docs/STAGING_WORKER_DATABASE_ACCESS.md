@@ -26,7 +26,7 @@ The staging parent currently has zero user accounts and zero tenant-owned rows. 
 
 ## Remaining database security review
 
-- The Neon-managed non-login `authenticated` role has broad DML grants and is a member role for LOGIN role `authenticator` and platform role `neon_service`. Data API exposure and RLS context behavior must be confirmed before launch; these roles were not modified.
+- The Neon-managed non-login `authenticated` role has broad DML grants and is a member role for LOGIN role `authenticator` and platform role `neon_service`. The staging Neon Data API was confirmed active and then disabled; no repository client references or active authenticator sessions were found. These roles were not modified, and production Data API configuration was not inspected or changed.
 - The app and ingestion Workers still share one Hyperdrive configuration. Provision separate API-reader and ingestion identities and bind each Worker to its dedicated configuration.
 - The RLS policies use `atlas.user_id` and `atlas.user_role`; actual cross-tenant behavior requires real authenticated users/tenant rows. No synthetic data was inserted.
 
@@ -46,3 +46,23 @@ The Render restore route is deployed but not triggered. Render's `ATLAS_BACKUP_T
 6. Complete South African operator/Information Officer details, POPIA/privacy/legal review, custom domain/TLS, alert routing, incident response and independent security review.
 
 Never execute these staging scripts against production. A green CI run, successful upload/read-back, or role test on a disposable branch does not by itself establish production readiness.
+
+
+## Final staging operational update — 2026-12-16 21:50 UTC
+
+- The API Worker now performs each read through a read-only database transaction and uses `SET LOCAL ROLE atlas_api_reader` inside that transaction. This is required with Hyperdrive connection pooling; the previous standalone role switch did not reliably persist between pooled queries.
+- The staging API Worker redeployed successfully. Its live verification passed `/healthz`, the database identity/schema check (schema 7, login `atlas_worker`, active role `atlas_api_reader`), knowledge graph retrieval and ingestion-status retrieval. The API health response now exposes the non-secret role identity fields required by the deployment check.
+- The staging API and ingestion Workers now use `redirect: "error"` for external provider fetches, retaining response-origin checks as defense in depth. The ingestion Worker deployment succeeded; all three sources remain healthy.
+- The live staging parent has 1,453 knowledge nodes and 1,559 edges. The last recorded successful source checks were USGS, NASA EONET and GDACS at 21:30:34 UTC.
+- The Neon Data API was confirmed active on the staging parent and then disabled. No repository Data API client references or active authenticator/authenticated sessions were found. The Neon-managed roles remain unchanged; production Data API settings were not inspected or changed.
+- The Render restore endpoint is deployed but has not been triggered. The empty schema-7 restore database and scoped restore role are ready; the B2 object is verified, but independent restore verification is still outstanding.
+- The Render trigger secret was rotated, while the Cloudflare Worker secret binding remains on its previous value. The backup-trigger cron is intentionally paused (empty schedule) until the secret is synchronized. The last successful B2 backup remains available, but automated daily backups are not currently scheduled.
+
+### Immediate next actions
+
+1. Synchronize the Cloudflare `ATLAS_BACKUP_TRIGGER_SECRET` binding with the Render staging value; keep the cron paused until verified.
+2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and set `ATLAS_RESTORE_TESTED=true`.
+3. Disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
+4. Keep the separate Neon Data API review for production, real authenticated tenant isolation, owner/admin account provisioning, email verification, South African POPIA/legal review, custom domain/TLS, alerting and independent security review as open launch gates.
+
+ATLAS remains pre-production. The staging API/ingestion and role hardening checks are now green; the independent restore and reactivation of scheduled backups remain immediate blockers.
