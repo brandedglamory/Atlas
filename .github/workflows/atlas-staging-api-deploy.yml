@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "cloudflare/atlas-api-staging.ts"
+      - "cloudflare/gdacs-rss.ts"
       - "cloudflare/wrangler.atlas-api-staging.jsonc"
       - "cloudflare/atlas-ui/**"
       - "src/migrations.mjs"
