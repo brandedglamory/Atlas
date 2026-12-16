@@ -1,45 +1,51 @@
-# Staging Worker Database Access Boundaries
+# ATLAS staging database access boundaries
 
-This document records the least-privilege target for the two deployed Cloudflare staging Workers. It is intentionally separate from the full Bun application and scheduled monitoring worker, whose cross-user/authentication access requires its own review.
+Status: pre-production only. The checks below describe the isolated Neon staging project and its Cloudflare/Render staging services. Production databases, services, credentials, DNS and traffic are outside this configuration.
 
-## Current state
+## Live staging state — 2026-12-16
 
-Both `atlas-api-staging` and `atlas-staging-ingest` currently use the same Hyperdrive binding and the same PostgreSQL login, `atlas_worker`. The live staging audit shows that role has no elevated PostgreSQL attributes or inherited memberships, and its ability to modify `schema_migrations` has been revoked. However, it still has broad DML grants on the other application tables.
+- The isolated Neon database `atlas_staging` is at migration version 7.
+- Migration 0007 enables row-level security on seven tenant-owned tables: `watchlists`, `watchlist_alerts`, `agent_jobs`, `endpoint_monitors`, `endpoint_monitor_checks`, `integration_registrations`, and `audit_events`.
+- The staging API and ingestion Workers now run the schema-7-compatible main-branch builds. The ingestion Worker has fresh persisted USGS, NASA EONET and GDACS checks; the latest recorded run accepted 218 USGS, 100 NASA EONET and 100 GDACS records.
+- The API and ingestion Workers still use the same staging Hyperdrive configuration. This is transitional, not final service-level credential separation.
+- A private Backblaze B2 staging backup was uploaded with client-side AES-256-GCM and server-side AES256 encryption; the application verified encrypted read-back. A disposable restore drill is still outstanding.
 
-The source-code access surfaces of these two Workers are narrower than the shared database credential:
+## Current parent-branch role inventory
 
-- The API Worker performs reads only. Its referenced tables are `schema_migrations`, `knowledge_nodes`, `knowledge_edges`, `source_checks`, and `audit_events`.
-- The ingestion Worker reads `schema_migrations`; it inserts/upserts `knowledge_nodes` and `knowledge_edges`; and inserts `source_checks` and `audit_events`. It does not need access to user, session, token, watchlist, monitor, or agent-job tables.
-
-The source boundary is covered by static regression tests, but the database credential is not yet split. Do not describe the Workers as least-privilege until the separate roles and Hyperdrive bindings have been provisioned and verified live.
-
-## Target role matrix
-
-| Role | Required table privileges | Explicitly not required |
+| Role | Live attributes / grants | Purpose and limitation |
 |---|---|---|
-| `atlas_api_reader` | SELECT on `schema_migrations`, `knowledge_nodes`, `knowledge_edges`, `source_checks`, `audit_events` | All INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, schema CREATE |
-| `atlas_ingest_writer` | SELECT on `schema_migrations`; INSERT and UPDATE on `knowledge_nodes` and `knowledge_edges`; INSERT on `source_checks` and `audit_events` | Access to all user-owned/authentication tables; DELETE/TRUNCATE; schema CREATE |
-| `atlas_owner` | Dedicated migration-only identity | Must never be configured as a Worker/runtime connection |
+| `atlas_worker` | LOGIN, NOINHERIT; no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS; membership in `atlas_api_reader` with INHERIT false and SET true. It still has the transitional ingestion write grants. | Shared Hyperdrive login for API and ingestion until the API read-only role switch and separate bindings are completed. |
+| `atlas_api_reader` | Currently LOGIN-enabled; SELECT-only on the five global intelligence, source-check, audit and migration tables. | Intended read-only role assumed by the API Worker. |
+| `atlas_ingest_writer` | Currently LOGIN-enabled; restricted ingestion grants. | Reserved for a future dedicated ingestion Hyperdrive login. |
+| `atlas_backup_reader` | LOGIN-enabled, SELECT-only access required for logical backup. | Render staging backup process. |
+| `atlas_api_runtime` | LOGIN/INHERIT, no elevated attributes and owns no public tables. Current table grants are broader than the target. | Render application; tenant access relies on transaction-local `atlas.user_id` and `atlas.user_role` settings plus RLS. |
 
-Both runtime roles must have no SUPERUSER, CREATEROLE, CREATEDB, REPLICATION, or BYPASSRLS attributes, no inherited role memberships, and only the schema/database connection privileges needed for their Worker. Grant USAGE on sequences only if a future query actually needs sequence allocation; the current ingestion/API SQL uses application IDs and bigserial defaults for inserted audit/check rows, so validate the sequence requirements with live privilege tests before finalizing the grant list.
+The staging parent currently has no user accounts or tenant-owned rows. Do not claim end-to-end cross-tenant isolation has been proven with real authenticated users. The elevated `atlas_owner` role is migration-only and must never be used as an application runtime login.
 
-## Required infrastructure sequence
+## Disposable validation performed
 
-1. Provision the two runtime login roles in the isolated Neon staging project only.
-2. Apply explicit table grants and default-privilege restrictions; verify every positive and negative privilege with `has_table_privilege` and `has_sequence_privilege`.
-3. Create separate Hyperdrive configurations using each role's own connection string.
-4. Bind the API Worker only to its read-only Hyperdrive configuration and the ingestion Worker only to its ingestion configuration.
-5. Deploy both Workers to staging and run authenticated/live smoke checks. Verify the API still reads current graph/source status and the ingestion Worker can upsert graph data and persist source/audit outcomes.
-6. Remove the shared broad `atlas_worker` binding after both independent paths pass. Keep the migration workflow on `atlas_owner`; never point it at production.
-7. Retain the broader tenant-RLS project as a separate workstream for the Bun application and monitoring worker. Do not enable blanket RLS on globally sourced intelligence/system tables.
+The staging-only scripts `cloudflare/staging-worker-least-privilege.sql` and `cloudflare/staging-api-runtime-least-privilege.sql` were applied only to the disposable Neon branch `atlas-privilege-validation-20261216`, not to the parent staging branch.
 
-## Acceptance evidence
+Read-only catalog and role-switch checks on that branch confirmed:
 
-- API role: all five required SELECT checks true; all write checks false.
-- Ingestion role: only the listed SELECT/INSERT/UPDATE checks true; all user/auth table checks and all DELETE/TRUNCATE/DDL checks false.
-- Both roles: no elevated attributes and no inherited memberships.
-- Cloudflare architecture inspection confirms distinct Hyperdrive bindings.
-- Staging API read checks and scheduled/manual ingestion integration checks pass against the isolated Neon database.
-- Production database, production Workers, and production credentials remain untouched.
+- `atlas_api_reader` and `atlas_ingest_writer` become NOLOGIN capability roles.
+- `atlas_worker` remains LOGIN/NOINHERIT and can explicitly `SET ROLE atlas_api_reader`.
+- Under that role switch, `session_user = atlas_worker` and `current_user = atlas_api_reader`; the reader can SELECT graph/audit data but cannot INSERT or UPDATE it.
+- The runtime role cannot DELETE shared graph rows, mutate or delete audit/backup history, write provider checks, or alter migration history after the proposed runtime ACL script.
+- The scripts were not applied to the parent database. The current deployed API Worker therefore must not yet be assumed to use the read-only role.
 
-A green source CI run alone does not satisfy these database/infrastructure acceptance checks.
+## Candidate code and required rollout
+
+The staging role-hardening candidate adds `SET ROLE atlas_api_reader` to each API database query path, upgrades the authenticated isolation probe to check both login and effective role, and adds security headers plus regression tests. It must pass CI before deployment.
+
+Safe rollout sequence:
+
+1. Retain the verified encrypted B2 backup and keep production isolated.
+2. Review and merge the staging-only role-hardening code after CI passes.
+3. Apply the reviewed worker ACL script to the isolated staging parent during a controlled staging change; immediately verify role flags, memberships, table grants and sequence grants.
+4. Deploy the API Worker with `SET ROLE atlas_api_reader`; run the authenticated isolation workflow and live API read checks.
+5. Deploy the narrowed `atlas_api_runtime` grants only after application write-path coverage is confirmed; run staging application integration and auth flows.
+6. Provision separate API-reader and ingestion-writer Hyperdrive configurations and bind each Worker to its dedicated identity; remove the shared transitional credential only after both paths pass.
+7. Restore the encrypted B2 snapshot into a separate empty disposable Neon branch; compare schema, table/sequence allowlists, row counts and checksums, and record measured RTO before declaring recovery verified.
+
+Never execute these staging scripts against production. A green CI run, a successful upload/read-back, or a successful role test on a disposable branch does not by itself establish production readiness.
