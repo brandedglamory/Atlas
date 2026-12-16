@@ -43,7 +43,7 @@ function evaluate(overrides = {}) {
     roleAttributes: loginRoleAttributes,
     readerRoleAttributes,
     readerPrivileges,
-    memberships: ["atlas_api_reader"],
+    memberships: [{ roleName: "atlas_api_reader", inheritOption: false, setOption: true }],
     connectableDatabases: ["atlas_staging", "postgres", "template1"],
     ...overrides,
   });
@@ -60,7 +60,7 @@ test("passes when atlas_worker inherits only the NOLOGIN SELECT-only API role", 
 });
 
 test("fails when the login inherits any role other than the read-only API role", () => {
-  const result = evaluate({ memberships: ["atlas_api_reader", "production_admin"] });
+  const result = evaluate({ memberships: [{ roleName: "atlas_api_reader", inheritOption: false, setOption: true }, { roleName: "production_admin", inheritOption: true, setOption: true }] });
   assert.equal(result.passed, false);
   assert.deepEqual(result.inheritedRoles, ["atlas_api_reader", "production_admin"]);
 });
@@ -69,6 +69,22 @@ test("fails when the shared login inherits role privileges by default", () => {
   const result = evaluate({ roleAttributes: { ...loginRoleAttributes, rolinherit: true } });
   assert.equal(result.passed, false);
   assert.equal(result.checks.leastPrivilegeLoginRoleAttributes, false);
+});
+
+test("fails when reader privileges are inherited instead of requiring SET ROLE", () => {
+  const result = evaluate({
+    memberships: [{ roleName: "atlas_api_reader", inheritOption: true, setOption: true }]
+  });
+  assert.equal(result.passed, false);
+  assert.equal(result.checks.expectedReadOnlyRoleMembership, false);
+});
+
+test("fails when the staging login cannot explicitly SET ROLE", () => {
+  const result = evaluate({
+    memberships: [{ roleName: "atlas_api_reader", inheritOption: false, setOption: false }]
+  });
+  assert.equal(result.passed, false);
+  assert.equal(result.checks.expectedReadOnlyRoleMembership, false);
 });
 
 test("fails when the API role can log in directly", () => {
