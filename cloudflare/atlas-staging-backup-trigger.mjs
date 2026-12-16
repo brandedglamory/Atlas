@@ -23,7 +23,7 @@ async function runBackup(env, scheduledTime) {
    method: "POST",
    headers: { "Authorization": "Bearer " + token, "Accept": "application/json" },
    signal: controller.signal,
-   redirect: "error"
+   redirect: "manual"
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || !["success", "skipped"].includes(body.status)) {
