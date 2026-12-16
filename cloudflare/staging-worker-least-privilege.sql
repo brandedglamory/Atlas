@@ -65,6 +65,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
 -- is later provisioned through a secure credential workflow.
 ALTER ROLE atlas_api_reader NOLOGIN;
 ALTER ROLE atlas_ingest_writer NOLOGIN;
+ALTER ROLE atlas_worker NOINHERIT;
 GRANT atlas_api_reader TO atlas_worker;
 
 -- atlas_api_reader remains SELECT-only; atlas_ingest_writer retains its
