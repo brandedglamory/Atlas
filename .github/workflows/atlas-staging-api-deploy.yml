@@ -144,7 +144,7 @@ jobs:
               local http_code
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' \
-                "$base/api/intelligence/weather?lat=0&lon=0")"
+                "$base/api/intelligence/weather?lat=0&lon=0" || true)"
               if [ "$http_code" = "200" ] && jq -e '.provider == "Open-Meteo" and (.current | type == "object") and (.daily | type == "object")' "$response_file" >/dev/null; then
                 jq '{provider, fetchedAt, timezone, current, forecastDays: (.daily.time | length)}' "$response_file"
                 ok=true
