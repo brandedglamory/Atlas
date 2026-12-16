@@ -26,8 +26,10 @@ CREATE POLICY audit_events_tenant_isolation ON audit_events FOR ALL
   USING (user_id = nullif(current_setting('atlas.user_id',true),'')::uuid OR current_setting('atlas.user_role',true)='admin' OR current_user IN ('atlas_backup_reader','atlas_restore_runner'))
   WITH CHECK (user_id = nullif(current_setting('atlas.user_id',true),'')::uuid OR current_setting('atlas.user_role',true)='admin' OR current_user IN ('atlas_backup_reader','atlas_restore_runner'));
 
+CREATE POLICY audit_events_system_reader ON audit_events FOR SELECT
+  USING (user_id IS NULL AND current_user IN ('atlas_api_reader','atlas_worker'));
 CREATE POLICY audit_events_worker_insert ON audit_events FOR INSERT
-  WITH CHECK (current_user='atlas_worker');
+  WITH CHECK (user_id IS NULL AND current_user IN ('atlas_worker','atlas_ingest_writer'));
 
 ALTER TABLE endpoint_monitor_checks ENABLE ROW LEVEL SECURITY;
 CREATE POLICY endpoint_monitor_checks_tenant_isolation ON endpoint_monitor_checks FOR ALL
