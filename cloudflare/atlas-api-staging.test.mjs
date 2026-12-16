@@ -81,7 +81,7 @@ describe("ATLAS free-tier staging API", () => {
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     const body = await response.json();
     assert.equal(response.status, 503);
-    assert.equal(attempts, 3);
+    assert.equal(attempts, 4);
     assert.equal(body.status, "unavailable");
     assert.equal(body.reason, "upstream_http_error");
     assert.equal(body.upstreamStatus, 503);
@@ -295,14 +295,33 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(requestInit.cf.cacheEverything, true);
   });
 
-  test("provider JSON rejects responses above the one-megabyte limit", async () => {
-    globalThis.fetch = async () => new Response("{}", {
-      status: 200,
-      headers: { "content-type": "application/json", "content-length": "1048577" }
-    });
+  test("oversized NASA JSON is rejected and the verified GDACS fallback is used", async () => {
+    let nasaAttempts = 0;
+    let gdacsAttempts = 0;
+    const rss = `<?xml version="1.0"?><rss><channel><item>
+      <title>Verified GDACS alert</title>
+      <link>https://www.gdacs.org/report.aspx?eventid=789</link>
+      <guid>gdacs-789</guid>
+    </item></channel></rss>`;
+    globalThis.fetch = async input => {
+      if (String(input).includes("eonet.gsfc.nasa.gov")) {
+        nasaAttempts += 1;
+        return new Response("{}", {
+          status: 200,
+          headers: { "content-type": "application/json", "content-length": "1048577" }
+        });
+      }
+      gdacsAttempts += 1;
+      return new Response(rss, { status: 200, headers: { "content-type": "application/rss+xml" } });
+    };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
-    assert.equal(response.status, 503);
-    assert.equal((await response.json()).reason, "upstream_unavailable");
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(nasaAttempts, 1);
+    assert.equal(gdacsAttempts, 1);
+    assert.equal(body.provider, "GDACS");
+    assert.equal(body.fallbackReason, "Response exceeded size limit");
+    assert.equal(body.items[0].title, "Verified GDACS alert");
   });
 
   test("unknown routes return 404", async () => {
