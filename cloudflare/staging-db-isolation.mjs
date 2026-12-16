@@ -20,7 +20,7 @@ export function evaluateStagingIsolation({
     ? { roleName: membership, inheritOption: null, setOption: null }
     : membership).filter((membership) => membership.roleName && membership.roleName !== identity.loginUser)
     .sort((a, b) => a.roleName.localeCompare(b.roleName));
-  const inheritedRoles = [...new Set(roleMemberships.map((membership) => membership.roleName))].sort();
+  const membershipRoleNames = [...new Set(roleMemberships.map((membership) => membership.roleName))].sort();
   const databases = [...new Set(connectableDatabases)]
     .filter((name) => !NEON_SYSTEM_DATABASES.has(name))
     .sort();
@@ -62,7 +62,7 @@ export function evaluateStagingIsolation({
       exactlyOneConnectableApplicationDatabase: exactlyOneDatabase,
       currentDatabaseIsOnlyConnectableApplicationDatabase: currentDatabaseOnly,
     },
-    inheritedRoles,
+    membershipRoleNames,
     roleMemberships,
     connectableDatabases: databases,
     currentDatabase: identity.currentDatabase || null,
