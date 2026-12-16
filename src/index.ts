@@ -258,7 +258,7 @@ if(u.pathname==="/api/docs"&&req.method==="GET")return new Response("<!doctype h
 }
 if(u.pathname==="/internal/staging/restore-drill"&&req.method==="POST"){
   if(Bun.env.ATLAS_ENV!=="staging"||Bun.env.ATLAS_RESTORE_DRILL_ENABLED!=="true")return Response.json({error:"Not found"},{status:404,headers});
-  const expected=String(Bun.env.ATLAS_BACKUP_TRIGGER_SECRET||"");
+  const expected=String(Bun.env.ATLAS_RESTORE_TRIGGER_SECRET||"");
   const supplied=String(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   const a=Buffer.from(expected),b=Buffer.from(supplied);
   if(!expected||a.length!==b.length||!timingSafeEqual(a,b))return Response.json({error:"Unauthorized"},{status:401,headers});
