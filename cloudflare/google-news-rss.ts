@@ -29,7 +29,7 @@ function tagValue(item: string, tag: string): string {
   return decodeXml(expression.exec(item)?.[1] || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-export function parseGoogleNewsRss(xml: string): { records: GoogleNewsRecord[]; rejected: number; total: number } {
+export function parseNewsRss(xml: string, defaultPublisher: string, allowedHosts: string[]): { records: GoogleNewsRecord[]; rejected: number; total: number } {
   if (typeof xml !== "string" || !/<rss\b/i.test(xml) || !/<channel\b/i.test(xml)) {
     throw new Error("GOOGLE_NEWS_INVALID_RSS");
   }
@@ -46,7 +46,8 @@ export function parseGoogleNewsRss(xml: string): { records: GoogleNewsRecord[]; 
     let safeUrl: string | null = null;
     try {
       const parsed = new URL(link);
-      if (parsed.protocol === "https:" && !parsed.username && !parsed.password) safeUrl = parsed.toString();
+      const hostAllowed = allowedHosts.some(host => parsed.hostname === host || parsed.hostname.endsWith("." + host));
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password && hostAllowed) safeUrl = parsed.toString();
     } catch {
       safeUrl = null;
     }
@@ -60,7 +61,7 @@ export function parseGoogleNewsRss(xml: string): { records: GoogleNewsRecord[]; 
     } catch {
       publisherUrl = null;
     }
-    const domain = sourceMatch ? decodeXml(sourceMatch[2]).replace(/<[^>]*>/g, " ").trim() : "Google News";
+    const domain = sourceMatch ? decodeXml(sourceMatch[2]).replace(/<[^>]*>/g, " ").trim() : defaultPublisher;
     const publishedRaw = tagValue(item, "pubDate");
     const publishedMs = publishedRaw ? Date.parse(publishedRaw) : NaN;
     const id = "google-news:" + encodeURIComponent(guid || safeUrl || title).slice(0, 360);
@@ -82,4 +83,8 @@ export function parseGoogleNewsRss(xml: string): { records: GoogleNewsRecord[]; 
     });
   }
   return { records, rejected, total: items.length };
+}
+
+export function parseGoogleNewsRss(xml: string) {
+  return parseNewsRss(xml, "Google News", ["news.google.com"]);
 }
