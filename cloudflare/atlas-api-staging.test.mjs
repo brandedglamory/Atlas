@@ -317,7 +317,7 @@ describe("ATLAS free-tier staging API", () => {
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     const body = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(nasaAttempts, 3);
+    assert.equal(nasaAttempts, 1);
     assert.equal(gdacsAttempts, 1);
     assert.equal(body.provider, "GDACS");
     assert.equal(body.fallbackReason, "Response exceeded size limit");
