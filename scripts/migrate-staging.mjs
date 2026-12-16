@@ -20,6 +20,9 @@ try {
   await runMigrations(sql);
   const migration = await assertMigrationsCurrent(sql);
 
+  await sql.unsafe("REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.schema_migrations FROM atlas_worker");
+  await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations TO atlas_worker");
+
   const roleRows = await sql.unsafe(`SELECT
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_reader') AS reader_no_login,
@@ -35,6 +38,10 @@ try {
     has_table_privilege('atlas_api_runtime','public.sessions','SELECT') AS api_runtime_read_sessions,
     has_table_privilege('atlas_worker','public.users','SELECT') AS worker_read_users,
     has_table_privilege('atlas_worker','public.sessions','SELECT') AS worker_read_sessions,
+    has_table_privilege('atlas_worker','public.schema_migrations','SELECT') AS can_read_migration_ledger,
+    has_table_privilege('atlas_worker','public.schema_migrations','INSERT') AS can_insert_migration_ledger,
+    has_table_privilege('atlas_worker','public.schema_migrations','UPDATE') AS can_update_migration_ledger,
+    has_table_privilege('atlas_worker','public.schema_migrations','DELETE') AS can_delete_migration_ledger,
     has_table_privilege('atlas_worker','public.knowledge_nodes','SELECT') AS worker_read_graph,
     has_table_privilege('atlas_worker','public.knowledge_nodes','INSERT') AS worker_insert_graph,
     has_table_privilege('atlas_worker','public.knowledge_nodes','DELETE') AS worker_delete_graph,
@@ -69,7 +76,14 @@ try {
     has_table_privilege('atlas_api_runtime','public.backup_runs','UPDATE') AS runtime_update_backups,
     has_table_privilege('atlas_api_runtime','public.backup_runs','DELETE') AS runtime_delete_backups`);
   const roles = roleRows[0] || {};
+  if (roles.can_read_migration_ledger !== true ||
+      roles.can_insert_migration_ledger !== false ||
+      roles.can_update_migration_ledger !== false ||
+      roles.can_delete_migration_ledger !== false) {
+    throw new Error("migration-ledger privilege verification failed");
+  }
   const mustBeTrue = [
+    "can_read_migration_ledger",
     "api_runtime_safe", "reader_no_login", "ingest_no_login", "backup_login",
     "worker_login_noinherit", "worker_can_set_reader_role",
     "api_runtime_read_users", "api_runtime_read_sessions",
