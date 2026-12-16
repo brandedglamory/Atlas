@@ -26,7 +26,8 @@ export function evaluateStagingIsolation({
   const expectedReaderMembership = inheritedRoles.length === 1 && inheritedRoles[0] === "atlas_api_reader";
   const roleFlags = ["rolsuper", "rolcreaterole", "rolcreatedb", "rolbypassrls"];
   const leastPrivilegeLoginRole = Boolean(roleAttributes)
-    && roleFlags.every((flag) => roleAttributes[flag] === false);
+    && roleFlags.every((flag) => roleAttributes[flag] === false)
+    && roleAttributes.rolinherit === false;
   const readerRoleCannotLogin = readerRoleAttributes.rolcanlogin === false
     && roleFlags.every((flag) => readerRoleAttributes[flag] === false);
   const readerSelects = [
