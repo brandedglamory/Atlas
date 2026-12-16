@@ -1,10 +1,12 @@
 import postgres from "postgres";
 import { readBoundedText } from "../workers/bounded-response.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
+import { parseGdacsRss } from "./gdacs-rss";
 
 const SOURCES = {
   earthquakes: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
   naturalEvents: "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100",
+  gdacs: "https://www.gdacs.org/xml/rss_24h.xml",
   weather: "https://api.open-meteo.com/v1/forecast",
   news: "https://api.gdeltproject.org/api/v2/doc/doc"
 };
@@ -60,6 +62,29 @@ async function getJson(url: string, source: string): Promise<any> {
     if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
   }
   throw lastError instanceof Error ? lastError : new Error(source + "_UNAVAILABLE");
+}
+
+async function getText(url: string, source: string): Promise<string> {
+  const requestedOrigin = new URL(url).origin;
+  const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
+    headers: {
+      "user-agent": "ATLAS-Global-Intelligence/1.0",
+      accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8"
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(8000)
+  };
+  init.cf = { cacheTtl: 300, cacheEverything: true };
+  const response = await fetch(url, init);
+  if (new URL(response.url || url).origin !== requestedOrigin) {
+    throw new Error(source + "_REDIRECT_ORIGIN_NOT_ALLOWED");
+  }
+  if (!response.ok) throw new Error(source + "_HTTP_" + response.status);
+  const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!["application/rss+xml", "application/xml", "text/xml"].includes(contentType)) {
+    throw new Error(source + "_INVALID_CONTENT_TYPE_" + contentType.slice(0, 80));
+  }
+  return readBoundedText(response, 2 * 1024 * 1024);
 }
 
 function validCoordinates(lat: string | null, lon: string | null) {
@@ -295,22 +320,53 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         });
       }
       if (url.pathname === "/api/intelligence/natural-events") {
-        const data = await getJson(SOURCES.naturalEvents, "NASA_EONET");
-        if (!Array.isArray(data.events)) throw new Error("NASA_EONET_INVALID_SCHEMA");
-        return json({
-          source: "https://eonet.gsfc.nasa.gov/api/v3/events",
-          provider: "NASA EONET",
-          fetchedAt: new Date().toISOString(),
-          items: data.events.map((event: any) => ({
-            id: String(event.id),
-            title: String(event.title),
-            description: event.description ?? null,
-            categories: Array.isArray(event.categories) ? event.categories.map((category: any) => category.title) : [],
-            geometry: Array.isArray(event.geometry) ? event.geometry : [],
-            sources: Array.isArray(event.sources) ? event.sources : [],
-            closed: event.closed ?? null
-          }))
-        });
+        try {
+          const data = await getJson(SOURCES.naturalEvents, "NASA_EONET");
+          if (!Array.isArray(data.events)) throw new Error("NASA_EONET_INVALID_SCHEMA");
+          return json({
+            source: SOURCES.naturalEvents,
+            provider: "NASA EONET",
+            fetchedAt: new Date().toISOString(),
+            items: data.events.map((event: any) => ({
+              id: String(event.id),
+              title: String(event.title),
+              description: event.description ?? null,
+              categories: Array.isArray(event.categories) ? event.categories.map((category: any) => category.title) : [],
+              geometry: Array.isArray(event.geometry) ? event.geometry : [],
+              sources: Array.isArray(event.sources) ? event.sources : [],
+              closed: event.closed ?? null
+            }))
+          });
+        } catch (nasaError) {
+          const rss = await getText(SOURCES.gdacs, "GDACS");
+          const parsed = parseGdacsRss(rss);
+          if (parsed.records.length === 0) throw new Error("GDACS_NO_VALID_RECORDS");
+          const fallbackReason = nasaError instanceof Error ? nasaError.message.slice(0, 120) : "NASA_EONET_UNAVAILABLE";
+          return json({
+            source: SOURCES.gdacs,
+            provider: "GDACS",
+            fallbackFor: "NASA EONET",
+            fallbackReason,
+            fetchedAt: new Date().toISOString(),
+            items: parsed.records.map(event => ({
+              id: event.id,
+              title: event.title,
+              description: event.description,
+              eventType: event.eventType,
+              eventId: event.eventId,
+              episodeId: event.episodeId,
+              alertLevel: event.alertLevel,
+              country: event.country,
+              severity: event.severity,
+              severityText: event.severityText,
+              severityUnit: event.severityUnit,
+              publishedAt: event.publishedAt,
+              coordinates: event.coordinates,
+              url: event.link,
+              source: "GDACS"
+            }))
+          });
+        }
       }
       if (url.pathname === "/api/intelligence/weather") {
         const coordinates = validCoordinates(url.searchParams.get("lat"), url.searchParams.get("lon"));
