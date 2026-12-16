@@ -1,14 +1,6 @@
 name: ATLAS staging database migrations
 
 on:
-  push:
-    branches:
-      - atlas/tigris-staging-storage-2026-12-14
-    paths:
-      - 'scripts/migrate-staging.mjs'
-      - 'src/migrations.mjs'
-      - 'migrations/**'
-      - '.github/workflows/atlas-staging-migrate.yml'
   workflow_dispatch:
 
 permissions:
