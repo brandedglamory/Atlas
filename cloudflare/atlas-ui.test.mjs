@@ -26,6 +26,12 @@ test("dashboard JavaScript parses before deployment", () => {
   assert.doesNotThrow(() => new Function(app));
 });
 
+test("dashboard requires fresh GDACS coverage while preserving NASA degraded status", () => {
+  assert.match(app, /const required=\["usgs","gdacs"\]/);
+  assert.match(app, /source\.sourceKey==="nasa-eonet"/);
+  assert.match(app, /nasaCheck\?\.ok===true/);
+});
+
 test("dashboard marks old ingestion records stale instead of showing false availability", () => {
   assert.match(app, /INGESTION_FRESHNESS_LIMIT_MS=10\*60\*1000/);
   assert.match(app, /Date.parse\(value\|\|""\)/);
