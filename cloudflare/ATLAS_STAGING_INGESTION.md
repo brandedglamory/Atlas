@@ -1,16 +1,18 @@
 # ATLAS isolated staging knowledge ingestion
 
-This is a separate Worker. It does not reuse the production monitor worker or its `DATABASE_URL`. It binds only to the existing isolated staging Hyperdrive configuration and refuses to run unless the database identity is `atlas_worker`, database is `atlas_staging`, schema is v5, and the role has the required INSERT grants.
+This is a separate Worker. It does not reuse the production monitor worker or its `DATABASE_URL`. It binds only to the existing isolated staging Hyperdrive configuration and refuses to run unless the database identity is `atlas_worker`, database is `atlas_staging`, schema is v6, and the role has the required INSERT grants.
 
 ## Behaviour
 
-- Manual authenticated `POST /run` only; no cron, queue, public GET trigger or automatic schedule.
+- Authenticated `POST /run` is available for deliberate manual runs; the deployed Worker also runs on a five-minute Cloudflare Cron Trigger.
+- Scheduled runs do not require or expose the bearer token; public manual POST requests still require the `ATLAS_INGEST_TOKEN` secret.
 - Fetches live USGS earthquakes and NASA EONET open natural events.
 - Validates provider response shapes and record identity before writes.
 - Uses stable IDs and PostgreSQL upserts, so repeated runs update existing records rather than duplicate them.
 - Preserves provider URLs, provider event timestamps, categories and coordinates.
 - Does not delete old graph data.
 - If one source is unavailable, the other may still be ingested and the response reports partial status. If both fail, no database writes are attempted.
+- HTTP 429 responses are recorded as provider-degraded without immediate retries; transient 5xx responses receive bounded retries. This avoids amplifying provider rate limits.
 - A database transaction wraps each run; an identity or write failure rolls back the run.
 - Successful or partial runs append one `audit_events` record and one `source_checks` record per provider in the same transaction as graph upserts. The audit records include request ID, provider outcomes and accepted/rejected counts, but never the bearer token.
 - No production connection, data, secret or binding is referenced.
@@ -32,4 +34,4 @@ The `/run` endpoint is not usable until the secret is configured. Keep the token
 
 `POST https://atlas-staging-ingest.<account-subdomain>.workers.dev/run`
 
-The first run must be deliberately triggered by an operator. No scheduled ingestion is enabled by this change.
+The deployed schedule is `*/5 * * * *` (every five minutes). Verify the latest `audit_events` row and provider-specific `source_checks` before treating ingestion as healthy.
