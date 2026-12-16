@@ -5,7 +5,7 @@ import atlas from "./atlas-api-staging.ts";
 
 describe("ATLAS free-tier staging API", () => {
   test("staging schema guard tracks the latest source migration", () => {
-    assert.equal(LATEST_MIGRATION_VERSION, 6);
+    assert.equal(LATEST_MIGRATION_VERSION, 7);
   });
 
   let originalFetch;
