@@ -26,7 +26,7 @@ function decodeXml(value: string): string {
 
 function tagValue(item: string, tag: string): string {
   const expression = new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i");
-  return decodeXml(expression.exec(item)?.[1] || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+  return decodeXml(expression.exec(item)?.[1] || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function parseGoogleNewsRss(xml: string): { records: GoogleNewsRecord[]; rejected: number; total: number } {
