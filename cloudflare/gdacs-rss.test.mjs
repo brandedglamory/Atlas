@@ -45,6 +45,11 @@ test("parses GDACS RSS metadata, provenance and GeoRSS coordinates", () => {
   assert.equal(event.publishedAt, "2026-12-16T01:40:00.000Z");
 });
 
+test("accepts a valid empty GDACS feed without fabricating events", () => {
+  const parsed = parseGdacsRss('<?xml version="1.0"?><rss><channel></channel></rss>');
+  assert.deepEqual(parsed, { records: [], rejected: 0, total: 0 });
+});
+
 test("normalizes legacy HTTP GDACS report links to HTTPS", () => {
   const legacyHttp = feed.replace("https://www.gdacs.org/report.aspx", "http://www.gdacs.org/report.aspx");
   const parsed = parseGdacsRss(legacyHttp);
