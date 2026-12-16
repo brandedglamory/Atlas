@@ -83,8 +83,8 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(integrations, /integration_registrations_service_idx/);
   assert.match(tenantRls, /ALTER TABLE watchlists ENABLE ROW LEVEL SECURITY/);
   assert.match(tenantRls, /CREATE POLICY audit_events_system_reader ON audit_events FOR SELECT/);
-  assert.match(tenantRls, /user_id IS NULL AND current_user IN \\(\x27atlas_api_reader\x27,\x27atlas_worker\x27\\)/);
-  assert.match(tenantRls, /user_id IS NULL AND current_user IN \\(\x27atlas_worker\x27,\x27atlas_ingest_writer\x27\\)/);
+  assert.match(tenantRls, /user_id IS NULL AND current_user IN \(\x27atlas_api_reader\x27,\x27atlas_worker\x27\)/);
+  assert.match(tenantRls, /user_id IS NULL AND current_user IN \(\x27atlas_worker\x27,\x27atlas_ingest_writer\x27\)/);
   assert.match(tenantRls, /CREATE POLICY endpoint_monitor_checks_tenant_isolation/);
   assert.match(tenantRls, /CREATE POLICY watchlist_alerts_tenant_isolation/);
 });
