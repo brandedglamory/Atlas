@@ -52,7 +52,7 @@ export default {
     }
 
     const sql = postgres(env.HYPERDRIVE.connectionString, {
-      max: 5,
+      max: 1,
       fetch_types: false,
       connection: { application_name: "ATLAS staging isolation probe" },
     });
