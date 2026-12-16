@@ -18,24 +18,61 @@ try {
   }
 
   await runMigrations(sql);
-
-  await sql.begin(async tx => {
-    await tx.unsafe("GRANT USAGE ON SCHEMA public TO atlas_worker");
-    await tx.unsafe("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO atlas_worker");
-    await tx.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_worker");
-    await tx.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO atlas_worker");
-    await tx.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO atlas_worker");
-  });
-
   const migration = await assertMigrationsCurrent(sql);
-  const privileges = await sql.unsafe(`SELECT
-    has_table_privilege('atlas_worker', 'public.users', 'SELECT') AS can_select_users,
-    has_table_privilege('atlas_worker', 'public.users', 'INSERT') AS can_insert_users,
-    has_table_privilege('atlas_worker', 'public.users', 'UPDATE') AS can_update_users,
-    has_table_privilege('atlas_worker', 'public.users', 'DELETE') AS can_delete_users,
-    has_sequence_privilege('atlas_worker', 'public.audit_events_id_seq', 'USAGE') AS can_use_audit_sequence`);
-  if (!Object.values(privileges[0] || {}).every(Boolean)) {
-    throw new Error("Runtime role privilege verification failed");
+
+  const roleRows = await sql.unsafe(`SELECT
+    (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
+    has_table_privilege('atlas_api_runtime','public.users','SELECT') AS api_runtime_read_users,
+    has_table_privilege('atlas_api_runtime','public.sessions','SELECT') AS api_runtime_read_sessions,
+    has_table_privilege('atlas_worker','public.users','SELECT') AS worker_read_users,
+    has_table_privilege('atlas_worker','public.sessions','SELECT') AS worker_read_sessions,
+    has_table_privilege('atlas_worker','public.knowledge_nodes','SELECT') AS worker_read_graph,
+    has_table_privilege('atlas_worker','public.audit_events','INSERT') AS worker_insert_audit,
+    has_table_privilege('atlas_api_reader','public.users','SELECT') AS reader_read_users,
+    has_table_privilege('atlas_api_reader','public.sessions','SELECT') AS reader_read_sessions,
+    has_table_privilege('atlas_api_reader','public.audit_events','SELECT') AS reader_read_audit,
+    has_table_privilege('atlas_api_reader','public.knowledge_nodes','INSERT') AS reader_write_graph,
+    has_table_privilege('atlas_ingest_writer','public.users','SELECT') AS ingest_read_users,
+    has_table_privilege('atlas_ingest_writer','public.sessions','SELECT') AS ingest_read_sessions,
+    has_table_privilege('atlas_ingest_writer','public.knowledge_nodes','INSERT') AS ingest_insert_graph,
+    has_table_privilege('atlas_ingest_writer','public.knowledge_nodes','UPDATE') AS ingest_update_graph,
+    has_table_privilege('atlas_ingest_writer','public.knowledge_nodes','DELETE') AS ingest_delete_graph,
+    has_table_privilege('atlas_ingest_writer','public.audit_events','INSERT') AS ingest_insert_audit,
+    has_table_privilege('atlas_ingest_writer','public.audit_events','SELECT') AS ingest_read_audit,
+    has_table_privilege('atlas_backup_reader','public.users','SELECT') AS backup_read_users,
+    has_table_privilege('atlas_backup_reader','public.sessions','SELECT') AS backup_read_sessions,
+    has_table_privilege('atlas_backup_reader','public.users','INSERT') AS backup_write_users,
+    has_table_privilege('atlas_backup_reader','public.users','UPDATE') AS backup_update_users,
+    has_table_privilege('atlas_backup_reader','public.users','DELETE') AS backup_delete_users`);
+  const roles = roleRows[0] || {};
+  const mustBeTrue = [
+    "api_runtime_safe", "api_runtime_read_users", "api_runtime_read_sessions",
+    "worker_read_graph", "worker_insert_audit", "reader_read_audit",
+    "ingest_insert_graph", "ingest_update_graph", "ingest_insert_audit",
+    "backup_read_users", "backup_read_sessions"
+  ];
+  const mustBeFalse = [
+    "worker_read_users", "worker_read_sessions",
+    "reader_read_users", "reader_read_sessions", "reader_write_graph",
+    "ingest_read_users", "ingest_read_sessions", "ingest_delete_graph", "ingest_read_audit",
+    "backup_write_users", "backup_update_users", "backup_delete_users"
+  ];
+  if (mustBeTrue.some(key => roles[key] !== true) || mustBeFalse.some(key => roles[key] !== false)) {
+    throw new Error("Least-privilege role verification failed");
+  }
+
+  const rlsRows = await sql.unsafe(`SELECT
+    (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relname IN
+      ('watchlists','agent_jobs','endpoint_monitors','integration_registrations','audit_events','endpoint_monitor_checks','watchlist_alerts')
+      AND c.relrowsecurity) AS protected_tables,
+    (SELECT count(*)::int FROM pg_policies WHERE schemaname='public' AND policyname IN
+      ('watchlists_tenant_isolation','agent_jobs_tenant_isolation','endpoint_monitors_tenant_isolation',
+       'integration_registrations_tenant_isolation','audit_events_tenant_isolation','audit_events_system_reader',
+       'audit_events_worker_insert','endpoint_monitor_checks_tenant_isolation','watchlist_alerts_tenant_isolation')) AS expected_policies`);
+  const rls = rlsRows[0] || {};
+  if (Number(rls.protected_tables) !== 7 || Number(rls.expected_policies) !== 9) {
+    throw new Error("Tenant RLS policy verification failed");
   }
 
   console.log(JSON.stringify({
@@ -43,10 +80,14 @@ try {
     database: identity[0].database,
     migrationRole: identity[0].role,
     migrationVersion: migration.appliedVersion,
-    runtimeRole: "atlas_worker",
-    runtimePrivileges: privileges[0]
+    runtimeRole: "atlas_api_runtime",
+    ingestionRole: "atlas_ingest_writer",
+    readerRole: "atlas_api_reader",
+    backupRole: "atlas_backup_reader",
+    roleChecks: roles,
+    rlsChecks: rls
   }, null, 2));
-  console.log("ATLAS staging migrations: PASS");
+  console.log("ATLAS staging migrations and least-privilege checks: PASS");
 } finally {
   await sql.end({ timeout: 5 });
 }
