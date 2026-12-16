@@ -1,11 +1,11 @@
 # ATLAS isolated staging knowledge ingestion
 
-This is a separate Worker. It does not reuse the production monitor worker or its `DATABASE_URL`. It binds only to the existing isolated staging Hyperdrive configuration and refuses to run unless the database identity is `atlas_worker`, database is `atlas_staging`, schema is v6, and the role has the required INSERT grants.
+This is a separate Worker. It does not reuse the production monitor Worker or its DATABASE_URL. It binds only to the isolated staging Hyperdrive configuration and refuses to run unless the database identity is the expected staging identity, the database is atlas_staging, the schema is v7, and the role has the required INSERT grants.
 
 ## Behaviour
 
-- Authenticated `POST /run` is available for deliberate manual runs; the deployed Worker also runs on a five-minute Cloudflare Cron Trigger.
-- Scheduled runs do not require or expose the bearer token; public manual POST requests still require the `ATLAS_INGEST_TOKEN` secret.
+- Authenticated POST /run is available for deliberate manual runs; the deployed Worker also runs on a five-minute Cloudflare Cron Trigger.
+- Scheduled runs do not require or expose the bearer token; public manual POST requests still require the ATLAS_INGEST_TOKEN secret.
 - Fetches live USGS earthquakes, NASA EONET open natural events and the official GDACS 24-hour disaster RSS feed.
 - GDACS provides independently attributed natural-disaster coverage when NASA EONET is rate-limited; NASA remains separately recorded and is never relabelled as GDACS.
 - Validates provider response shapes and record identity before writes.
@@ -15,24 +15,26 @@ This is a separate Worker. It does not reuse the production monitor worker or it
 - If a provider is unavailable, the other live providers may still be ingested and the response records each provider independently. If all providers fail, no database writes are attempted.
 - HTTP 429 responses are recorded as provider-degraded without immediate retries; transient 5xx responses receive bounded retries. This avoids amplifying provider rate limits.
 - A database transaction wraps each run; an identity or write failure rolls back the run.
-- Successful or partial runs append one `audit_events` record and one `source_checks` record per provider (USGS, NASA EONET and GDACS) in the same transaction as graph upserts. The audit records include request ID, provider outcomes and accepted/rejected counts, but never the bearer token.
+- Successful or partial runs append one audit_events record and one source_checks record per provider (USGS, NASA EONET and GDACS) in the same transaction as graph upserts. Audit records include request ID, provider outcomes and accepted/rejected counts, but never the bearer token.
 - No production connection, data, secret or binding is referenced.
 
 ## Staging database permissions
 
-The current Hyperdrive binding uses a transitional shared `atlas_worker` login. Its staging grants are restricted to the union of the two prepared least-privilege roles:
+The current Hyperdrive binding uses the transitional shared atlas_worker login. A live catalog audit on 2026-12-16 confirmed:
 
-- Read-only access to `knowledge_nodes`, `knowledge_edges`, `source_checks`, `audit_events` and `schema_migrations`.
-- INSERT/UPDATE only on graph nodes and edges.
-- INSERT only on provider checks and audit events.
-- USAGE only on the three sequences required by those inserts.
-- No DELETE privileges and no access to `users` or `sessions`.
+- atlas_worker is LOGIN and NOINHERIT, with no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS attributes. It has only the atlas_api_reader membership, with INHERIT FALSE and SET TRUE.
+- atlas_api_reader is currently LOGIN-enabled (not yet the intended NOLOGIN capability role) and has SELECT-only grants on the five global intelligence, source-check, audit and migration tables. It has no table write grants.
+- atlas_ingest_writer is currently LOGIN-enabled (not yet the intended NOLOGIN capability role) and has only the restricted ingestion grants. The running ingestion Worker continues to use atlas_worker directly.
+- atlas_backup_reader is a separate LOGIN role with SELECT-only grants for the backup service.
+- The isolated staging database is at schema version 6; tenant RLS migration 0007 is pending and no public application tables currently have RLS enabled.
 
-The `atlas_api_reader` role remains SELECT-only and `atlas_ingest_writer` retains its explicit ingestion grants. The Cloudflare Workers are not yet bound to those separate logins; separate Hyperdrive configurations are still required to enforce service-level isolation. The staging-only ACL script is `cloudflare/staging-worker-least-privilege.sql`. Never run it against production.
+The API Worker source executes SET ROLE atlas_api_reader before database query paths. The authenticated isolation probe is designed to verify the login and effective role, role attributes, privileges, memberships and connectable databases. Runtime verification remains a release gate.
+
+The target NOLOGIN settings and default-privilege restrictions are in cloudflare/staging-worker-least-privilege.sql. That staging-only script has not yet been applied. Never run it against production. The shared atlas_worker login still has direct ingestion write privileges, so the shared Hyperdrive is transitional and is not equivalent to separate service credentials.
 
 ## Secret and deployment
 
-Before deployment, configure a random token of at least 32 characters as the Worker secret `ATLAS_INGEST_TOKEN`. Do not place it in source control, plain-text vars, logs or chat. Deploy with:
+Before deployment, configure a random token of at least 32 characters as the Worker secret ATLAS_INGEST_TOKEN. Do not place it in source control, plain-text vars, logs or chat. Deploy with:
 
 ```sh
 bun install --frozen-lockfile
@@ -41,10 +43,10 @@ bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-staging-ingest.jsonc
 bunx wrangler@4 secret put ATLAS_INGEST_TOKEN --config cloudflare/wrangler.atlas-staging-ingest.jsonc
 ```
 
-The `/run` endpoint is not usable until the secret is configured. Keep the token in a secure password manager and call the endpoint with an HTTPS Bearer authorization header. Never expose the token to the mobile app.
+The /run endpoint is not usable until the secret is configured. Keep the token in a secure password manager and call the endpoint with an HTTPS Bearer authorization header. Never expose the token to the mobile app.
 
 ## Trigger
 
-`POST https://atlas-staging-ingest.<account-subdomain>.workers.dev/run`
+POST https://atlas-staging-ingest.<account-subdomain>.workers.dev/run
 
-The deployed schedule is `*/5 * * * *` (every five minutes). The staging deployment gate requires fresh successful USGS and GDACS ingestion plus a recent NASA status; NASA unavailability is surfaced as a warning and the dashboard remains DEGRADED. Verify the latest `audit_events` row and provider-specific `source_checks` before treating provider coverage as healthy.
+The deployed schedule is */5 * * * * (every five minutes). The staging deployment gate requires fresh successful USGS and GDACS ingestion plus a recent NASA status; NASA unavailability is surfaced as a warning and the dashboard remains DEGRADED. Verify the latest audit_events row and provider-specific source_checks before treating provider coverage as healthy.
