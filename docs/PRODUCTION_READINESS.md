@@ -297,3 +297,30 @@ This section supersedes the older 2026-12-15 and 2026-12-16 20:36/20:42/20:52 st
 8. Complete accessibility and native mobile authentication/device tests, independent security review and the requested 3D visualization layer.
 
 ATLAS remains pre-production. The successful encrypted backup is one important control, not a restore test or production-readiness declaration.
+
+
+## Post-merge staging verification — 2026-12-16 21:25 UTC
+
+This update supersedes the 21:15 ingestion/Worker drift observations above.
+
+- PR #117 is merged. The main-branch ATLAS staging API deployment, isolated ingestion deployment, and validation workflow all completed successfully.
+- Current deployed staging Worker versions: `atlas-staging-ingest` version `76e46eba-4a39-4ecd-a959-b1793fdf9d24` and `atlas-api-staging` version `a94ffffb-f7c9-42f9-a79e-b76dc5fa0dfc`.
+- The main-branch GDACS-enabled ingestion Worker is now active. At 21:20:32 UTC, persisted `source_checks` report USGS 218 accepted, NASA EONET 100 accepted, and GDACS 100 accepted; all three are OK. The matching audit row records 739 node upsert attempts and 736 edge upsert attempts. The graph has 1,421 nodes and 1,526 edges, with latest node/edge observations at 21:20:32 UTC.
+- The earlier deployed Worker source drift is resolved. The live ingestion cron remains every five minutes.
+
+### Backup and restore update
+
+- The 21:14:23 UTC B2 backup remains the latest successful backup: `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes, AES-256-GCM client encryption, B2 server-side AES256, encrypted read-back verified.
+- The backup trigger is daily at 02:00 UTC and its schedule was read back after redeployment.
+- A restore-drill branch named `ATLAS staging restore drill 2026-12-15` exists and is empty, but it remains at schema version 6. The restore script requires schema version 7 and an explicit object key; the Render environment currently has the restore URL, allowed host and confirmation settings, but no `ATLAS_RESTORE_OBJECT_KEY` or `ATLAS_RESTORE_TESTED` flag. The independent B2 restore has not been run.
+
+### Remaining security and launch gates
+
+- The live database has schema version 7 and seven RLS-enabled tables. The Render app login is `atlas_api_runtime`, with no BYPASSRLS or table ownership but broad CRUD grants and broad default privileges from `atlas_owner`. The proposed app-runtime ACL script in PR #113 is not applied.
+- `atlas_api_reader` and `atlas_ingest_writer` remain LOGIN/INHERIT-enabled; the Worker ACL proposal in PR #113 is not applied. The `atlas_worker` login remains NOINHERIT with the expected reader membership.
+- The database has zero users and zero tenant rows. RLS is structurally enabled and the app context can be set, but cross-tenant isolation has not been demonstrated with real authenticated tenant data. No synthetic users or demo rows were inserted.
+- No owner/admin account has been provisioned. The bootstrap secret exists, but the users table is empty.
+- Legal/operator configuration remains incomplete: operator legal name/address, privacy/support contact, Information Officer and South African POPIA/legal approval are not configured. No custom production domain is configured.
+- Email verification sender configuration and end-to-end delivery are not verified. Endpoint-monitor SSRF/DNS-pinning and request-body limits still require runtime tests. Alert routing, incident response, independent security review and RTO/RPO validation remain open.
+
+ATLAS is still pre-production. The main staging Workers and real-source ingestion are now healthy, and the encrypted backup upload/read-back gate is closed. Independent restore, complete least privilege, tenant-data isolation, authentication, legal/compliance and operational release gates remain open.
