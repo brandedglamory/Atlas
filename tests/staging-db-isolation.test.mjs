@@ -62,7 +62,7 @@ test("passes when atlas_worker inherits only the NOLOGIN SELECT-only API role", 
 test("fails when the login inherits any role other than the read-only API role", () => {
   const result = evaluate({ memberships: [{ roleName: "atlas_api_reader", inheritOption: false, setOption: true }, { roleName: "production_admin", inheritOption: true, setOption: true }] });
   assert.equal(result.passed, false);
-  assert.deepEqual(result.inheritedRoles, ["atlas_api_reader", "production_admin"]);
+  assert.deepEqual(result.membershipRoleNames, ["atlas_api_reader", "production_admin"]);
 });
 
 test("fails when the shared login inherits role privileges by default", () => {
