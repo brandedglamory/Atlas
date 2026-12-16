@@ -16,6 +16,8 @@ test("staging API Worker SQL surface is read-only and limited to global intellig
     "audit_events",
     "knowledge_edges",
     "knowledge_nodes",
+    "pg_auth_members",
+    "pg_roles",
     "schema_migrations",
     "source_checks"
   ]);
@@ -38,4 +40,21 @@ test("staging ingestion Worker writes only its global graph and provider/audit t
   assert.match(source, /ON\s+CONFLICT\s*\(from_id,\s*to_id,\s*relation\)\s+DO\s+UPDATE/i);
   assert.doesNotMatch(source, /\b(?:INSERT\s+INTO|UPDATE\s+[a-z_]+\s+SET|DELETE\s+FROM)\s+(?:public\.)?(?:users|sessions|email_verification_tokens|watchlists|agent_jobs|endpoint_monitors)\b/i);
   assert.match(source, /env\.ATLAS_ENV !== "staging"/);
+});
+
+
+test("staging API runtime ACL keeps shared evidence append-only and metadata read-only", async () => {
+  const source = await readFile(
+    new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url),
+    "utf8"
+  );
+
+  assert.match(source, /REVOKE DELETE ON TABLE public\.knowledge_nodes, public\.knowledge_edges/);
+  assert.match(source, /REVOKE INSERT, UPDATE, DELETE ON TABLE public\.source_checks, public\.schema_migrations/);
+  assert.match(source, /GRANT SELECT ON TABLE public\.source_checks, public\.schema_migrations/);
+  assert.match(source, /REVOKE UPDATE, DELETE ON TABLE public\.audit_events, public\.backup_runs/);
+  assert.match(source, /GRANT SELECT, INSERT ON TABLE public\.audit_events, public\.backup_runs/);
+  assert.match(source, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public/);
+  assert.match(source, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public/);
+  assert.doesNotMatch(source, /GRANT ALL PRIVILEGES ON ALL TABLES/);
 });
