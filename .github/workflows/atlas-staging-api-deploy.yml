@@ -71,27 +71,8 @@ jobs:
           graph_response="$(curl --connect-timeout 5 --max-time 30 --silent --show-error "$base/api/knowledge/graph?limit=1" || true)"
           echo "$graph_response" | jq '{status, source, reason, errorCode, itemsCount: (.items | length), edgesCount: (.edges | length)}'
           echo "$graph_response" | jq -e '.status == "operational" and .source == "ATLAS staging PostgreSQL" and (.items | type == "array") and (.edges | type == "array") and ((.items | length) == 0 or ((.items[0].id | type) == "string" and (.items[0].label | type) == "string"))'
-          response_file="$(mktemp)"
-          headers_file="$(mktemp)"
-          trap 'rm -f "$response_file" "$headers_file"' EXIT
-          ingestion_ok=false
-          for attempt in {1..12}; do
-            http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
-              --dump-header "$headers_file" --output "$response_file" --write-out '%{http_code}' \
-              "$base/api/system/ingestion" || true)"
-            if [ "$http_code" = "200" ] && jq -e '.status == "operational" and .environment == "staging" and .database == "atlas_staging" and .schemaVersion == 7' "$response_file" >/dev/null; then
-              jq '{status, environment, database, schemaVersion, sources, lastRun, counts}' "$response_file"
-              ingestion_ok=true
-              break
-            fi
-            echo "Ingestion status attempt $attempt returned HTTP $http_code; request-id: $(grep -i '^x-request-id:' "$headers_file" | tail -1 | tr -d '\r' || true)"
-            sleep 5
-          done
-          if [ "$ingestion_ok" != "true" ]; then
-            echo "Staging ingestion status endpoint did not pass after retries" >&2
-            cat "$response_file"
-            exit 1
-          fi
+          ingest_base="https://atlas-staging-ingest.brandedglamory-atlas.workers.dev"
+          curl --connect-timeout 5 --max-time 15 --fail --silent --show-error "$ingest_base/healthz" | jq -e '.status == "ok" and .service == "ATLAS isolated staging ingestion" and .environment == "staging"'
           verify_live_feed() {
             local path="$1"
             local provider="$2"
