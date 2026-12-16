@@ -16,6 +16,8 @@ test("staging API Worker SQL surface is read-only and limited to global intellig
     "audit_events",
     "knowledge_edges",
     "knowledge_nodes",
+    "pg_auth_members",
+    "pg_roles",
     "schema_migrations",
     "source_checks"
   ]);
