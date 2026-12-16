@@ -5,6 +5,16 @@ import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import atlas, { parseJsonColumn } from "./atlas-api-staging.ts";
 
 describe("ATLAS free-tier staging API", () => {
+  test("API database access assumes the read-only role for every query path", async () => {
+    const source = await readFile(new URL("./atlas-api-staging.ts", import.meta.url), "utf8");
+    assert.equal((source.match(/SET ROLE atlas_api_reader/g) || []).length, 3);
+    assert.match(source, /session_user AS login_role/);
+    assert.match(source, /login_role_inherit/);
+    assert.match(source, /reader_role_inherit_option/);
+    assert.match(source, /reader_role_set_option/);
+    assert.match(source, /role_name !== "atlas_api_reader"/);
+  });
+
   test("staging schema guard tracks the latest source migration", () => {
     assert.equal(LATEST_MIGRATION_VERSION, 7);
   });
@@ -19,6 +29,18 @@ describe("ATLAS free-tier staging API", () => {
     assert.deepEqual(await response.json(), {
       status: "ok", service: "ATLAS staging API", environment: "staging"
     });
+  });
+
+  test("API responses include restrictive security headers", async () => {
+    const response = await atlas.fetch(new Request("https://atlas.test/healthz"), { ATLAS_ENV: "staging" });
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.equal(response.headers.get("permissions-policy"), "geolocation=(), camera=(), microphone=()");
+    assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
+    assert.equal(response.headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.equal(response.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
   });
 
   test("ingestion status refuses an unconfigured database binding", async () => {
