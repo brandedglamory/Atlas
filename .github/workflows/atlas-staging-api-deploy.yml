@@ -6,6 +6,7 @@ on:
     paths:
       - "cloudflare/atlas-api-staging.ts"
       - "cloudflare/gdacs-rss.ts"
+      - "cloudflare/google-news-rss.ts"
       - "cloudflare/wrangler.atlas-api-staging.jsonc"
       - "cloudflare/atlas-ui/**"
       - "src/migrations.mjs"
@@ -103,8 +104,8 @@ jobs:
               local http_code
               http_code="$(curl --connect-timeout 5 --max-time 30 --silent --show-error \
                 --output "$response_file" --write-out '%{http_code}' "$base$path")"
-              if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '.provider == $provider and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
-                jq --arg provider "$provider" '{provider: $provider, fetchedAt, records: (.items | length)}' "$response_file"
+              if [ "$http_code" = "200" ] && jq -e --arg provider "$provider" '(.provider == $provider or (.provider == "Google News RSS" and .fallbackFor == $provider)) and (.fetchedAt | type == "string") and (.items | type == "array")' "$response_file" >/dev/null; then
+                jq '{provider, fallbackFor, fallbackReason, fetchedAt, records: (.items | length)}' "$response_file"
                 ok=true
                 break
               fi
@@ -160,5 +161,5 @@ jobs:
             [ "$ok" = "true" ]
           }
           verify_live_weather
-          # GDELT is best-effort: report provider rate limits as degraded, never invent headlines.
+          # GDELT is primary; Google News RSS is a separately attributed live fallback. If both are unavailable, report degraded.
           verify_optional_live_feed "/api/intelligence/news?q=world" "GDELT"
