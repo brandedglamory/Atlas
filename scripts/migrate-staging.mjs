@@ -22,14 +22,22 @@ try {
 
   const roleRows = await sql.unsafe(`SELECT
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
-    (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_api_reader') AS reader_login,
-    (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_ingest_writer') AS ingest_login,
-    (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_backup_reader') AS backup_login,
+    (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_reader') AS reader_no_login,
+    (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_ingest_writer') AS ingest_no_login,
+    (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_backup_reader') AS backup_login,
+    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_worker') AS worker_login_noinherit,
+    (SELECT m.inherit_option = false AND m.set_option = true
+      FROM pg_auth_members m
+      JOIN pg_roles granted ON granted.oid=m.roleid
+      JOIN pg_roles member ON member.oid=m.member
+      WHERE member.rolname='atlas_worker' AND granted.rolname='atlas_api_reader') AS worker_can_set_reader_role,
     has_table_privilege('atlas_api_runtime','public.users','SELECT') AS api_runtime_read_users,
     has_table_privilege('atlas_api_runtime','public.sessions','SELECT') AS api_runtime_read_sessions,
     has_table_privilege('atlas_worker','public.users','SELECT') AS worker_read_users,
     has_table_privilege('atlas_worker','public.sessions','SELECT') AS worker_read_sessions,
     has_table_privilege('atlas_worker','public.knowledge_nodes','SELECT') AS worker_read_graph,
+    has_table_privilege('atlas_worker','public.knowledge_nodes','INSERT') AS worker_insert_graph,
+    has_table_privilege('atlas_worker','public.knowledge_nodes','DELETE') AS worker_delete_graph,
     has_table_privilege('atlas_worker','public.audit_events','INSERT') AS worker_insert_audit,
     has_table_privilege('atlas_api_reader','public.users','SELECT') AS reader_read_users,
     has_table_privilege('atlas_api_reader','public.sessions','SELECT') AS reader_read_sessions,
@@ -46,19 +54,38 @@ try {
     has_table_privilege('atlas_backup_reader','public.sessions','SELECT') AS backup_read_sessions,
     has_table_privilege('atlas_backup_reader','public.users','INSERT') AS backup_write_users,
     has_table_privilege('atlas_backup_reader','public.users','UPDATE') AS backup_update_users,
-    has_table_privilege('atlas_backup_reader','public.users','DELETE') AS backup_delete_users`);
+    has_table_privilege('atlas_backup_reader','public.users','DELETE') AS backup_delete_users,
+    has_table_privilege('atlas_api_runtime','public.knowledge_nodes','DELETE') AS runtime_delete_nodes,
+    has_table_privilege('atlas_api_runtime','public.knowledge_edges','DELETE') AS runtime_delete_edges,
+    has_table_privilege('atlas_api_runtime','public.source_checks','INSERT') AS runtime_insert_source_checks,
+    has_table_privilege('atlas_api_runtime','public.source_checks','UPDATE') AS runtime_update_source_checks,
+    has_table_privilege('atlas_api_runtime','public.schema_migrations','INSERT') AS runtime_insert_migrations,
+    has_table_privilege('atlas_api_runtime','public.audit_events','SELECT') AS runtime_read_audit,
+    has_table_privilege('atlas_api_runtime','public.audit_events','INSERT') AS runtime_insert_audit,
+    has_table_privilege('atlas_api_runtime','public.audit_events','UPDATE') AS runtime_update_audit,
+    has_table_privilege('atlas_api_runtime','public.audit_events','DELETE') AS runtime_delete_audit,
+    has_table_privilege('atlas_api_runtime','public.backup_runs','SELECT') AS runtime_read_backups,
+    has_table_privilege('atlas_api_runtime','public.backup_runs','INSERT') AS runtime_insert_backups,
+    has_table_privilege('atlas_api_runtime','public.backup_runs','UPDATE') AS runtime_update_backups,
+    has_table_privilege('atlas_api_runtime','public.backup_runs','DELETE') AS runtime_delete_backups`);
   const roles = roleRows[0] || {};
   const mustBeTrue = [
-    "api_runtime_safe", "reader_login", "ingest_login", "backup_login", "api_runtime_read_users", "api_runtime_read_sessions",
-    "worker_read_graph", "worker_insert_audit", "reader_read_audit",
-    "ingest_insert_graph", "ingest_update_graph", "ingest_insert_audit",
-    "backup_read_users", "backup_read_sessions"
+    "api_runtime_safe", "reader_no_login", "ingest_no_login", "backup_login",
+    "worker_login_noinherit", "worker_can_set_reader_role",
+    "api_runtime_read_users", "api_runtime_read_sessions",
+    "worker_read_graph", "worker_insert_graph", "worker_insert_audit",
+    "reader_read_audit", "ingest_insert_graph", "ingest_update_graph", "ingest_insert_audit",
+    "backup_read_users", "backup_read_sessions",
+    "runtime_read_audit", "runtime_insert_audit", "runtime_read_backups", "runtime_insert_backups"
   ];
   const mustBeFalse = [
-    "worker_read_users", "worker_read_sessions",
+    "worker_read_users", "worker_read_sessions", "worker_delete_graph",
     "reader_read_users", "reader_read_sessions", "reader_write_graph",
     "ingest_read_users", "ingest_read_sessions", "ingest_delete_graph", "ingest_read_audit",
-    "backup_write_users", "backup_update_users", "backup_delete_users"
+    "backup_write_users", "backup_update_users", "backup_delete_users",
+    "runtime_delete_nodes", "runtime_delete_edges", "runtime_insert_source_checks",
+    "runtime_update_source_checks", "runtime_insert_migrations", "runtime_update_audit",
+    "runtime_delete_audit", "runtime_update_backups", "runtime_delete_backups"
   ];
   if (mustBeTrue.some(key => roles[key] !== true) || mustBeFalse.some(key => roles[key] !== false)) {
     throw new Error("Least-privilege role verification failed");
