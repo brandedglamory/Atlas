@@ -31,7 +31,7 @@ function tagValue(item: string, tag: string): string {
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = item.match(new RegExp("<" + escaped + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + escaped + ">", "i"));
   if (!match) return "";
-  return decodeXml(match[1]).replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+  return decodeXml(match[1]).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function safeGdacsLink(value: string): string | null {
@@ -46,10 +46,10 @@ function safeGdacsLink(value: string): string | null {
 }
 
 export function parseGdacsRss(xml: string): { records: GdacsRecord[]; rejected: number; total: number } {
-  if (typeof xml !== "string" || !/<rss\\b/i.test(xml) || !/<channel\\b/i.test(xml)) {
+  if (typeof xml !== "string" || !/<rss\b/i.test(xml) || !/<channel\b/i.test(xml)) {
     throw new Error("GDACS_INVALID_RSS");
   }
-  const items = Array.from(xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi))
+  const items = Array.from(xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi))
     .slice(0, 100)
     .map(match => match[1]);
   const records: GdacsRecord[] = [];
@@ -68,7 +68,7 @@ export function parseGdacsRss(xml: string): { records: GdacsRecord[]; rejected: 
       : "gdacs:" + encodeURIComponent(guid || link || title);
     const published = tagValue(item, "pubDate");
     const publishedMs = published ? Date.parse(published) : NaN;
-    const point = tagValue(item, "georss:point").split(/\\s+/).map(Number);
+    const point = tagValue(item, "georss:point").split(/\s+/).map(Number);
     const coordinates = point.length >= 2 &&
       Number.isFinite(point[0]) && Number.isFinite(point[1]) &&
       Math.abs(point[0]) <= 90 && Math.abs(point[1]) <= 180
