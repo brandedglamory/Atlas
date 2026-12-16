@@ -105,17 +105,17 @@ async function getPublisherRss(url: string, provider: string, allowedHosts: stri
   const finalUrl = new URL(response.url || url);
   const finalHostAllowed = allowedHosts.some(host => finalUrl.hostname === host || finalUrl.hostname.endsWith("." + host));
   if (finalUrl.protocol !== "https:" || !finalHostAllowed) {
-    throw new Error(provider.toUpperCase().replace(/\\s+/g, "_") + "_REDIRECT_ORIGIN_NOT_ALLOWED");
+    throw new Error(provider.toUpperCase().replace(/\s+/g, "_") + "_REDIRECT_ORIGIN_NOT_ALLOWED");
   }
-  if (!response.ok) throw new Error(provider.toUpperCase().replace(/\\s+/g, "_") + "_HTTP_" + response.status);
+  if (!response.ok) throw new Error(provider.toUpperCase().replace(/\s+/g, "_") + "_HTTP_" + response.status);
   const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!["application/rss+xml", "application/xml", "text/xml"].includes(contentType)) {
-    throw new Error(provider.toUpperCase().replace(/\\s+/g, "_") + "_INVALID_CONTENT_TYPE_" + contentType.slice(0, 80));
+    throw new Error(provider.toUpperCase().replace(/\s+/g, "_") + "_INVALID_CONTENT_TYPE_" + contentType.slice(0, 80));
   }
   const xml = await readBoundedText(response, 2 * 1024 * 1024);
   const parsed = parseNewsRss(xml, provider, allowedHosts);
   if (parsed.total > 0 && parsed.records.length === 0) {
-    throw new Error(provider.toUpperCase().replace(/\\s+/g, "_") + "_NO_VALID_RECORDS");
+    throw new Error(provider.toUpperCase().replace(/\s+/g, "_") + "_NO_VALID_RECORDS");
   }
   return { url, provider, parsed };
 }
