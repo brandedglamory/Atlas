@@ -560,6 +560,13 @@ export default {
     const response = await handleRequest(request, env);
     const headers = new Headers(response.headers);
     headers.set("x-request-id", crypto.randomUUID());
+    headers.set("x-content-type-options", "nosniff");
+    headers.set("referrer-policy", "no-referrer");
+    headers.set("x-frame-options", "DENY");
+    headers.set("permissions-policy", "geolocation=(), camera=(), microphone=()");
+    headers.set("strict-transport-security", "max-age=31536000");
+    headers.set("cross-origin-opener-policy", "same-origin");
+    headers.set("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
     if (request.method === "HEAD") {
       return new Response(null, { status: response.status, headers });
     }
