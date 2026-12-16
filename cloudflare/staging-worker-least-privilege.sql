@@ -1,7 +1,10 @@
 -- STAGING ONLY: execute against atlas_staging, never production.
--- This narrows the transitional shared atlas_worker login used by the three
--- Cloudflare staging Workers. It is the union of the API-reader and
--- ingestion-writer privileges until separate Hyperdrive bindings are wired.
+-- The API Worker must execute SET ROLE atlas_api_reader before every DB query.
+-- The scheduled ingestion Worker retains the atlas_worker writer login.
+-- The atlas_api_reader role is a member of atlas_worker only so the API can
+-- assume the SELECT-only role without moving credentials into another
+-- Hyperdrive configuration. The health probe still uses the transitional
+-- login and should be retired or narrowed separately.
 --
 -- Required runtime access:
 --   SELECT: knowledge_nodes, knowledge_edges, source_checks, audit_events,
@@ -32,6 +35,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
   REVOKE ALL ON TABLES FROM atlas_ingest_writer;
 ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM atlas_ingest_writer;
+
+-- The API Worker uses this membership to switch from atlas_worker to
+-- atlas_api_reader for every request. The read-only role cannot write.
+GRANT atlas_api_reader TO atlas_worker;
 
 -- atlas_api_reader remains SELECT-only; atlas_ingest_writer retains its
 -- explicit table-level grants. New tables require explicit grants in review.
