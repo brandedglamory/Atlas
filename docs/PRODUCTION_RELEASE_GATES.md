@@ -106,10 +106,30 @@ This confirms staging data ingestion and encrypted backup read-back, not product
 ## Final operational update — 2026-12-16 21:36 UTC
 
 - The main GDACS-enabled staging ingestion Worker continues every five minutes; USGS, NASA EONET and GDACS all persisted OK checks at 21:30:34 UTC after the database ACL changes.
-- The Worker and application-runtime ACL scripts from PR #113 are applied to the isolated staging parent and verified. \`atlas_api_reader\`/\`atlas_ingest_writer\` are NOLOGIN, \`atlas_worker\` is NOINHERIT, and \`atlas_api_runtime\` has narrowed evidence/metadata privileges and SELECT-only defaults. The Neon \`authenticated\`/\`authenticator\` roles remain a separate Data API security review.
-- A new empty schema-7 database \`atlas_staging_restore_drill\` and scoped \`atlas_restore_runner\` role are ready. The existing \`atlas_staging\` database on the restore branch contains data and is not a valid target.
+- The Worker and application-runtime ACL scripts from PR #113 are applied to the isolated staging parent and verified. `atlas_api_reader`/`atlas_ingest_writer` are NOLOGIN, `atlas_worker` is NOINHERIT, and `atlas_api_runtime` has narrowed evidence/metadata privileges and SELECT-only defaults. The staging Data API is disabled; Neon `authenticated`/`authenticator` roles remain present but were not modified. Production Data API configuration was not inspected or changed.
+- A new empty schema-7 database `atlas_staging_restore_drill` and scoped `atlas_restore_runner` role are ready. The existing `atlas_staging` database on the restore branch contains data and is not a valid target.
 - The Render restore endpoint is deployed but not triggered. Render's backup-trigger secret has been rotated; Cloudflare's corresponding secret binding has not been synchronized, so the backup-trigger cron is temporarily paused. Do not re-enable it until the binding matches.
-- The encrypted B2 backup/read-back is verified, but no independent restore has been completed. \`ATLAS_RESTORE_TESTED\` remains unset.
+- The encrypted B2 backup/read-back is verified, but no independent restore has been completed. `ATLAS_RESTORE_TESTED` remains unset.
 - Real user/authentication, tenant-data isolation, South African legal/POPIA approval, custom domain, email delivery, alerting and independent security review remain open.
 
 This is not production approval. Restore verification and safe reactivation of daily backups are the next operational gates.
+
+
+## Final staging operational update — 2026-12-16 21:50 UTC
+
+- The API Worker now performs each read through a read-only database transaction and uses `SET LOCAL ROLE atlas_api_reader` inside that transaction. This is required with Hyperdrive connection pooling; the previous standalone role switch did not reliably persist between pooled queries.
+- The staging API Worker redeployed successfully. Its live verification passed `/healthz`, the database identity/schema check (schema 7, login `atlas_worker`, active role `atlas_api_reader`), knowledge graph retrieval and ingestion-status retrieval. The API health response now exposes the non-secret role identity fields required by the deployment check.
+- The staging API and ingestion Workers now use `redirect: "error"` for external provider fetches, retaining response-origin checks as defense in depth. The ingestion Worker deployment succeeded; all three sources remain healthy.
+- The live staging parent has 1,453 knowledge nodes and 1,559 edges. The last recorded successful source checks were USGS, NASA EONET and GDACS at 21:30:34 UTC.
+- The Neon Data API was confirmed active on the staging parent and then disabled. No repository Data API client references or active authenticator/authenticated sessions were found. The Neon-managed roles remain unchanged; production Data API settings were not inspected or changed.
+- The Render restore endpoint is deployed but has not been triggered. The empty schema-7 restore database and scoped restore role are ready; the B2 object is verified, but independent restore verification is still outstanding.
+- The Render trigger secret was rotated, while the Cloudflare Worker secret binding remains on its previous value. The backup-trigger cron is intentionally paused (empty schedule) until the secret is synchronized. The last successful B2 backup remains available, but automated daily backups are not currently scheduled.
+
+### Immediate next actions
+
+1. Synchronize the Cloudflare `ATLAS_BACKUP_TRIGGER_SECRET` binding with the Render staging value; keep the cron paused until verified.
+2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and set `ATLAS_RESTORE_TESTED=true`.
+3. Disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
+4. Keep the separate Neon Data API review for production, real authenticated tenant isolation, owner/admin account provisioning, email verification, South African POPIA/legal review, custom domain/TLS, alerting and independent security review as open launch gates.
+
+ATLAS remains pre-production. The staging API/ingestion and role hardening checks are now green; the independent restore and reactivation of scheduled backups remain immediate blockers.
