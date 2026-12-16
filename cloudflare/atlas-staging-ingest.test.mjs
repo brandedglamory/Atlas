@@ -82,6 +82,7 @@ describe("ATLAS isolated staging ingestion worker", () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.ok(source.includes('const GDACS_URL = "https://www.gdacs.org/xml/rss_24h.xml"'));
     assert.ok(source.includes("fetchGdacs()"));
+    assert.ok(source.includes("init.cf = { cacheTtl: 300, cacheEverything: true }"));
     assert.ok(source.includes("parseGdacsRss(body)"));
     assert.ok(source.includes('key: "gdacs"'));
     assert.ok(source.includes('putNode("source:gdacs"'));
