@@ -153,7 +153,8 @@ test("staging restore drill endpoint is disabled by default and requires explici
   assert.ok(start >= 0, "missing restore drill route");
   assert.match(route, /ATLAS_ENV!=="staging"/);
   assert.match(route, /ATLAS_RESTORE_DRILL_ENABLED!=="true"/);
-  assert.match(route, /ATLAS_BACKUP_TRIGGER_SECRET/);
+  assert.match(route, /ATLAS_RESTORE_TRIGGER_SECRET/);
+  assert.doesNotMatch(route, /ATLAS_BACKUP_TRIGGER_SECRET/);
   assert.match(route, /timingSafeEqual/);
   assert.match(route, /RESTORE_CONFIRMATION/);
   assert.match(route, /ATLAS_RESTORE_OBJECT_KEY/);
