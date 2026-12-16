@@ -87,18 +87,45 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(body.upstreamStatus, 503);
   });
 
-  test("upstream 429 is reported as degraded without immediate retries", async () => {
-    let attempts = 0;
-    globalThis.fetch = async () => {
-      attempts += 1;
-      return new Response("rate limited", { status: 429 });
+  test("NASA EONET 429 falls back to verified GDACS RSS without retry amplification", async () => {
+    let nasaAttempts = 0;
+    let gdacsAttempts = 0;
+    const rss = `<?xml version="1.0"?>
+      <rss version="2.0" xmlns:georss="http://www.georss.org/georss" xmlns:gdacs="http://www.gdacs.org">
+        <channel><item>
+          <title>Flood in Example Region</title>
+          <link>https://www.gdacs.org/report.aspx?eventid=123&amp;eventtype=FL</link>
+          <guid>https://www.gdacs.org/report.aspx?eventid=123</guid>
+          <pubDate>Wed, 16 Dec 2026 01:40:00 GMT</pubDate>
+          <description><![CDATA[<p>Verified alert details.</p>]]></description>
+          <georss:point>-25.7 28.2</georss:point>
+          <gdacs:eventtype>FL</gdacs:eventtype>
+          <gdacs:eventid>123</gdacs:eventid>
+          <gdacs:episodeid>456</gdacs:episodeid>
+          <gdacs:alertlevel>Orange</gdacs:alertlevel>
+          <gdacs:country>South Africa</gdacs:country>
+        </item></channel>
+      </rss>`;
+    globalThis.fetch = async input => {
+      const url = String(input);
+      if (url.includes("eonet.gsfc.nasa.gov")) {
+        nasaAttempts += 1;
+        return new Response("rate limited", { status: 429 });
+      }
+      gdacsAttempts += 1;
+      return new Response(rss, { status: 200, headers: { "content-type": "application/rss+xml; charset=utf-8" } });
     };
     const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/natural-events"), { ATLAS_ENV: "staging" });
     const body = await response.json();
-    assert.equal(response.status, 503);
-    assert.equal(attempts, 1);
-    assert.equal(body.status, "unavailable");
-    assert.equal(body.upstreamStatus, 429);
+    assert.equal(response.status, 200);
+    assert.equal(nasaAttempts, 1);
+    assert.equal(gdacsAttempts, 1);
+    assert.equal(body.provider, "GDACS");
+    assert.equal(body.fallbackFor, "NASA EONET");
+    assert.equal(body.fallbackReason, "NASA_EONET_HTTP_429");
+    assert.equal(body.items.length, 1);
+    assert.equal(body.items[0].alertLevel, "Orange");
+    assert.equal(body.items[0].url, "https://www.gdacs.org/report.aspx?eventid=123&eventtype=FL");
   });
 
   test("upstream failures are reported as unavailable, never as empty success", async () => {
