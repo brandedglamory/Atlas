@@ -56,7 +56,7 @@ async function getJson(url: string, source: string): Promise<any> {
       if (response.status < 500) throw error;
       lastError = error;
     } catch (error) {
-      if (error instanceof Error && /_HTTP_4\d\d/.test(error.message)) throw error;
+      if (error instanceof Error && (/_HTTP_4\d\d/.test(error.message) || /Response exceeded size limit|_INVALID_CONTENT_TYPE_|_REDIRECT_ORIGIN_NOT_ALLOWED|Response is not valid UTF-8/.test(error.message))) throw error;
       lastError = error;
     }
     if (attempt < delays.length) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
