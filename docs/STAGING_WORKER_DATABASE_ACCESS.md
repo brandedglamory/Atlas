@@ -26,7 +26,7 @@ The staging parent currently has zero user accounts and zero tenant-owned rows. 
 
 ## Remaining database security review
 
-- The Neon-managed non-login `authenticated` role has broad DML grants and is a member role for LOGIN role `authenticator` and platform role `neon_service`. Data API exposure and RLS context behavior must be confirmed before launch; these roles were not modified.
+- The Neon-managed non-login `authenticated` role retains broad DML grants and membership for `authenticator`/`neon_service`. The staging Data API was confirmed active and then disabled; no repository client references or active authenticator sessions were found. These Neon-managed roles were not modified; production Data API configuration was not inspected or changed.
 - The app and ingestion Workers still share one Hyperdrive configuration. Provision separate API-reader and ingestion identities and bind each Worker to its dedicated configuration.
 - The RLS policies use `atlas.user_id` and `atlas.user_role`; actual cross-tenant behavior requires real authenticated users/tenant rows. No synthetic data was inserted.
 
