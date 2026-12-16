@@ -1,0 +1,37 @@
+export default {
+ async scheduled(controller, env, ctx) {
+  ctx.waitUntil(runBackup(env, controller.scheduledTime));
+ },
+ async fetch(request, env) {
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  return runBackup(env, Date.now());
+ }
+};
+async function runBackup(env, scheduledTime) {
+ const target = String(env.ATLAS_BACKUP_TRIGGER_URL || "");
+ const token = String(env.ATLAS_BACKUP_TRIGGER_SECRET || "");
+ let url;
+ try { url = new URL(target); } catch { console.error("ATLAS backup trigger URL is invalid"); return new Response("Configuration error", { status: 500 }); }
+ if (url.protocol !== "https:" || url.hostname !== "atlas-staging-app.onrender.com" || url.pathname !== "/internal/staging/backup" || !token) {
+  console.error("ATLAS backup trigger configuration rejected");
+  return new Response("Configuration error", { status: 500 });
+ }
+ try {
+  const response = await fetch(url.toString(), {
+   method: "POST",
+   headers: { "Authorization": "Bearer " + token, "Accept": "application/json" },
+   signal: AbortSignal.timeout(45000),
+   redirect: "error"
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !["success", "skipped"].includes(body.status)) {
+   console.error("ATLAS backup trigger failed", JSON.stringify({ status: response.status, code: body.code || body.error || "unexpected_response" }));
+   return new Response("Backup trigger failed", { status: 502 });
+  }
+  console.log("ATLAS backup trigger completed", JSON.stringify({ status: body.status, verified: body.verified === true, scheduledTime }));
+  return Response.json({ status: body.status, verified: body.verified === true });
+ } catch (error) {
+  console.error("ATLAS backup trigger unavailable", error?.name || "Error");
+  return new Response("Backup trigger unavailable", { status: 502 });
+ }
+}
