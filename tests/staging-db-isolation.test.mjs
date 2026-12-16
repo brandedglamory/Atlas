@@ -3,86 +3,106 @@ import assert from "node:assert/strict";
 import { evaluateStagingIsolation } from "../cloudflare/staging-db-isolation.mjs";
 
 const identity = { currentUser: "atlas_worker", currentDatabase: "atlas_staging" };
-const leastPrivilegeAttributes = {
+const loginRoleAttributes = {
   rolsuper: false,
   rolcreaterole: false,
   rolcreatedb: false,
   rolbypassrls: false,
 };
+const readerRoleAttributes = {
+  rolcanlogin: false,
+  rolsuper: false,
+  rolcreaterole: false,
+  rolcreatedb: false,
+  rolbypassrls: false,
+};
+const readerPrivileges = {
+  knowledge_nodes_select: true,
+  knowledge_edges_select: true,
+  source_checks_select: true,
+  audit_events_select: true,
+  schema_migrations_select: true,
+  knowledge_nodes_insert: false,
+  knowledge_nodes_update: false,
+  knowledge_nodes_delete: false,
+  knowledge_edges_insert: false,
+  knowledge_edges_update: false,
+  knowledge_edges_delete: false,
+  source_checks_insert: false,
+  source_checks_update: false,
+  source_checks_delete: false,
+  audit_events_insert: false,
+  audit_events_update: false,
+  audit_events_delete: false,
+};
 
-test("passes when only the staging app database is connectable, excluding Neon system databases", () => {
-  const result = evaluateStagingIsolation({
+function evaluate(overrides = {}) {
+  return evaluateStagingIsolation({
     identity,
-    roleAttributes: leastPrivilegeAttributes,
-    memberships: ["atlas_worker"],
+    roleAttributes: loginRoleAttributes,
+    readerRoleAttributes,
+    readerPrivileges,
+    memberships: ["atlas_worker", "atlas_api_reader"],
     connectableDatabases: ["atlas_staging", "postgres", "template1"],
+    ...overrides,
   });
+}
+
+test("passes when atlas_worker inherits only the NOLOGIN SELECT-only API role", () => {
+  const result = evaluate();
   assert.equal(result.passed, true);
-  assert.equal(result.checks.noInheritedRoleMemberships, true);
-  assert.equal(result.checks.currentDatabaseIsOnlyConnectableApplicationDatabase, true);
+  assert.equal(result.checks.expectedReadOnlyRoleMembership, true);
+  assert.equal(result.checks.readerRoleCannotLogin, true);
+  assert.equal(result.checks.readerRoleIsSelectOnly, true);
+  assert.deepEqual(result.inheritedRoles, ["atlas_api_reader"]);
   assert.deepEqual(result.connectableDatabases, ["atlas_staging"]);
 });
 
-test("fails when the login inherits any other role", () => {
-  const result = evaluateStagingIsolation({
-    identity,
-    roleAttributes: leastPrivilegeAttributes,
-    memberships: ["atlas_worker", "production_admin"],
-    connectableDatabases: ["atlas_staging", "postgres"],
-  });
+test("fails when the login inherits any role other than the read-only API role", () => {
+  const result = evaluate({ memberships: ["atlas_worker", "atlas_api_reader", "production_admin"] });
   assert.equal(result.passed, false);
-  assert.deepEqual(result.inheritedRoles, ["production_admin"]);
+  assert.deepEqual(result.inheritedRoles, ["atlas_api_reader", "production_admin"]);
+});
+
+test("fails when the API role can log in directly", () => {
+  const result = evaluate({ readerRoleAttributes: { ...readerRoleAttributes, rolcanlogin: true } });
+  assert.equal(result.passed, false);
+  assert.equal(result.checks.readerRoleCannotLogin, false);
+});
+
+test("fails when the API role has any write privilege", () => {
+  const result = evaluate({ readerPrivileges: { ...readerPrivileges, knowledge_nodes_insert: true } });
+  assert.equal(result.passed, false);
+  assert.equal(result.checks.readerRoleIsSelectOnly, false);
+});
+
+test("fails when the login role has elevated PostgreSQL attributes", () => {
+  const result = evaluate({ roleAttributes: { ...loginRoleAttributes, rolcreaterole: true } });
+  assert.equal(result.passed, false);
+  assert.equal(result.checks.leastPrivilegeLoginRoleAttributes, false);
 });
 
 test("fails when the login can connect to more than one application database", () => {
-  const result = evaluateStagingIsolation({
-    identity,
-    roleAttributes: leastPrivilegeAttributes,
-    memberships: ["atlas_worker"],
-    connectableDatabases: ["atlas_staging", "production", "postgres"],
-  });
+  const result = evaluate({ connectableDatabases: ["atlas_staging", "production", "postgres"] });
   assert.equal(result.passed, false);
   assert.equal(result.checks.exactlyOneConnectableApplicationDatabase, false);
 });
 
 test("fails when the only connectable application database is not the current database", () => {
-  const result = evaluateStagingIsolation({
-    identity,
-    roleAttributes: leastPrivilegeAttributes,
-    memberships: [],
-    connectableDatabases: ["another_database", "postgres"],
-  });
+  const result = evaluate({ connectableDatabases: ["another_database", "postgres"] });
   assert.equal(result.passed, false);
   assert.equal(result.checks.currentDatabaseIsOnlyConnectableApplicationDatabase, false);
 });
 
 test("fails closed when identity or database visibility is missing", () => {
-  const result = evaluateStagingIsolation({
-    identity: { currentUser: null, currentDatabase: null },
-    memberships: [],
-    connectableDatabases: [],
-  });
+  const result = evaluate({ identity: { currentUser: null, currentDatabase: null }, connectableDatabases: [] });
   assert.equal(result.passed, false);
   assert.equal(result.checks.identityAvailable, false);
 });
 
-test("fails closed when PostgreSQL role attributes are unavailable", () => {
-  const result = evaluateStagingIsolation({
-    identity,
-    memberships: [],
-    connectableDatabases: ["atlas_staging", "postgres"],
-  });
+test("fails closed when API role metadata is unavailable", () => {
+  const result = evaluate({ readerRoleAttributes: {}, readerPrivileges: {} });
   assert.equal(result.passed, false);
-  assert.equal(result.checks.leastPrivilegeRoleAttributes, false);
-});
-
-test("fails when the login has elevated PostgreSQL role attributes", () => {
-  const result = evaluateStagingIsolation({
-    identity,
-    roleAttributes: { rolsuper: false, rolcreaterole: true, rolcreatedb: false, rolbypassrls: false },
-    memberships: [],
-    connectableDatabases: ["atlas_staging", "postgres"],
-  });
-  assert.equal(result.passed, false);
-  assert.equal(result.checks.leastPrivilegeRoleAttributes, false);
+  assert.equal(result.checks.readerRoleCannotLogin, false);
+  assert.equal(result.checks.readerRoleIsSelectOnly, false);
 });
