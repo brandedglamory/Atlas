@@ -77,6 +77,31 @@ export default {
           AND pg_has_role(current_user, r.oid, 'MEMBER')
         ORDER BY r.rolname
       `;
+      const readerRoleRows = await sql`
+        SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
+        FROM pg_roles
+        WHERE rolname = 'atlas_api_reader'
+      `;
+      const readerPrivilegeRows = await sql`
+        SELECT
+          has_table_privilege('atlas_api_reader', 'public.knowledge_nodes', 'SELECT') AS knowledge_nodes_select,
+          has_table_privilege('atlas_api_reader', 'public.knowledge_edges', 'SELECT') AS knowledge_edges_select,
+          has_table_privilege('atlas_api_reader', 'public.source_checks', 'SELECT') AS source_checks_select,
+          has_table_privilege('atlas_api_reader', 'public.audit_events', 'SELECT') AS audit_events_select,
+          has_table_privilege('atlas_api_reader', 'public.schema_migrations', 'SELECT') AS schema_migrations_select,
+          has_table_privilege('atlas_api_reader', 'public.knowledge_nodes', 'INSERT') AS knowledge_nodes_insert,
+          has_table_privilege('atlas_api_reader', 'public.knowledge_nodes', 'UPDATE') AS knowledge_nodes_update,
+          has_table_privilege('atlas_api_reader', 'public.knowledge_nodes', 'DELETE') AS knowledge_nodes_delete,
+          has_table_privilege('atlas_api_reader', 'public.knowledge_edges', 'INSERT') AS knowledge_edges_insert,
+          has_table_privilege('atlas_api_reader', 'public.knowledge_edges', 'UPDATE') AS knowledge_edges_update,
+          has_table_privilege('atlas_api_reader', 'public.knowledge_edges', 'DELETE') AS knowledge_edges_delete,
+          has_table_privilege('atlas_api_reader', 'public.source_checks', 'INSERT') AS source_checks_insert,
+          has_table_privilege('atlas_api_reader', 'public.source_checks', 'UPDATE') AS source_checks_update,
+          has_table_privilege('atlas_api_reader', 'public.source_checks', 'DELETE') AS source_checks_delete,
+          has_table_privilege('atlas_api_reader', 'public.audit_events', 'INSERT') AS audit_events_insert,
+          has_table_privilege('atlas_api_reader', 'public.audit_events', 'UPDATE') AS audit_events_update,
+          has_table_privilege('atlas_api_reader', 'public.audit_events', 'DELETE') AS audit_events_delete
+      `;
       // Neon documents that postgres and template1 are cloud_admin-owned
       // system databases where PUBLIC CONNECT cannot be revoked. A session
       // there grants no access to another database; exclude them from the
@@ -100,6 +125,8 @@ export default {
       const verdict = evaluateStagingIsolation({
         identity,
         roleAttributes: roleRows[0] || null,
+        readerRoleAttributes: readerRoleRows[0] || null,
+        readerPrivileges: readerPrivilegeRows[0] || null,
         memberships: membershipRows.map((item) => item.rolname),
         connectableDatabases: databaseRows.map((item) => item.datname),
       });
@@ -111,6 +138,8 @@ export default {
         identity,
         checks: verdict.checks,
         roleAttributes: roleRows[0] || null,
+        readerRoleAttributes: readerRoleRows[0] || null,
+        readerPrivileges: readerPrivilegeRows[0] || null,
         inheritedRoles: verdict.inheritedRoles,
         connectableDatabases: verdict.connectableDatabases,
         currentDatabase: verdict.currentDatabase,
