@@ -8,7 +8,7 @@ describe("ATLAS free-tier staging API", () => {
   test("API database access assumes the read-only role for every query path", async () => {
     const source = await readFile(new URL("./atlas-api-staging.ts", import.meta.url), "utf8");
     assert.equal((source.match(/SET LOCAL ROLE atlas_api_reader/g) || []).length, 3);
-    assert.equal((source.match(/sql\\.begin\\(async tx =>/g) || []).length, 3);
+    assert.equal(source.split("return await sql.begin(async tx =>").length - 1, 3);
     assert.doesNotMatch(source, /await sql`SET ROLE atlas_api_reader`/);
     assert.match(source, /session_user AS login_role/);
     assert.match(source, /login_role_inherit/);
