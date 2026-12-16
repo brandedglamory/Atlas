@@ -70,11 +70,21 @@ describe("ATLAS isolated staging ingestion worker", () => {
     }
   });
 
-  test("staging ingestion retries transient 429 and 5xx provider responses", async () => {
+  test("staging ingestion does not retry rate-limited responses and retries transient 5xx responses", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.ok(source.includes("const delays = [1000, 2000]"));
-    assert.ok(source.includes("response.status !== 429"));
+    assert.ok(source.includes("if (response.status < 500) throw error;"));
+    assert.ok(source.includes("(status !== null && status < 500)"));
     assert.ok(source.includes("for (let attempt = 0; attempt <= delays.length; attempt++)"));
+  });
+
+  test("undefined SQL values are normalized and failure stages are recorded", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.ok(source.includes("transform: { undefined: null }"));
+    assert.ok(source.includes('stage = "knowledge_nodes_upsert"'));
+    assert.ok(source.includes('stage = "audit_event_insert"'));
+    assert.ok(source.includes("stage: body.stage || null"));
+    assert.ok(source.includes("stage, reason: String(error).slice(0, 200)"));
   });
 
   test("ingestion writes audit details as a JSONB object", async () => {
