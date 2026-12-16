@@ -37,9 +37,10 @@ function tagValue(item: string, tag: string): string {
 function safeGdacsLink(value: string): string | null {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && (url.hostname === "gdacs.org" || url.hostname.endsWith(".gdacs.org"))
-      ? url.toString()
-      : null;
+    if ((url.protocol !== "https:" && url.protocol !== "http:") ||
+        (url.hostname !== "gdacs.org" && !url.hostname.endsWith(".gdacs.org"))) return null;
+    url.protocol = "https:";
+    return url.toString();
   } catch {
     return null;
   }
