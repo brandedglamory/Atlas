@@ -49,11 +49,11 @@ test("staging API runtime ACL keeps shared evidence append-only and metadata rea
     "utf8"
   );
 
-  assert.match(source, /REVOKE DELETE ON TABLE public\\.knowledge_nodes, public\\.knowledge_edges/);
-  assert.match(source, /REVOKE INSERT, UPDATE, DELETE ON TABLE public\\.source_checks, public\\.schema_migrations/);
-  assert.match(source, /GRANT SELECT ON TABLE public\\.source_checks, public\\.schema_migrations/);
-  assert.match(source, /REVOKE UPDATE, DELETE ON TABLE public\\.audit_events, public\\.backup_runs/);
-  assert.match(source, /GRANT SELECT, INSERT ON TABLE public\\.audit_events, public\\.backup_runs/);
+  assert.match(source, /REVOKE DELETE ON TABLE public\.knowledge_nodes, public\.knowledge_edges/);
+  assert.match(source, /REVOKE INSERT, UPDATE, DELETE ON TABLE public\.source_checks, public\.schema_migrations/);
+  assert.match(source, /GRANT SELECT ON TABLE public\.source_checks, public\.schema_migrations/);
+  assert.match(source, /REVOKE UPDATE, DELETE ON TABLE public\.audit_events, public\.backup_runs/);
+  assert.match(source, /GRANT SELECT, INSERT ON TABLE public\.audit_events, public\.backup_runs/);
   assert.match(source, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public/);
   assert.match(source, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public/);
   assert.doesNotMatch(source, /GRANT ALL PRIVILEGES ON ALL TABLES/);
