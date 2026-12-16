@@ -7,8 +7,9 @@ ENV NODE_ENV=production \
     ATLAS_ENV=staging \
     ATLAS_RUN_MIGRATIONS=false
 
-COPY --chown=bun:bun package.json bun.lock ./
+RUN chown bun:bun /app
 USER bun
+COPY --chown=bun:bun package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 
 COPY --chown=bun:bun . .
