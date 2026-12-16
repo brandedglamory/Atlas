@@ -77,7 +77,7 @@ jobs:
           test "$status" = "405" || { echo "Expected GET /run to return 405; received $status."; exit 1; }
           echo "The Worker retains its existing authentication secret and runs its isolated ingestion on the configured five-minute cron."
 
-      - name: Verify fresh staging ingestion and explicit provider status
+      - name: Verify fresh USGS and GDACS ingestion with explicit NASA status
         shell: bash
         run: |
           api="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
@@ -100,33 +100,38 @@ jobs:
             last_run="$(jq -r '.lastRun.completedAt // empty' "$response_file" 2>/dev/null || true)"
             usgs_checked="$(jq -r '[.sources[]? | select(.sourceKey == "usgs")][0].checkedAt // empty' "$response_file" 2>/dev/null || true)"
             nasa_checked="$(jq -r '[.sources[]? | select(.sourceKey == "nasa-eonet")][0].checkedAt // empty' "$response_file" 2>/dev/null || true)"
+            gdacs_checked="$(jq -r '[.sources[]? | select(.sourceKey == "gdacs")][0].checkedAt // empty' "$response_file" 2>/dev/null || true)"
             last_run_epoch="$(timestamp_epoch "$last_run")"
             usgs_epoch="$(timestamp_epoch "$usgs_checked")"
             nasa_epoch="$(timestamp_epoch "$nasa_checked")"
+            gdacs_epoch="$(timestamp_epoch "$gdacs_checked")"
             fresh_after=$((now_epoch - 600))
-            echo "Ingestion record ages (seconds): run=$((now_epoch - last_run_epoch)) USGS=$((now_epoch - usgs_epoch)) NASA=$((now_epoch - nasa_epoch))"
+            echo "Ingestion record ages (seconds): run=$((now_epoch - last_run_epoch)) USGS=$((now_epoch - usgs_epoch)) NASA=$((now_epoch - nasa_epoch)) GDACS=$((now_epoch - gdacs_epoch))"
 
             if [ "$http_code" = "200" ] &&
               [ "$last_run_epoch" -ge "$fresh_after" ] &&
               [ "$usgs_epoch" -ge "$fresh_after" ] &&
               [ "$nasa_epoch" -ge "$fresh_after" ] &&
+              [ "$gdacs_epoch" -ge "$fresh_after" ] &&
               jq -e '
                 .status == "operational" and
                 .environment == "staging" and
                 .database == "atlas_staging" and
                 .schemaVersion == 6 and
                 .lastRun.providers.usgs.status == "ingested" and
+                .lastRun.providers.gdacs.status == "ingested" and
                 (.lastRun.providers.nasaEonet.status == "ingested" or .lastRun.providers.nasaEonet.status == "unavailable") and
                 .counts.nodes > 0 and
                 .counts.edges > 0 and
                 ([.sources[] | select(.sourceKey == "usgs" and .ok == true)] | length) > 0 and
+                ([.sources[] | select(.sourceKey == "gdacs" and .ok == true)] | length) > 0 and
                 ([.sources[] | select(.sourceKey == "nasa-eonet")] | length) > 0
               ' "$response_file" >/dev/null; then
               jq '{lastRun, counts, sources}' "$response_file"
               if jq -e '.lastRun.providers.nasaEonet.status == "unavailable"' "$response_file" >/dev/null; then
-                echo "::warning::NASA EONET is unavailable or rate-limited. Fresh USGS ingestion and audit persistence are verified; the dashboard must remain DEGRADED."
+                echo "::warning::NASA EONET is unavailable or rate-limited. Fresh USGS and GDACS ingestion plus audit persistence are verified; the dashboard must remain DEGRADED."
               else
-                echo "Verified fresh USGS and NASA ingestion records persisted into isolated staging PostgreSQL."
+                echo "Verified fresh USGS and GDACS ingestion records persisted into isolated staging PostgreSQL."
               fi
               exit 0
             fi
@@ -134,5 +139,5 @@ jobs:
             jq '{status, lastRun, counts, sources}' "$response_file" || cat "$response_file"
             sleep 15
           done
-          echo "Staging ingestion did not persist a fresh successful USGS run and a recent NASA provider status within 7.5 minutes." >&2
+          echo "Staging ingestion did not persist fresh USGS and GDACS records plus a recent NASA provider status within 7.5 minutes." >&2
           exit 1
