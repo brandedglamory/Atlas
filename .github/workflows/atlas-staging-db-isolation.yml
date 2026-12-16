@@ -47,7 +47,7 @@ jobs:
             jq '{status, environment, error, checks, identity}' "$response_file" || true
             exit 1
           fi
-          jq '{status, environment, checkedAt, identity, checks, roleAttributes, inheritedRoles, connectableDatabases, currentDatabase, writeTestPerformed}' "$response_file"
+          jq '{status, environment, checkedAt, identity, checks, roleAttributes, readerRoleAttributes, readerPrivileges, inheritedRoles, connectableDatabases, currentDatabase, writeTestPerformed}' "$response_file"
           jq -e '
             .status == "PASS" and
             .environment == "staging" and
@@ -57,7 +57,15 @@ jobs:
             .roleAttributes.rolcreaterole == false and
             .roleAttributes.rolcreatedb == false and
             .roleAttributes.rolbypassrls == false and
-            (.inheritedRoles | length) == 0 and
+            .checks.expectedReadOnlyRoleMembership == true and
+            .checks.readerRoleCannotLogin == true and
+            .checks.readerRoleIsSelectOnly == true and
+            .readerRoleAttributes.rolcanlogin == false and
+            .readerRoleAttributes.rolsuper == false and
+            .readerRoleAttributes.rolcreaterole == false and
+            .readerRoleAttributes.rolcreatedb == false and
+            .readerRoleAttributes.rolbypassrls == false and
+            (.inheritedRoles == ["atlas_api_reader"]) and
             (.connectableDatabases == ["atlas_staging"]) and
             .currentDatabase == "atlas_staging" and
             .writeTestPerformed == false and
