@@ -288,6 +288,14 @@ async function databaseHealth(env: Env) {
         environment: "staging",
         database: "connected",
         schemaVersion: Number(identity.schema_version),
+        identity: {
+          login_role: identity.login_role,
+          role_name: identity.role_name,
+          login_role_inherit: identity.login_role_inherit,
+          reader_role_inherit_option: identity.reader_role_inherit_option,
+          reader_role_set_option: identity.reader_role_set_option,
+          database_name: identity.database_name
+        },
         checkedAt: new Date().toISOString()
       });
     });
