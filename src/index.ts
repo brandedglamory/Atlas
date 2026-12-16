@@ -259,7 +259,7 @@ if(u.pathname==="/api/docs"&&req.method==="GET")return new Response("<!doctype h
 if(u.pathname==="/internal/staging/restore-drill"&&req.method==="POST"){
   if(Bun.env.ATLAS_ENV!=="staging"||Bun.env.ATLAS_RESTORE_DRILL_ENABLED!=="true")return Response.json({error:"Not found"},{status:404,headers});
   const expected=String(Bun.env.ATLAS_BACKUP_TRIGGER_SECRET||"");
-  const supplied=String(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+  const supplied=String(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   const a=Buffer.from(expected),b=Buffer.from(supplied);
   if(!expected||a.length!==b.length||!timingSafeEqual(a,b))return Response.json({error:"Unauthorized"},{status:401,headers});
   if(Bun.env.ATLAS_RESTORE_CONFIRM!==RESTORE_CONFIRMATION)return Response.json({error:"Restore confirmation is not configured"},{status:403,headers});
@@ -269,10 +269,10 @@ if(u.pathname==="/internal/staging/restore-drill"&&req.method==="POST"){
   try{
    const child=Bun.spawn(["bun","workers/restore-staging-backup.mjs"],{stdout:"pipe",stderr:"pipe"});
    const [stdout,stderr,exitCode]=await Promise.all([new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited]);
-   const resultLine=stdout.trim().split("\\n").filter(Boolean).at(-1)||"";
+   const resultLine=stdout.trim().split("\n").filter(Boolean).at(-1)||"";
    let result={};try{result=JSON.parse(resultLine)}catch{}
    if(exitCode!==0||result.status!=="success"){
-    const errorLine=stderr.trim().split("\\n").filter(Boolean).at(-1)||"";
+    const errorLine=stderr.trim().split("\n").filter(Boolean).at(-1)||"";
     let failure={};try{failure=JSON.parse(errorLine)}catch{}
     const code=String(failure.error||"RESTORE_FAILED").slice(0,80);
     console.error("ATLAS_STAGING_RESTORE_FAILED",JSON.stringify({requestId,code}));
