@@ -55,7 +55,7 @@ test("passes when atlas_worker inherits only the NOLOGIN SELECT-only API role", 
   assert.equal(result.checks.expectedReadOnlyRoleMembership, true);
   assert.equal(result.checks.readerRoleCannotLogin, true);
   assert.equal(result.checks.readerRoleIsSelectOnly, true);
-  assert.deepEqual(result.inheritedRoles, ["atlas_api_reader"]);
+  assert.deepEqual(result.membershipRoleNames, ["atlas_api_reader"]);
   assert.deepEqual(result.connectableDatabases, ["atlas_staging"]);
 });
 
