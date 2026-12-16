@@ -126,3 +126,26 @@ test("least-privilege runtime fails closed when migrations are behind", async ()
     /expected version 7, found 5/
   );
 });
+
+
+test("staging migration runner verifies least-privilege roles without broadening atlas_worker", async () => {
+  const script = await readFile(new URL("../scripts/migrate-staging.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(script, /GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO atlas_worker/);
+  assert.doesNotMatch(script, /ALTER DEFAULT PRIVILEGES[^\n]+TO atlas_worker/);
+  assert.match(script, /atlas_api_runtime/);
+  assert.match(script, /atlas_api_reader/);
+  assert.match(script, /atlas_ingest_writer/);
+  assert.match(script, /atlas_backup_reader/);
+  assert.match(script, /reader_no_login/);
+  assert.match(script, /ingest_no_login/);
+  assert.match(script, /worker_login_noinherit/);
+  assert.match(script, /worker_can_set_reader_role/);
+  assert.match(script, /runtime_update_backups/);
+  assert.match(script, /REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public[.]schema_migrations FROM atlas_worker/);
+  assert.match(script, /can_read_migration_ledger/);
+  assert.match(script, /can_insert_migration_ledger/);
+  assert.match(script, /can_update_migration_ledger/);
+  assert.match(script, /can_delete_migration_ledger/);
+  assert.match(script, /migration-ledger privilege verification failed/);
+  assert.match(script, /Tenant RLS policy verification failed/);
+});
