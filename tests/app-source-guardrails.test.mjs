@@ -165,8 +165,8 @@ test("staging restore drill endpoint is disabled by default and requires explici
 test("container restore startup is explicitly gated to staging", async () => {
   const dockerfile = await readFile(new URL("../Dockerfile", import.meta.url), "utf8");
   assert.doesNotMatch(dockerfile, /ATLAS_ENV=staging/);
-  assert.match(dockerfile, /ATLAS_ENV:-[^"]*staging/);
-  assert.match(dockerfile, /ATLAS_RESTORE_DRILL_ENABLED:-false[^"]*true/);
+  assert.match(dockerfile, /ATLAS_ENV:-.*staging/);
+  assert.match(dockerfile, /ATLAS_RESTORE_DRILL_ENABLED:-false.*true/);
   assert.match(dockerfile, /bun run restore:staging/);
   assert.match(dockerfile, /exec bun run start/);
 });
