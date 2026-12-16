@@ -91,13 +91,15 @@ The successful encrypted backup closes the upload/read-back gate only. It does n
 - `atlas_owner` has BYPASSRLS and elevated database privileges; it must never be used as the app runtime login. A separate grant review is required for `atlas_api_runtime`, especially append-only audit_events/backup_runs and read-only schema_migrations/source_checks.
 
 
-## Post-merge staging verification — 2026-12-16 21:25 UTC
+## Post-merge staging verification — 2026-12-16 21:42 UTC
 
-- PR #117 merged successfully; main-branch staging API and ingestion deployments plus CI validation all passed.
-- At 21:20:32 UTC, USGS (218), NASA EONET (100) and GDACS (100) all reported successful persisted source checks. The audit row records 739 node and 736 edge upsert attempts. The graph contains 1,421 nodes and 1,526 edges, latest observation 21:20:32 UTC.
-- The live ingestion schedule remains every five minutes; the backup trigger remains daily at 02:00 UTC.
-- The encrypted B2 backup/read-back succeeded at 21:14:23 UTC (103,949 bytes). The independent restore drill remains pending; the existing restore-drill branch is empty but schema 6, and the restore script requires schema 7 plus an explicit object key.
-- RLS is enabled on seven tables, but the database has zero users/tenant rows. The Render app uses atlas_api_runtime, which has no BYPASSRLS but broad CRUD and broad default privileges. The proposed app-runtime and Worker ACL scripts in PR #113 are not applied.
-- No owner account, legal operator/Information Officer details, POPIA approval, verified email sender, custom domain, alert routing, or independent security review is complete.
+- PR #117 and PR #119 are merged. Schema 7 is applied. The Worker role-boundary and Render runtime ACL SQL from PR #119 was tested on a disposable branch and applied to the isolated staging parent.
+- The active Worker login is `atlas_worker` with NOINHERIT; its only membership is `atlas_api_reader` with INHERIT FALSE and SET TRUE. `atlas_api_reader` and `atlas_ingest_writer` are NOLOGIN. The API Worker uses `SET ROLE atlas_api_reader`; the live role assumption was verified directly on the parent database.
+- The Render app role `atlas_api_runtime` retains tenant CRUD under RLS but cannot delete graph records, write migration/source-check tables, or update/delete audit and backup history. Backup and audit history are append-only.
+- At 21:20:32 UTC, USGS (218), NASA EONET (100) and GDACS (100) all reported successful persisted source checks. The graph contains 1,421 nodes and 1,526 edges; audit_events contains 188 rows and source_checks 554 rows at the latest count.
+- The encrypted B2 backup/read-back succeeded at 21:14:20 UTC (103,949 bytes) and the trigger is daily at 02:00 UTC.
+- The API deployment and Worker isolation CI gates still require follow-up: PR #123 handles explicit upstream outages and checks the API reader identity; PR #127 updates the isolation gate to the new SET ROLE model. The Render app remains on the unmerged staging branch, and the independent restore drill is not complete.
+- The old restore-drill branch is populated and schema 6; it must not be used as a target. A fresh schema-7 disposable restore branch and an explicit object-key restore test are required.
+- No production data or credentials were changed. The database has zero real tenant users/rows, so cross-tenant isolation remains unproven with real authenticated accounts.
 
-This confirms staging data ingestion and encrypted backup read-back, not production readiness. Restore, tenant isolation with real users, least privilege, authentication, compliance and operations remain release blockers.
+This is verified staging progress, not production readiness. The mainline Render app integration, restore drill, real-tenant isolation, migration-secret rotation, compliance, email/domain, alerting and independent security review remain release blockers.
