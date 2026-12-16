@@ -120,6 +120,19 @@ async function getGoogleNewsRss(query: string) {
   return { url: url.toString(), parsed };
 }
 
+function normalizeGdeltDate(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(value);
+  if (match) {
+    return new Date(Date.UTC(
+      Number(match[1]), Number(match[2]) - 1, Number(match[3]),
+      Number(match[4]), Number(match[5]), Number(match[6])
+    )).toISOString();
+  }
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+}
+
 async function fetchNewsRecords(query: string) {
   const target = new URL(SOURCES.news);
   target.search = new URLSearchParams({
@@ -137,7 +150,7 @@ async function fetchNewsRecords(query: string) {
       title: String(article.title || ""),
       url: String(article.url || ""),
       domain: String(article.domain || "GDELT"),
-      published: article.seendate || null,
+      published: normalizeGdeltDate(article.seendate),
       language: String(article.language || "English"),
       sourceCountry: article.sourcecountry || null
     })).filter((article: any) => article.title && /^https:\/\//i.test(article.url));
