@@ -328,7 +328,7 @@ async function ingest(env: Env, requestId: string) {
           })}
         )
       `;
-      return { nodes, edges };
+      return upsertAttempts;
     });
 
     return reply({
