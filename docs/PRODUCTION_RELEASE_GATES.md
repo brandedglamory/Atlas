@@ -77,7 +77,7 @@ This section supersedes older status statements above where they conflict.
 - The restore drill is still not complete. Do not set ATLAS_RESTORE_TESTED=true until the encrypted object has been restored into a separate empty Neon branch and row counts/schema integrity have been verified.
 - Live role audit: atlas_worker is LOGIN/NOINHERIT with only atlas_api_reader membership (INHERIT false, SET true). atlas_api_reader and atlas_ingest_writer remain LOGIN/INHERIT-enabled, despite restricted grants. The PR #113 ACL script is not applied.
 - The current deployed ingestion Worker bundle is schema-7 compatible but lacks the GDACS provider present in main; no persisted source_checks newer than 21:00 UTC were recorded at the audit. PR #117 must pass and the main-branch GDACS-enabled Worker must be deployed and verified.
-- PR #56 remains draft and its branch is 50 commits behind / 285 ahead of main. It must be reconciled before merge. PR #113 remains open pending role ACL hardening and authenticated isolation proof.
+- PR #56 remains draft and its branch is 50 commits behind / 285 ahead of main. It must be reconciled before merge. PR #113 remains open for code integration; its Worker/app ACL scripts are applied to staging, while authenticated tenant isolation remains unproven.
 - Production remains untouched: no production database, credentials, services, DNS, domain or traffic were changed.
 
 The successful encrypted backup closes the upload/read-back gate only. It does not close the independent restore, live tenant-isolation, role-separation, security, legal or operator-approval gates.
@@ -106,10 +106,10 @@ This confirms staging data ingestion and encrypted backup read-back, not product
 ## Final operational update — 2026-12-16 21:36 UTC
 
 - The main GDACS-enabled staging ingestion Worker continues every five minutes; USGS, NASA EONET and GDACS all persisted OK checks at 21:30:34 UTC after the database ACL changes.
-- The Worker and application-runtime ACL scripts from PR #113 are applied to the isolated staging parent and verified. \`atlas_api_reader\`/\`atlas_ingest_writer\` are NOLOGIN, \`atlas_worker\` is NOINHERIT, and \`atlas_api_runtime\` has narrowed evidence/metadata privileges and SELECT-only defaults. The Neon \`authenticated\`/\`authenticator\` roles remain a separate Data API security review.
-- A new empty schema-7 database \`atlas_staging_restore_drill\` and scoped \`atlas_restore_runner\` role are ready. The existing \`atlas_staging\` database on the restore branch contains data and is not a valid target.
+- The Worker and application-runtime ACL scripts from PR #113 are applied to the isolated staging parent and verified. `atlas_api_reader`/`atlas_ingest_writer` are NOLOGIN, `atlas_worker` is NOINHERIT, and `atlas_api_runtime` has narrowed evidence/metadata privileges and SELECT-only defaults. The staging Data API is disabled; the Neon `authenticated`/`authenticator` grants remain under review, and production Data API configuration was not inspected or changed.
+- A new empty schema-7 database `atlas_staging_restore_drill` and scoped `atlas_restore_runner` role are ready. The existing `atlas_staging` database on the restore branch contains data and is not a valid target.
 - The Render restore endpoint is deployed but not triggered. Render's backup-trigger secret has been rotated; Cloudflare's corresponding secret binding has not been synchronized, so the backup-trigger cron is temporarily paused. Do not re-enable it until the binding matches.
-- The encrypted B2 backup/read-back is verified, but no independent restore has been completed. \`ATLAS_RESTORE_TESTED\` remains unset.
+- The encrypted B2 backup/read-back is verified, but no independent restore has been completed. `ATLAS_RESTORE_TESTED` remains unset.
 - Real user/authentication, tenant-data isolation, South African legal/POPIA approval, custom domain, email delivery, alerting and independent security review remain open.
 
 This is not production approval. Restore verification and safe reactivation of daily backups are the next operational gates.
