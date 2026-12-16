@@ -49,21 +49,27 @@ async function executeStagingBackup(){
  if(payload.byteLength>MAX_BACKUP_OBJECT_BYTES)throw new Error("Backup exceeds maximum object size");
  const key="atlas/db/"+new Date().toISOString().replace(/[:.]/g,"-")+".json.gz.enc";
  const client=new S3Client({region:Bun.env.S3_REGION,endpoint:Bun.env.S3_ENDPOINT,forcePathStyle:false,credentials:{accessKeyId:Bun.env.S3_ACCESS_KEY_ID,secretAccessKey:Bun.env.S3_SECRET_ACCESS_KEY}});
+ let phase="put_object";
  try{
   await client.send(new PutObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key,Body:payload,ContentType:"application/octet-stream",Metadata:{"atlas-encryption":"AES-256-GCM","atlas-format":"ATLAS-DB-JSON-SNAPSHOT"},ServerSideEncryption:"AES256"}));
+  phase="get_object";
   const stored=await client.send(new GetObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key}));
+  phase="readback_verify";
   assertBackupObjectResponse(stored,payload.byteLength);
   const bytes=await readBoundedObjectBody(stored.Body,MAX_BACKUP_OBJECT_BYTES,stored.ContentLength);
   const plain=decryptBackupPayload(bytes,encryptionKey);
   const verified=JSON.parse(gunzipSync(plain).toString("utf8"));
   if(verified.format!=="ATLAS-DB-JSON-SNAPSHOT"||verified.schemaVersion!==1||!verified.tables||tables.some(t=>!Array.isArray(verified.tables[t])))throw new Error("Backup read-back validation failed");
+  phase="record_success";
   await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,$2,'success',$3)",[key,payload.byteLength,"Logical JSON snapshot; gzip; client-side AES-256-GCM; server-side AES256; encrypted read-back verified"]);
+  phase="retention";
   const retention=await pruneExpiredObjectVersions({client,bucket:Bun.env.S3_BUCKET,prefix:"atlas/db/",ListObjectVersionsCommand,DeleteObjectsCommand,retentionDays:30});
   return {status:"success",objectKey:key,bytes:payload.byteLength,verified:true,retention};
  }catch(error){
   const code=safeBackupErrorCode(error);
-  await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),"Backup failed: "+code]);
-  throw Object.assign(new Error(code),{status:502});
+  const failureCode=phase+"_"+code;
+  await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),"Backup failed at "+phase+": "+code]);
+  throw Object.assign(new Error(failureCode),{status:502});
  }finally{await client.destroy()}
 }
 
