@@ -310,6 +310,40 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(body.items[0].url, "https://news.google.com/rss/articles/CBMiExample");
   });
 
+  test("BBC World RSS is used when Google News RSS is also unavailable", async () => {
+    const calls = [];
+    const rss = `<?xml version="1.0"?><rss><channel><item>
+      <title>BBC World verified report</title>
+      <link>https://www.bbc.com/news/world-123</link>
+      <guid>bbc-world-123</guid>
+      <pubDate>Wed, 16 Dec 2026 01:40:00 GMT</pubDate>
+      <description>Publisher-provided summary</description>
+    </item></channel></rss>`;
+    globalThis.fetch = async input => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("api.gdeltproject.org")) {
+        return new Response(JSON.stringify({ message: "unexpected response shape" }), {
+          status: 200, headers: { "content-type": "application/json" }
+        });
+      }
+      if (url.includes("news.google.com")) {
+        return new Response("temporarily unavailable", { status: 503 });
+      }
+      return new Response(rss, { status: 200, headers: { "content-type": "application/rss+xml" } });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/news?q=world"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.provider, "BBC News RSS");
+    assert.equal(body.fallbackFor, "GDELT");
+    assert.equal(body.fallbackReason, "GDELT_INVALID_SCHEMA");
+    assert.deepEqual(body.fallbackAttempts, ["GOOGLE_NEWS_RSS_HTTP_503"]);
+    assert.equal(body.items[0].domain, "BBC News RSS");
+    assert.equal(body.items[0].url, "https://www.bbc.com/news/world-123");
+    assert.equal(calls.length, 3);
+  });
+
   test("GDELT uses a smaller cached query and a longer bounded timeout", async () => {
     let requestedUrl;
     let requestInit;
