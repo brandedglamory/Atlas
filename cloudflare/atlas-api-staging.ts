@@ -28,7 +28,7 @@ async function getJson(url: string, source: string): Promise<any> {
     try {
       const response = await fetch(url, {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
-        redirect: "follow",
+        redirect: "error",
         signal: AbortSignal.timeout(10000)
       });
       if (new URL(response.url || url).origin !== requestedOrigin) {
