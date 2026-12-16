@@ -32,4 +32,4 @@ CREATE POLICY endpoint_monitor_checks_tenant_isolation ON endpoint_monitor_check
 
 ALTER TABLE watchlist_alerts ENABLE ROW LEVEL SECURITY;
 CREATE POLICY watchlist_alerts_tenant_isolation ON watchlist_alerts FOR ALL
-  USING (current_user IN ('atlas_worker','atlas_backup_reader') OR EXISTS (SELECT 1 FROM watchlists w WHERE w.id=watchlist_id AND (w.user_id=nullif(current_setting('atlas.user_id',true),'')::uuid OR current_setting('atlas.user_role',true)='admin'));
+  USING (current_user IN ('atlas_worker','atlas_backup_reader') OR EXISTS (SELECT 1 FROM watchlists w WHERE w.id=watchlist_id AND (w.user_id=nullif(current_setting('atlas.user_id',true),'')::uuid OR current_setting('atlas.user_role',true)='admin')));
