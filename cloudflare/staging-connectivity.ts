@@ -73,10 +73,10 @@ export default {
         WHERE rolname = session_user
       `;
       const membershipRows = await sql`
-        SELECT r.rolname
-        FROM pg_roles r
-        WHERE r.rolname <> session_user
-          AND pg_has_role(session_user, r.oid, 'MEMBER')
+        SELECT r.rolname, m.inherit_option, m.set_option
+        FROM pg_auth_members m
+        JOIN pg_roles r ON r.oid = m.roleid
+        WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)
         ORDER BY r.rolname
       `;
       const readerRoleRows = await sql`
@@ -130,7 +130,7 @@ export default {
         roleAttributes: roleRows[0] || null,
         readerRoleAttributes: readerRoleRows[0] || null,
         readerPrivileges: readerPrivilegeRows[0] || null,
-        memberships: membershipRows.map((item) => item.rolname),
+        memberships: membershipRows.map((item) => ({ roleName: item.rolname, inheritOption: item.inherit_option, setOption: item.set_option })),
         connectableDatabases: databaseRows.map((item) => item.datname),
       });
 
