@@ -35,6 +35,29 @@ ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM atlas_ingest_writer;
 
+-- Capability-role grants. The API role is SELECT-only; the ingestion role
+-- receives only the read/insert/update operations used by the ingestion SQL.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_reader;
+GRANT SELECT ON TABLE
+  knowledge_nodes, knowledge_edges, source_checks, audit_events, schema_migrations
+TO atlas_api_reader;
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_reader;
+
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_writer;
+GRANT SELECT ON TABLE schema_migrations, knowledge_nodes, knowledge_edges
+TO atlas_ingest_writer;
+GRANT INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges TO atlas_ingest_writer;
+GRANT INSERT ON TABLE source_checks, audit_events TO atlas_ingest_writer;
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_ingest_writer;
+GRANT USAGE, SELECT ON SEQUENCE
+  audit_events_id_seq, knowledge_edges_id_seq, source_checks_id_seq
+TO atlas_ingest_writer;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
+  REVOKE ALL ON TABLES FROM atlas_api_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
+  REVOKE ALL ON SEQUENCES FROM atlas_api_reader;
+
 -- The API Worker uses this membership to switch from atlas_worker to
 -- atlas_api_reader for every request. The read-only role cannot write.
 -- These capability roles are assumed only by the staging login; they cannot
