@@ -239,7 +239,7 @@ The open feature branch still needs a coordinated, staging-only schema-7 rollout
 
 ### Backup-trigger diagnostic — 2026-12-16 20:52 UTC
 
-- The deployed backup-trigger Worker originally had the secret binding but was missing the plain-text `ATLAS_BACKUP_TRIGGER_URL` binding. The binding is now present and points only to the staging Render backup endpoint. The existing secret binding was preserved.
+- The backup-trigger Worker has a plain-text `ATLAS_BACKUP_TRIGGER_URL` binding that points to the staging Render backup endpoint. The Render trigger secret has since been rotated, so the Cloudflare secret binding is currently out of sync; the cron is paused until synchronization.
 - The first scheduled invocation after binding repair still failed with a generic `TypeError`; no Render backup request or `backup_runs` row was recorded. Redacted error diagnostics have been added to the Worker and a new version deployed. A further scheduled invocation is required to identify the cause.
 - The backup trigger cron is temporarily set to every minute for this staging-only diagnostic. It MUST be restored to daily `0 2 * * *` after one verified test or after the diagnostic is stopped. Do not leave the one-minute schedule enabled.
 - No B2 object has yet been verified. `backup_runs` remains empty. The Render staging service has the required B2 and encryption environment-variable names, but the values have not been inspected or echoed.
@@ -275,7 +275,7 @@ This section supersedes the older 2026-12-15 and 2026-12-16 20:36/20:42/20:52 st
 
 - Render staging storage configuration is saved for the private Backblaze B2 bucket `atlas-staging-objects`, endpoint `https://s3.us-east-005.backblazeb2.com`, signing region `us-east-005`. Secret values were not read or exposed.
 - A real staging backup succeeded at 2026-12-16 21:14:23 UTC: record ID 11, object key `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes. The application recorded: “Logical JSON snapshot; gzip; client-side AES-256-GCM; server-side AES256; encrypted read-back verified.” This proves the upload and encrypted read-back path for this backup.
-- The Cloudflare backup-trigger Worker schedule has been restored to daily `0 2 * * *` (02:00 UTC) and read back after redeploying the same Worker version. Its workers.dev subdomain is disabled. The temporary diagnostic schedule is no longer active.
+- The Cloudflare backup-trigger Worker was configured for daily `0 2 * * *` (02:00 UTC), but its schedule is currently empty/paused because the Render trigger secret was rotated and the Cloudflare secret binding has not yet been synchronized. Its workers.dev subdomain remains disabled.
 - A successful restore into a separate disposable Neon branch has **not** yet been demonstrated. The restore drill remains a mandatory release blocker; do not set `ATLAS_RESTORE_TESTED=true` until an independent restore has been verified.
 
 ### Repository and release state
