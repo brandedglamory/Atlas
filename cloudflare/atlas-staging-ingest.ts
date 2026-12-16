@@ -115,7 +115,9 @@ async function fetchGdacs() {
     throw new Error("GDACS_INVALID_CONTENT_TYPE_" + type.slice(0, 80));
   }
   const body = await readBoundedText(response, 2 * 1024 * 1024);
-  return parseGdacsRss(body);
+  const parsed = parseGdacsRss(body);
+  if (parsed.total > 0 && parsed.records.length === 0) throw new Error("GDACS_NO_VALID_RECORDS");
+  return parsed;
 }
 
 function validateUsgs(payload: any) {
