@@ -5,6 +5,13 @@ import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import atlas, { parseJsonColumn } from "./atlas-api-staging.ts";
 
 describe("ATLAS free-tier staging API", () => {
+  test("API database access assumes the read-only role for every query path", async () => {
+    const source = await readFile(new URL("./atlas-api-staging.ts", import.meta.url), "utf8");
+    assert.equal((source.match(/SET ROLE atlas_api_reader/g) || []).length, 3);
+    assert.match(source, /session_user AS login_role/);
+    assert.match(source, /role_name !== "atlas_api_reader"/);
+  });
+
   test("staging schema guard tracks the latest source migration", () => {
     assert.equal(LATEST_MIGRATION_VERSION, 6);
   });
