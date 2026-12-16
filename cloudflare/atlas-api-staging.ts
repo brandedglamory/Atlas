@@ -563,6 +563,7 @@ export default {
     headers.set("x-content-type-options", "nosniff");
     headers.set("referrer-policy", "no-referrer");
     headers.set("x-frame-options", "DENY");
+    headers.set("x-robots-tag", "noindex, nofollow");
     headers.set("permissions-policy", "geolocation=(), camera=(), microphone=()");
     headers.set("strict-transport-security", "max-age=31536000");
     headers.set("cross-origin-opener-policy", "same-origin");
