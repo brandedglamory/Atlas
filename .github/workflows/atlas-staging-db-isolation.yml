@@ -68,6 +68,7 @@ jobs:
             .readerRoleAttributes.rolcreatedb == false and
             .readerRoleAttributes.rolbypassrls == false and
             (.inheritedRoles == ["atlas_api_reader"]) and
+            (.roleMemberships == [{"roleName":"atlas_api_reader","inheritOption":false,"setOption":true}]) and
             (.connectableDatabases == ["atlas_staging"]) and
             .currentDatabase == "atlas_staging" and
             .writeTestPerformed == false and
