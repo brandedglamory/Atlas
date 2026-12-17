@@ -43,5 +43,5 @@ test("logical backup covers every migrated application table and restore exclusi
   const restoreBlock = restoreSafety.match(/export const RESTORE_TABLES = \[([\s\S]*?)\]/);
   assert.ok(restoreBlock, "restore must declare an explicit table allowlist");
   const restored = new Set([...restoreBlock[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
-  assert.deepEqual([...migrated].filter((table) => !restored.has(table)).sort(), ["email_verification_tokens", "schema_migrations"]);
+  assert.deepEqual([...migrated].filter((table) => !restored.has(table)).sort(), ["schema_migrations"]);
 });
