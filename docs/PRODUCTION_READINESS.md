@@ -210,3 +210,10 @@ Do not merge the draft staging candidate or deploy it to production until the bl
 - Independent security review, South African legal/POPIA review, Information Officer and privacy/support contact, verified transactional email sender, production domain/TLS, monitoring/alert routing and rollback acceptance remain outstanding.
 
 No production resource, credential, database, deployment, DNS record or traffic was changed during these staging verifications. A successful staging restore or CI run is not production release approval.
+
+### Additional staging configuration check — 2026-12-17
+
+- The Render staging environment inventory contains `ATLAS_PUBLIC_URL`, but no `ATLAS_EMAIL_API_KEY`, `RESEND_API_KEY` or `ATLAS_EMAIL_FROM`. Real transactional email and account-verification delivery therefore remain unconfigured and must not be represented as production-ready.
+- No custom ATLAS production domain is attached. Render Free remains a staging-only runtime.
+- The B2 two-version retention smoke passed using the real B2 `DeleteObjects` API; the actual scheduled 30-day retention run against `atlas/db/` and bucket/prefix-boundary denial remain open.
+- Latest CI run [49972578486](https://github.com/brandedglamory/Atlas/actions/runs/49972578486) passed all four jobs after the B2 retention test changes.
