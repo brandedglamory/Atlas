@@ -17,3 +17,31 @@ test("missing backup credentials must be represented as a failure, not a harmles
   const result = { status: "failed", error: "Backup bucket credentials are not configured" };
   assert.equal(countBackupFailure(0, result), 1);
 });
+
+
+test("backup error records use only a fixed safe code vocabulary", async () => {
+  const { safeBackupErrorCode } = await import("./backup-outcome.mjs");
+  assert.equal(safeBackupErrorCode({ name: "AccessDenied", message: "secret authorization header" }), "AccessDenied");
+  assert.equal(safeBackupErrorCode({ name: "Error", Code: "secret-signed-url" }), "StorageError");
+  assert.equal(safeBackupErrorCode({ name: "UntrustedSecretToken" }), "StorageError");
+  assert.equal(safeBackupErrorCode({ name: "Error", $metadata: { httpStatusCode: 503 } }), "HTTP_503");
+  assert.equal(safeBackupErrorCode("private secret text"), "StorageError");
+});
+
+
+test("logical backup covers every migrated application table and restore exclusions are explicit", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
+  const restoreSafety = await readFile(new URL("./restore-safety.mjs", import.meta.url), "utf8");
+  const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
+  const tableBlock = app.match(/const tables=\[([^\]]+)\]/);
+  assert.ok(tableBlock, "staging API must declare its backup table allowlist");
+  const backedUp = new Set([...tableBlock[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
+  const migrated = new Set([...migrations.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/g)].map((match) => match[1]));
+  migrated.add("schema_migrations");
+  assert.deepEqual([...migrated].filter((table) => !backedUp.has(table)), []);
+  const restoreBlock = restoreSafety.match(/export const RESTORE_TABLES = \[([\s\S]*?)\]/);
+  assert.ok(restoreBlock, "restore must declare an explicit table allowlist");
+  const restored = new Set([...restoreBlock[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
+  assert.deepEqual([...migrated].filter((table) => !restored.has(table)).sort(), ["schema_migrations"]);
+});
