@@ -33,6 +33,16 @@ try {
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_ingest_runtime");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_ingest_writer");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_ingest_writer");
+  await sql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_reader, atlas_ingest_writer");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_reader");
+  await sql.unsafe("GRANT SELECT ON TABLE public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.audit_events, public.schema_migrations TO atlas_api_reader");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_reader");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_writer");
+  await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations, public.knowledge_nodes, public.knowledge_edges TO atlas_ingest_writer");
+  await sql.unsafe("GRANT INSERT, UPDATE ON TABLE public.knowledge_nodes, public.knowledge_edges TO atlas_ingest_writer");
+  await sql.unsafe("GRANT INSERT ON TABLE public.source_checks, public.audit_events TO atlas_ingest_writer");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_ingest_writer");
+  await sql.unsafe("GRANT USAGE, SELECT ON SEQUENCE public.audit_events_id_seq, public.knowledge_edges_id_seq, public.source_checks_id_seq TO atlas_ingest_writer");
   await sql.unsafe("GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE");
   await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
 
