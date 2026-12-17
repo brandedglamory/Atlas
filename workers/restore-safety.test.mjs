@@ -27,11 +27,11 @@ test("restore target rejects malformed URLs and missing credentials", () => {
 
 test("snapshot requires all application tables and the current migration ledger", () => {
   const tables = Object.fromEntries(RESTORE_TABLES.map(name => [name, []]));
-  tables.schema_migrations = [{ version: 6 }];
+  tables.schema_migrations = [{ version: 7 }];
   const snapshot = { format: "ATLAS-DB-JSON-SNAPSHOT", schemaVersion: 1, tables };
-  assert.equal(validateSnapshot(snapshot, 6), true);
+  assert.equal(validateSnapshot(snapshot, 7), true);
   assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, sessions: undefined } }, 6), /sessions/);
-  assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, schema_migrations: [{ version: 5 }] } }, 6), /migration ledger/);
+  assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, schema_migrations: [{ version: 5 }] } }, 7), /migration ledger/);
   assert.throws(() => validateSnapshot({ ...snapshot, schemaVersion: 2 }, 6), /format or version/);
 });
 
@@ -47,11 +47,23 @@ test("restore command is guarded and never drops or truncates target data", asyn
 });
 
 
-test("restore command does not print raw database or provider error details", async () => {
+test("restore command emits only bounded, redacted database diagnostics", async () => {
   const { readFile } = await import("node:fs/promises");
   const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
   assert.match(script, /safeBackupErrorCode\(error\)/);
-  assert.doesNotMatch(script, /error\?\.message|String\(error\)|safeMessage/);
+  assert.match(script, /databaseMessage/);
+  assert.match(script, /postgres\(\?:ql\)\?/);
+  assert.match(script, /redacted-url/);
+  assert.match(script, /slice\(0, 160\)/);
+  assert.doesNotMatch(script, /console\.error\(.*error\?\.message/);
+});
+
+test("restore JSONB row payloads are parsed from text instead of double-encoded", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.match(script, /jsonb_typeof\(\$1::text::jsonb\)/);
+  assert.match(script, /jsonb_populate_recordset\(NULL::.*\$1::text::jsonb/);
+  assert.doesNotMatch(script, /\$1::jsonb/);
 });
 
 
