@@ -13,6 +13,7 @@ BEGIN
   END IF;
   IF (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_worker') OR
      (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_ingest_runtime') OR
+     (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_api_runtime') OR
      (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_api_reader') OR
      (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_ingest_writer') THEN
     RAISE EXCEPTION 'Staging login/capability role attributes are not least-privilege';
@@ -64,6 +65,7 @@ GRANT USAGE, SELECT ON SEQUENCE
 TO atlas_ingest_writer;
 
 -- The Render application can read the global graph but cannot write ingestion-owned graph records.
+ALTER ROLE atlas_api_runtime NOINHERIT;
 REVOKE INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges FROM atlas_api_runtime;
 REVOKE USAGE, SELECT ON SEQUENCE knowledge_edges_id_seq FROM atlas_api_runtime;
 
