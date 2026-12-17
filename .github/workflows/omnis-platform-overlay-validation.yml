@@ -1,0 +1,68 @@
+name: OMNIS Platform overlay validation
+
+on:
+  pull_request:
+    paths:
+      - "integrations/overlays/omnis-platform/**"
+      - "tests/omnis-migration-*.test.mjs"
+      - "tests/omnis-openrouter-overlay.test.mjs"
+      - "tests/omnis-static-gateway-overlay.test.mjs"
+      - "tests/test_omnis_openrouter_policy.py"
+      - "tests/omnis-migration-043.integration.mjs"
+      - "docs/ATLAS_OMNIS_PLATFORM_OVERLAY_CANDIDATE.md"
+      - ".github/workflows/omnis-platform-overlay-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "integrations/overlays/omnis-platform/**"
+      - "tests/omnis-migration-*.test.mjs"
+      - "tests/omnis-openrouter-overlay.test.mjs"
+      - "tests/omnis-static-gateway-overlay.test.mjs"
+      - "tests/test_omnis_openrouter_policy.py"
+      - "tests/omnis-migration-043.integration.mjs"
+      - "docs/ATLAS_OMNIS_PLATFORM_OVERLAY_CANDIDATE.md"
+      - ".github/workflows/omnis-platform-overlay-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  overlay-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: atlas_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d atlas_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install root dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: Run static overlay and migration inventory tests
+        run: >-
+          node --test
+          tests/omnis-migration-inventory.test.mjs
+          tests/omnis-migration-overlays.test.mjs
+          tests/omnis-openrouter-overlay.test.mjs
+          tests/omnis-static-gateway-overlay.test.mjs
+      - name: Run OpenRouter URL policy and patch applicability tests
+        run: python tests/test_omnis_openrouter_policy.py
+      - name: Run migration 043 only against disposable local atlas_test
+        env:
+          OMNIS_DISPOSABLE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/atlas_test
+        run: node --test tests/omnis-migration-043.integration.mjs
