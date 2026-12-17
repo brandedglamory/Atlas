@@ -133,3 +133,40 @@ This is not production approval. Restore verification and safe reactivation of d
 4. Keep the separate Neon Data API review for production, real authenticated tenant isolation, owner/admin account provisioning, email verification, South African POPIA/legal review, custom domain/TLS, alerting and independent security review as open launch gates.
 
 ATLAS remains pre-production. The staging API/ingestion and role hardening checks are now green; the independent restore and reactivation of scheduled backups remain immediate blockers.
+
+
+---
+
+## Current operational status — 2026-12-17 04:45 UTC
+
+This dated section supersedes earlier operational notes above where they conflict.
+
+### Verified staging state
+- Main is at `6cc4e6e047a9328662e6b12c9b0fcf06dd8d2c05`. GitHub Actions validation and the staging API deployment both completed successfully on that commit (runs [49977581859](https://github.com/brandedglamory/Atlas/actions/runs/49977581859) and [49977581780](https://github.com/brandedglamory/Atlas/actions/runs/49977581780)).
+- The Cloudflare staging API Worker is deployed at 100% with its staging Hyperdrive binding and observability enabled. The ingestion Worker is deployed at 100%, uses its separate staging Hyperdrive binding, and has a five-minute cron.
+- The Render `atlas-staging-app` service is live on the Free plan in Frankfurt, with auto-deploy disabled and health checks observed. It is a staging service, not an always-on production host.
+- Render's current staging service branch is `atlas/tigris-staging-storage-2026-12-14`; its latest live deploy is commit `2ee48eba7d2692b638eb3786a3ec023afda3b288`. The PR head has advanced beyond that deployed commit, so the service is not automatically tracking the latest PR head.
+- The staging service has the expected B2 and backup/restore variable names configured. Secret values were not read or copied into this document.
+- The staging-only backup trigger secret was synchronized between Render and Cloudflare at 04:24 UTC on 2026-12-17. The backup Worker was redeployed and its daily `0 2 * * *` schedule was restored after synchronization. The first scheduled run after restoration has not yet been observed.
+- B2 upload/read-back, encrypted payload verification, server-side AES256, and two-version retention smoke checks have passed. This does not yet prove the full 30-day scheduled retention policy or the permission-denial/cross-bucket/prefix-boundary controls.
+- The independent restore drill remains a separate acceptance item unless a later verified restore record is attached. Do not set a restore-tested flag based solely on successful backup read-back.
+
+### Pull-request reconciliation
+- PR #40 was closed as superseded: current main already has batched graph upserts plus the newer GDACS and service-role checks. Merging the old branch would regress those improvements.
+- PR #142 merged a documentation-only README refresh.
+- PR #56 remains a draft stacked on PR #55 and is materially diverged from main (approximately 50 commits behind and 285 ahead at last recorded comparison). Do not merge it wholesale or deploy its latest head without reconciling current main's schema, GDACS ingestion, and security changes.
+- PR #113 remains conflict-marked. Its staging role hardening is documented as applied and verified on the isolated staging database, but the PR's full code diff still needs careful reconciliation against current main.
+- PRs #83, #91, and #93 contain overlapping AI-briefing implementations. PR #93's last recorded validation failure was the HTTP 429 retry regression (three attempts instead of one). A targeted fix was committed to its branch at `a44b8f4e9c27865b8bda5fbf9875da40a17e160c`; fresh validation was queued and must pass before any integration.
+- PR #81's successful-feed caching and 429 handling are also overlapping with the AI-briefing branches; do not merge duplicate implementations independently.
+- PR #54 and #42 remain drafts for upstream source archive/OMNIS integration. Their imported code must remain inert until provenance, dependency, security and execution-boundary reviews pass.
+
+### Remaining hard production gates
+1. Verify the first scheduled backup after secret synchronization and confirm the backup_runs record and object read-back.
+2. Complete an independent restore drill into a fresh disposable schema-7 database, compare row counts/checksums, verify sequences, and leave restore mode disabled afterwards.
+3. Complete B2 least-privilege key denial, cross-bucket and prefix-boundary tests; observe scheduled retention against real backup versions.
+4. Complete real transactional email delivery and account-verification tests; the staging service's environment inventory currently lacks the required email API key and sender variables.
+5. Complete owner/admin account provisioning, real tenant onboarding and cross-tenant isolation acceptance; do not seed synthetic production-like user data to make checks pass.
+6. Complete South African POPIA/legal review, registered-operator and Information Officer details, privacy/support contact, production domain/DNS/TLS, alerting/on-call, rollback rehearsal and independent security review.
+7. Reproduce and select an always-on production hosting plan. Render Free is staging-only and sleeps when idle.
+
+Production Railway services, production databases, production credentials, DNS and traffic remain untouched. ATLAS is still pre-production; no production release is approved.
