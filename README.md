@@ -37,6 +37,7 @@ Required for a live application:
 
 Optional:
 - `OLLAMA_BASE_URL` and `OLLAMA_MODEL` for the optional local model integration.
+- `ATLAS_TRUSTED_PROXY_DEPTH` and `ATLAS_TRUST_CF_CONNECTING_IP` only when the deployment's trusted proxy chain and origin restrictions have been verified; defaults use the direct socket peer.
 - `ATLAS_CUSTOM_DOMAIN` for a verified custom hostname.
 - `RAILWAY_REPLICA_REGION` is supplied by Railway.
 
