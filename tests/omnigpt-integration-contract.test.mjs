@@ -17,7 +17,10 @@ test("ATLAS OmniGPT client pins tenant credentials to build-approved HTTPS origi
   assert.match(api, /identityVerified: false/);
   assert.match(api, /connection\.identityVerified = true/);
   assert.match(api, /Verify the approved OMNIS tenant connection before sending messages/);
-  assert.match(api, /credentials: 'omit'/);\n  assert.match(api, /redirect: 'error'/);\n  assert.match(api, /referrerPolicy: 'no-referrer'/);\n  assert.doesNotMatch(api, /axios\\.create|withCredentials/);
+  assert.match(api, /credentials: 'omit'/);
+  assert.match(api, /redirect: 'error'/);
+  assert.match(api, /referrerPolicy: 'no-referrer'/);
+  assert.doesNotMatch(api, /axios\.create|withCredentials/);
   assert.match(api, /omnis_live_/);
   assert.match(api, /typeof identity\?\.tenant_id !== 'string'/);
   assert.doesNotMatch(api + app, /localStorage\.(setItem|getItem)|sessionStorage\.(setItem|getItem)|document\.cookie\s*=|OPENAI_API_KEY|VITE_OPENAI/);
