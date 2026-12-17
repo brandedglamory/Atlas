@@ -213,7 +213,7 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
    const r=await tx.unsafe("INSERT INTO users(email,display_name,password_hash,role,email_verified) VALUES($1,$2,$3,$4,false) RETURNING id,email,display_name,role",[email,display,h,role]);
    return r[0];
   });
-  if(usr.bootstrapRequired)return Response.json({error:"The first administrator must enter the owner setup code."},{status:403,headers});
+  if(usr.bootstrapRequired)return Response.json({message:"If this address can be registered, a verification email will be sent.",verificationRequired:true},{status:202,headers});
   await sql.unsafe("DELETE FROM email_verification_tokens WHERE expires_at<now()");
   const verificationToken=newToken();
   await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[usr.id]);
@@ -225,7 +225,7 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
  }
  const r=await sql.unsafe("SELECT id,email,display_name,role,password_hash,disabled,email_verified FROM users WHERE email=$1 LIMIT 1",[email]);
  const passwordValid=await verifyLoginPassword(password,r[0]?.password_hash);if(!r.length||r[0].disabled||!passwordValid)return Response.json({error:"Email or password is incorrect."},{status:401,headers});
- if(!r[0].email_verified)return Response.json({error:"Verify your email address before signing in."},{status:403,headers});
+ if(!r[0].email_verified)return Response.json({error:"Email or password is incorrect."},{status:401,headers});
  usr=r[0];
  const t=newToken();
  await sql.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[usr.id,await sha(t)]);
