@@ -322,14 +322,15 @@ This section records the completed archive/candidate promotion work and supersed
 
 ### Mainline and pull requests
 
-- Current main commit: `a2cc3da38e590a84b74d344c2ad62795ecf1c6da`.
+- Current main commit: `c811235ff070fc2ff90101f2c2e93aad287d917c`.
 - The latest main validation workflow completed successfully: ingestion validation, mobile validation, and app integration all passed.
-- No pull requests remain open. The original 5,200-file draft PR #54 was closed as superseded after its safe parts were extracted into smaller, independently validated changes.
+- All code/integration PRs #175–#183 are merged. The original 5,200-file draft PR #54 was closed as superseded after its safe parts were extracted into smaller, independently validated changes.
 - Merged PR #175: pinned upstream source archive, 28 provenance records, inert import policy, all imported file modes set non-executable, importer hardening, and archive-policy tests. The import report records 5,054 copied source files, 31 other excluded files, and four secret candidates excluded.
 - Merged PR #177: OmniGPT Web root React/Vite client only. The legacy Express server and persistent legacy client are excluded. The app is not linked or deployed, and no OMNIS origin is configured. Its dedicated workflow passed origin/credential tests, locked dependency install, audit, and production build.
 - Merged PR #179: OMNIS Command static operator console candidate. The hardcoded Render fallback and unapproved TITAN navigation link were removed. Every API request now requires a host-approved origin; the source allowlist is empty by default. The candidate is not linked or deployed.
 - Merged PR #180: inactive OMNIS Platform overlay package. OpenRouter egress policy, static gateway CSP patch, and migration 043 are stored as inactive artifacts. Static/Python tests passed, and migration 043 passed against a disposable PostgreSQL 16 `atlas_test` database only. It is not registered in ATLAS's main migration runner and was not applied to staging or production.
 - Merged PR #176: external-source URLs in the ATLAS dashboard are validated before being assigned to links. The staging-only Cloudflare deployment and live health/schema verification succeeded.
+- Merged PR #183: TITAN Ω is now a hardened local static candidate. Terminal output uses an allowlist sanitizer; both dynamic calculator evaluators were replaced with a bounded parser; inline assets were extracted; external fonts and network API capability were removed; a local-simulation disclosure, noindex metadata, and strict static-host CSP/security headers were added. The MIT licence and original `Leonydis138/Titan` provenance are included. Dedicated tests and all three ATLAS validation jobs passed.
 - Earlier release and storage changes in PRs #170–#174 remain in main.
 
 ### Live staging evidence
@@ -344,7 +345,7 @@ This section records the completed archive/candidate promotion work and supersed
 ### Remaining integration and release blockers
 
 1. **OMNIS backend:** no approved live staging origin has been configured. Tenant isolation, revocation, CORS, evidence permissions, inference-provider egress, and privacy tests against real disposable tenants remain open.
-2. **TITAN Ω:** remains quarantined. A terminal `printRaw` HTML-injection path interpolates filesystem entry names into `innerHTML`; escape/sanitize it and add an XSS regression test before any hosting. A strict CSP is also required.
+2. **TITAN Ω:** promoted to `apps/web/titan-omega` as a browser-local static candidate; the terminal HTML-injection path and dynamic calculator evaluation have been fixed and regression-tested. It remains unlinked and undeployed. Browser testing on supported devices, static-host verification that the CSP headers are actually applied, minimal SBOM review, and independent security review are still required. Browser `localStorage` is not encrypted or account-synchronized; the UI permanently discloses that it is a local simulation.
 3. **Synapse OS:** remains quarantined. The API base accepts any HTTPS host, source-fetch trust boundaries need server-side SSRF controls, and the pinned tree lacks a reproducible Gradle wrapper/build.
 4. **Other imported projects:** production-sensitive, autonomous, research-only, prototype, demo-metrics, blocked, and not-reviewed projects remain quarantined. Archive presence is not activation.
 5. **Backup/restore:** obtain a new successful scheduled B2 backup, restore into a separate empty disposable database, compare schema/row counts/checksums/sequences, and record RPO/RTO.
