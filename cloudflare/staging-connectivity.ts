@@ -60,8 +60,9 @@ export default {
     });
 
     try {
-      await sql`SET ROLE atlas_api_reader`;
-      const identityRows = await sql`
+      const isolation = await sql.begin(async (tx) => {
+        await tx`SET LOCAL ROLE atlas_api_reader`;
+      const identityRows = await tx`
         SELECT
           session_user AS login_role,
           current_user AS active_role,
@@ -69,24 +70,24 @@ export default {
           version() AS server_version,
           inet_server_addr()::text AS server_address
       `;
-      const roleRows = await sql`
+      const roleRows = await tx`
         SELECT rolinherit, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
         FROM pg_roles
         WHERE rolname = session_user
       `;
-      const membershipRows = await sql`
+      const membershipRows = await tx`
         SELECT r.rolname, m.inherit_option, m.set_option
         FROM pg_auth_members m
         JOIN pg_roles r ON r.oid = m.roleid
         WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)
         ORDER BY r.rolname
       `;
-      const readerRoleRows = await sql`
+      const readerRoleRows = await tx`
         SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
         FROM pg_roles
         WHERE rolname = 'atlas_api_reader'
       `;
-      const readerPrivilegeRows = await sql`
+      const readerPrivilegeRows = await tx`
         SELECT
           has_table_privilege('atlas_api_reader', 'public.knowledge_nodes', 'SELECT') AS knowledge_nodes_select,
           has_table_privilege('atlas_api_reader', 'public.knowledge_edges', 'SELECT') AS knowledge_edges_select,
@@ -110,7 +111,7 @@ export default {
       // system databases where PUBLIC CONNECT cannot be revoked. A session
       // there grants no access to another database; exclude them from the
       // application-database isolation assertion.
-      const databaseRows = await sql`
+      const databaseRows = await tx`
         SELECT datname
         FROM pg_database
         WHERE NOT datistemplate
@@ -136,7 +137,8 @@ export default {
         connectableDatabases: databaseRows.map((item) => item.datname),
       });
 
-      return json({
+      return {
+        body: {
         status: verdict.passed ? "PASS" : "FAIL",
         environment: "staging",
         checkedAt: new Date().toISOString(),
@@ -150,7 +152,12 @@ export default {
         connectableDatabases: verdict.connectableDatabases,
         currentDatabase: verdict.currentDatabase,
         writeTestPerformed: false,
-      }, verdict.passed ? 200 : 409);
+
+        },
+        status: verdict.passed ? 200 : 409,
+      };
+      });
+      return json(isolation.body, isolation.status);
     } catch (error) {
       console.error("ATLAS_STAGING_DB_CHECK_FAILED", JSON.stringify({
         errorType: error instanceof Error ? error.name : "UnknownError",
