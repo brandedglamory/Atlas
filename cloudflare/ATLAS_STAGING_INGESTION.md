@@ -65,3 +65,10 @@ The staging ingestion Worker is moving from the shared `atlas_worker` Hyperdrive
 - The generated ingestion password is stored only in the Neon role and Cloudflare Hyperdrive configuration; never place it in Wrangler JSONC, GitHub or logs.
 
 Provisioning has been completed in the isolated `atlas_staging` Neon branch and the Hyperdrive config is created. Worker source, config, tests and deploy workflow are prepared on branch `atlas/staging-ingest-role-separation-2026-12-17`; they are not active until CI and the staging deployment succeed. After the new ingestion Worker is verified, apply `staging-worker-least-privilege.sql` to `atlas_staging` to revoke direct grants from the API login. Never apply this staging ACL change to production.
+## Rollout completed — 2026-12-17
+
+The dedicated ingestion runtime is active. Cloudflare deployed `atlas-staging-ingest` version `89390ff8-8489-46a3-8eb9-e9129e58174c` with the new Hyperdrive config `555bfbfafde04ba2a7d1d0b6407d86db` and retained the five-minute cron. The scheduled run at 04:20:30 UTC passed the login/effective-role checks and persisted USGS (201 accepted), GDACS (14 accepted) and NASA EONET (100 accepted) records, graph upserts and the completion audit event.
+
+The `atlas_worker` API login now has no direct table or sequence privileges and assumes only `atlas_api_reader`. The `atlas_ingest_runtime` login has no direct table or sequence privileges and assumes only `atlas_ingest_writer`. The Render application and backup reader remain on their separate database identities.
+
+The API Worker was updated to version `1f877432-6630-4681-af55-b7748da9eebc`; live health, graph, ingestion-status and intelligence endpoints returned HTTP 200 after all reader-identity projections were aligned. This rollout is staging-only; production remains untouched.
