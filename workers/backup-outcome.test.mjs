@@ -29,14 +29,19 @@ test("backup error records use only a fixed safe code vocabulary", async () => {
 });
 
 
-test("logical backup covers every migrated application table", async () => {
+test("logical backup covers every migrated application table and restore exclusions are explicit", async () => {
   const { readFile } = await import("node:fs/promises");
-  const worker = await readFile(new URL("./atlas-monitor-worker.ts", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
+  const restoreSafety = await readFile(new URL("./restore-safety.mjs", import.meta.url), "utf8");
   const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
-  const tableBlock = worker.match(/const tables=\[([^\]]+)\]/);
-  assert.ok(tableBlock, "worker must declare its backup table allowlist");
+  const tableBlock = app.match(/const tables=\[([^\]]+)\]/);
+  assert.ok(tableBlock, "staging API must declare its backup table allowlist");
   const backedUp = new Set([...tableBlock[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
   const migrated = new Set([...migrations.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/g)].map((match) => match[1]));
   migrated.add("schema_migrations");
   assert.deepEqual([...migrated].filter((table) => !backedUp.has(table)), []);
+  const restoreBlock = restoreSafety.match(/export const RESTORE_TABLES = \[([\s\S]*?)\]/);
+  assert.ok(restoreBlock, "restore must declare an explicit table allowlist");
+  const restored = new Set([...restoreBlock[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
+  assert.deepEqual([...migrated].filter((table) => !restored.has(table)).sort(), ["email_verification_tokens", "schema_migrations"]);
 });
