@@ -24,6 +24,7 @@ try {
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_worker");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_runtime");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_ingest_runtime");
+  await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations TO atlas_api_reader");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_worker");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_worker");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_reader");
