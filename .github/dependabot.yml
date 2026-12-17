@@ -26,6 +26,17 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
+    # Expo SDK 54 pins these native/runtime packages to its compatibility matrix.
+    # Remove the ignores only as part of an Expo SDK upgrade with a passing native build.
+    ignore:
+      - dependency-name: "react"
+        versions: [">=19.2.0"]
+      - dependency-name: "react-native"
+        versions: [">=0.82.0"]
+      - dependency-name: "react-native-safe-area-context"
+        versions: [">=5.7.0"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
