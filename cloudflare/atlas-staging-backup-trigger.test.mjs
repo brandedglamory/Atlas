@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const config = JSON.parse(fs.readFileSync("cloudflare/wrangler.atlas-staging-backup-trigger.jsonc", "utf8"));
+const source = fs.readFileSync("cloudflare/atlas-staging-backup-trigger.mjs", "utf8");
+
+test("backup trigger is staging-only, non-public, and temporarily scheduled for verification", () => {
+  assert.equal(config.name, "atlas-staging-backup-trigger");
+  assert.equal(config.workers_dev, false);
+  assert.deepEqual(config.triggers.crons, ["*/5 * * * *"]);
+  assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_URL, "https://atlas-staging-app.onrender.com/internal/staging/backup");
+  assert.doesNotMatch(JSON.stringify(config), /production|secret|token/i);
+});
+
+test("only the scheduled handler can invoke the backup; fetch always returns 404", () => {
+  assert.match(source, /async scheduled\(controller, env, ctx\)/);
+  assert.match(source, /ctx\.waitUntil\(runBackup\(env, controller\.scheduledTime\)\)/);
+  assert.match(source, /async fetch\(\)\s*\{\s*return new Response\("Not found", \{ status: 404 \}\);\s*\}/);
+  const fetchBlock = source.match(/async fetch\(\)[\s\S]*?\n \}/)?.[0] || "";
+  assert.doesNotMatch(fetchBlock, /runBackup|ATLAS_BACKUP_TRIGGER_SECRET|fetch\(/);
+});
+
+test("scheduled backup uses HTTPS, exact Render host/path, bearer secret, and rejects redirects", () => {
+  assert.match(source, /url\.protocol !== "https:"/);
+  assert.match(source, /url\.hostname !== "atlas-staging-app\.onrender\.com"/);
+  assert.match(source, /url\.pathname !== "\/internal\/staging\/backup"/);
+  assert.match(source, /"Authorization": "Bearer " \+ token/);
+  assert.match(source, /redirect: "manual"/);
+  assert.match(source, /45_000|45000/);
+});
