@@ -2,11 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
+import postgres from "postgres";
+import { runMigrations } from "../src/migrations.mjs";
 
 const base = "http://127.0.0.1:8080";
 const emails = [];
 
 test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits and archive-ingest", { timeout: 90000 }, async t => {
+  const adminSql = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+  await runMigrations(adminSql);
+  await adminSql.unsafe("CREATE ROLE atlas_api_runtime_test LOGIN PASSWORD 'atlas_runtime_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
+  await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_api_runtime_test");
+  await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
+  await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
+  await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
+  await adminSql.end();
+
   const mailServer = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -23,7 +34,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     cwd: process.cwd(),
     env: {
       ...process.env,
-      DATABASE_URL: "postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test",
+      DATABASE_URL: "postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test",
+      ATLAS_RUN_MIGRATIONS: "false",
       ATLAS_TEST_MODE: "true",
       PORT: "8080",
       ATLAS_BOOTSTRAP_SECRET: "integration-bootstrap-secret",
