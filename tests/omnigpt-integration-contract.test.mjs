@@ -60,7 +60,7 @@ test("OmniGPT origin policy accepts only exact approved HTTPS origins and root A
   ]) {
     assert.throws(
       () => assertApprovedOmnisBaseUrl(value, "https://omnis-staging.example"),
-      /clean HTTPS|not approved/,
+      /root HTTPS|not approved/,
       value,
     );
   }
