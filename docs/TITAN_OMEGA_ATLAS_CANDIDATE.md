@@ -26,4 +26,4 @@ The dedicated workflow runs sanitizer and arithmetic regression tests, checks th
 
 ## Remaining gates
 
-Upstream licence/SBOM review, browser regression testing on supported devices, static-host verification of the headers, and independent security review remain required before any hosting. Keep the visible local/simulated disclosure permanently.
+The upstream MIT licence and original project provenance have been verified and copied into the candidate. A minimal SBOM/provenance review, browser regression testing on supported devices, static-host verification of the headers, and independent security review remain required before any hosting. Keep the visible local/simulated disclosure permanently.
