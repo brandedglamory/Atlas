@@ -281,3 +281,26 @@ This section records the latest reviewed repository changes. It does not change 
 7. Complete South African POPIA/legal review, operator and Information Officer details, privacy/support contact, production domain/DNS/TLS, alerting/on-call, rollback rehearsal, always-on production hosting selection and independent security review.
 
 ATLAS remains pre-production. Do not flip readiness flags or route production traffic until every required gate has current evidence and owner approval.
+
+## Verified staging evidence refresh — 2026-12-17 05:38 UTC
+
+This audit supersedes earlier staging statements only where the facts below are newer.
+
+- Neon currently lists one project in the connected organization: `ATLAS-staging-isolated` in `aws-sa-east-1`, PostgreSQL 17. Its default branch contains database `atlas_staging`, schema migration version 7. This is a dedicated staging project; no Neon production project is present in the connected Neon organization inventory. This does not inventory any separately hosted production database.
+- The Neon Data API is disabled on the staging database. Neon Auth is not enabled on this branch. The app's custom cookie/session authentication remains the relevant application auth path.
+- Cloudflare Hyperdrive config `atlashyperdrive` (API) and `atlas-staging-ingest-runtime-20261217` (ingestion) both point to the isolated `atlas_staging` database. They are separate configs/identities, not separate databases. Do not describe them as separate data stores.
+- Live catalog checks show RLS enabled on seven tenant tables: `agent_jobs`, `audit_events`, `endpoint_monitor_checks`, `endpoint_monitors`, `integration_registrations`, `watchlist_alerts`, and `watchlists`. The database currently has no tenant users/rows; cross-tenant behavior with real authenticated tenant data therefore remains unproven. `atlas_owner` has BYPASSRLS and must not be used as an application login. The Neon Data API being disabled prevents the dormant `authenticated` role from being a public Data API access path.
+- The backup ledger currently records one successful encrypted B2 backup at 2026-12-16 21:14:23 UTC (103,949 bytes, verified encrypted read-back) and ten failed attempts before it. The failed records contain HTTP 404 outcomes; Render application logs classify those attempts as `StorageError`. The exact storage-side cause remains unresolved. No successful 2026-12-17 backup is yet recorded. A scheduled trigger is configured for 02:00 UTC, but this alone is not evidence of a successful daily backup.
+- The Cloudflare backup-trigger Worker has its workers.dev subdomain disabled, and its only discovered trigger is the 02:00 UTC schedule. Query-string redaction is now enabled and verified while retaining logs/traces. This does not establish a successful scheduled backup or a restore.
+- Cloudflare usage telemetry for the last seven days returned 2,030 sampled/adjusted events across the staging API, ingestion, and supporting services. This is platform telemetry, not a request-success count or uptime SLI.
+- The Render staging service is live on its free plan with auto-deploy disabled. Its configured branch is `atlas/tigris-staging-storage-2026-12-14`; the latest observed live deploy commit is `2ee48eba7d2692b638eb3786a3ec023afda3b288`. That commit and current main have diverged (109 commits ahead / 327 behind in the compare view). Do not retarget or redeploy it blindly; first reconcile the staging service branch and verify the B2 configuration and current runtime.
+- Main CI after the mobile SDK alignment merge is running at the time of this refresh; the merged PR's pre-merge validation passed all three jobs. Wait for the post-merge main run before treating the current main commit as validated.
+
+### Remaining release blockers confirmed by this audit
+
+1. Resolve B2 backup storage 404/StorageError and prove a new scheduled backup succeeds.
+2. Restore the encrypted backup into a separate empty Neon branch/database and verify schema, row counts and integrity; do not restore over the staging parent.
+3. Reconcile the Render staging branch with main without overwriting service configuration or secrets; deploy only after a reviewed release plan.
+4. Prove tenant RLS with at least two real test users and negative cross-tenant assertions; keep all tests synthetic and confined to staging.
+5. Complete a production-specific infrastructure inventory; the connected Neon inventory currently contains only the staging project.
+6. Complete alert routing/on-call, email sender/domain verification, custom domain/TLS, independent security testing, South African POPIA/legal/operator requirements and mobile device/accessibility testing.
