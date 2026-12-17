@@ -1,6 +1,6 @@
 # ATLAS production release gates
 
-Status date: 2026-12-16
+Status date: 2026-12-17
 Current state: **not production-ready**. Live Railway production services remain untouched; a separate Cloudflare/Neon pre-production staging path is now deployed and verified.
 
 ## Current Cloudflare/Neon staging evidence (2026-12-16)
@@ -42,7 +42,7 @@ Current state: **not production-ready**. Live Railway production services remain
 
 ## Required environment variables
 
-See `.env.example`. Keep secrets only in Railway variables or an approved secrets manager. Do not paste API keys into GitHub, logs, or chat.
+See `.env.example`. Keep secrets only in the relevant platform's environment-specific secret store (Railway for the existing production stack; Render, Cloudflare and Neon for isolated staging) or an approved secrets manager. Do not paste API keys into GitHub, logs, or chat.
 
 ## Release controls
 
@@ -187,3 +187,44 @@ Production Railway services, production databases, production credentials, DNS a
 - Cloudflare's staging backup-trigger Worker is deployed at 100% with the daily `0 2 * * *` schedule restored after the Render/Cloudflare secret synchronization. The first scheduled run after restoration remains unobserved.
 
 Production remains untouched and ATLAS remains pre-production.
+
+
+---
+
+## Verified engineering refresh — 2026-12-17 05:05 UTC
+
+This section supersedes older pull-request and deployment statements above where they conflict. It records repository, CI, Neon and Cloudflare evidence; it does not claim an end-to-end production release.
+
+### Mainline changes merged
+
+- PR #145 merged: successful public intelligence provider responses are cached for five minutes; HTTP 4xx/5xx responses are not cached. The Cloudflare staging API deployment completed successfully.
+- PR #147 merged: evidence-bound Workers AI briefing endpoint and staging UI are deployed. The deployed Worker has its Workers AI binding and the verified `ATLAS_AI_BRIEFING_CACHE_STAGING` KV binding. A direct model smoke test succeeded using explicitly synthetic test input; the public briefing endpoint has not yet been independently exercised end-to-end against live source records.
+- PR #148 merged: authenticated requests now set transaction-local tenant identity for schema-7 RLS. CI integration tests run using a restricted `NOINHERIT NOBYPASSRLS` runtime role. A disposable Neon branch confirmed that a tenant sees no rows without context and only its own row with the matching context.
+- PR #149 merged: encrypted Backblaze B2 backup, bounded object read-back, server-side AES256 verification, version retention and guarded disposable restore code are now in main. The rolling 24-hour backup guard was corrected to use the UTC calendar day so a late previous-day backup cannot suppress the next 02:00 UTC scheduled run. All three PR validation jobs passed.
+
+### Current deployment boundary
+
+- Cloudflare `atlas-api-staging` is deployed at 100% on the post-PR-147 version, with AI, Hyperdrive and KV bindings. The deployment workflow completed successfully.
+- The Render staging application remains on the stacked PR #56 branch at deployed commit `2ee48eba7d2692b638eb3786a3ec023afda3b288`; its auto-deploy setting is off. PR #149's updated `src/index.ts` backup guard is merged to main but is **not yet deployed to the Render staging application**.
+- No Render service branch switch or deployment has been performed. A Render workspace must be explicitly selected before operating that service.
+- Cloudflare `atlas-staging-backup-trigger` is deployed with the daily `0 2 * * *` UTC schedule and workers.dev disabled. The first scheduled execution after secret synchronization has not yet been observed.
+- The latest successful B2 backup record remains `2026-12-16T21:14:23.687Z`, object `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`. Historical HTTP 404 failures at 21:02–21:05 UTC remain recorded. No newer scheduled success is claimed.
+
+### Pull-request state
+
+- PR #78, #145, #147, #148 and #149 are merged.
+- PR #93 and #146 are closed as superseded.
+- PR #56, #55, #54 and #42 remain drafts. The B2 backup subset from #56 is now in PR #149; do not merge the remainder of #56 wholesale. #54 and #42 still require provenance, dependency, security and execution-boundary review before any imported code is activated.
+- The older #113, #81, #83 and #91 candidates are superseded/closed. The older PR reconciliation notes above are historical.
+
+### Remaining hard production gates
+
+1. Confirm the Render workspace, switch only the staging application to the reviewed main branch, deploy, and verify its health and startup against schema 7.
+2. Verify the backup-trigger secret matches the Render endpoint without exposing either secret; run one controlled scheduled/manual staging backup and confirm a new `backup_runs` success plus B2 encrypted read-back.
+3. Complete an independent restore from that backup into a fresh, empty, schema-7 disposable database; compare table row counts and checksums, verify sequences, and leave restore mode disabled afterwards.
+4. Complete B2 key-denial, cross-bucket and prefix-boundary tests; observe real scheduled version retention.
+5. Complete real transactional email delivery and account verification; the last environment inventory lacked the required email API key and sender variables.
+6. Complete real owner/admin provisioning, tenant onboarding and cross-tenant acceptance using the restricted runtime role.
+7. Complete South African POPIA/legal review, operator and Information Officer details, privacy/support contact, production domain/DNS/TLS, alerting/on-call, rollback rehearsal, always-on production hosting selection and independent security review.
+
+Production Railway services, production databases, production credentials, DNS and traffic remain untouched. ATLAS remains pre-production; no production release is approved.
