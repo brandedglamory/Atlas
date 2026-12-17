@@ -21,8 +21,8 @@ test("dashboard validates every external source link before assigning href", () 
   assert.match(app, /function safeExternalUrl\(value\)/);
   assert.match(app, /url\.protocol!==\"https:\"&&url\.protocol!==\"http:\"/);
   assert.match(app, /url\.username\|\|url\.password/);
-  for (const source of ["q.url", "e.url", "n.url", "n.sourceUrl"]) assert.ok(app.includes("safeExternalUrl("+source+")"), "unsafe link assignment for "+source);
-  assert.doesNotMatch(app, /(?:a|link)\.href=(?:q|e|n)\.(?:url|sourceUrl)/);
+  for (const source of ["q.url", "e.url", "n.url", "n.sourceUrl", "source.url"]) assert.ok(app.includes("safeExternalUrl("+source+")"), "unsafe link assignment for "+source);
+  assert.doesNotMatch(app, /(?:a|link)\.href=(?:q|e|n|source)\.(?:url|sourceUrl)/);
 });
 
 test("dashboard reports missing source data honestly and does not seed demo metrics", () => {
