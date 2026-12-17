@@ -42,6 +42,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM atlas_ingest_writer;
 
+-- Capability roles require schema visibility but no login receives table grants.
+GRANT USAGE ON SCHEMA public TO atlas_api_reader, atlas_ingest_writer;
+
 -- API capability: read-only global intelligence and migration metadata.
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_reader;
 GRANT SELECT ON TABLE
