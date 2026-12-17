@@ -1,3 +1,4 @@
+import { createBoundedTtlCache } from "./bounded-cache.mjs";
 import { persistArchiveBatch } from "./archive-ingest.mjs";
 import { claimQueuedAgentJob } from "./agent-jobs.mjs";
 import { requestOriginAllowed } from "./request-origin.mjs";
@@ -90,8 +91,7 @@ else await runMigrations(sql);
 // ATLAS production bundle: deterministic evidence agents and optional local model.
 const PORT = Number(Bun.env.PORT || 8080);
 const SOURCES = { earthquakes:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson", weather:"https://api.open-meteo.com/v1/forecast", news:"https://api.gdeltproject.org/api/v2/doc/doc" };
-const cache = new Map();
-async function cached(k,ttl,fn){const h=cache.get(k);if(h&&Date.now()-h.at<ttl)return h.value;const v=await fn();cache.set(k,{at:Date.now(),value:v});return v}
+const cached = createBoundedTtlCache({ maxEntries: 500, maxPending: 100 });
 async function getJSON(url){const r=await fetch(url,{signal:AbortSignal.timeout(12000),headers:{"User-Agent":"ATLAS-Global-Intelligence/1.0"}});if(!r.ok)throw Error("Source HTTP "+r.status);return r.json()}
 const stamp=()=>new Date().toISOString();
 async function earthquakes(){return cached("quakes",60000,async()=>{const d=await getJSON(SOURCES.earthquakes);return {source:SOURCES.earthquakes,fetchedAt:stamp(),count:d.features.length,items:d.features.slice(0,250).map(f=>({id:f.id,title:f.properties.title,magnitude:f.properties.mag,place:f.properties.place,time:new Date(f.properties.time).toISOString(),url:f.properties.url,coordinates:{lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],depthKm:f.geometry.coordinates[2]}}))}})}
