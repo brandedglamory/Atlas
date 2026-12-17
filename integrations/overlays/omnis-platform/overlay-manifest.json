@@ -1,0 +1,27 @@
+{
+  "id": "omnis-platform",
+  "status": "inactive",
+  "source_repository": "Leonydis138/all-projects",
+  "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+  "upstream_migrations_reviewed_through": 42,
+  "overlay_migrations": [
+    {
+      "version": 43,
+      "path": "migrations/043_circleci_dispatch_transition_guard.sql",
+      "status": "not_applied",
+      "environment": "local_disposable_test_only"
+    }
+  ],
+  "execution_enabled": false,
+  "auto_apply": false,
+  "automatic_deployment": false,
+  "production_access": false,
+  "secrets_imported": false,
+  "open_gates": [
+    "reconcile and independently validate all 42 upstream migrations",
+    "prove tenant and database isolation with disposable tenants",
+    "verify exact OpenRouter egress and provider privacy",
+    "complete static operator app XSS and CSP review",
+    "complete licence, SBOM, and South African privacy/legal review"
+  ]
+}
