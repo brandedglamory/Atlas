@@ -6,7 +6,7 @@ export function normalizeAllowedOrigins(value) {
     .map((item) => {
       try {
         const url = new URL(item);
-        if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) return null;
+        if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
         return url.origin;
       } catch {
         return null;
@@ -24,8 +24,8 @@ export function assertApprovedOmnisBaseUrl(value, configuredOrigins) {
     throw new Error("Enter the HTTPS URL of your OMNIS API.");
   }
 
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
-    throw new Error("Enter a clean HTTPS OMNIS API URL without credentials, query strings, or fragments.");
+  if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error("Enter the root HTTPS OMNIS API origin without credentials, paths, query strings, or fragments.");
   }
 
   const allowedOrigins = normalizeAllowedOrigins(configuredOrigins);
@@ -33,8 +33,5 @@ export function assertApprovedOmnisBaseUrl(value, configuredOrigins) {
     throw new Error("This OMNIS API origin is not approved for this ATLAS build.");
   }
 
-  return {
-    baseUrl: url.href.replace(/\/+$/, ""),
-    origin: url.origin,
-  };
+  return { baseUrl: url.origin, origin: url.origin };
 }
