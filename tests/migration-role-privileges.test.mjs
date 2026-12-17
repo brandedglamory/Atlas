@@ -29,3 +29,15 @@ test("staging ACL SQL keeps privileges on capability roles, not login roles", as
   assert.doesNotMatch(acl, /GRANT (?:SELECT|INSERT|UPDATE|DELETE|ALL)[^;]* TO atlas_worker/);
   assert.doesNotMatch(acl, /GRANT (?:SELECT|INSERT|UPDATE|DELETE|ALL)[^;]* TO atlas_ingest_runtime/);
 });
+
+test("Render app runtime remains a read-only global-graph consumer", async () => {
+  const acl = await readFile(new URL("../cloudflare/staging-worker-least-privilege.sql", import.meta.url), "utf8");
+  const runner = await readFile(new URL("../scripts/migrate-staging.mjs", import.meta.url), "utf8");
+  assert.match(acl, /ALTER ROLE atlas_api_runtime NOINHERIT/);
+  assert.match(acl, /REVOKE INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges FROM atlas_api_runtime/);
+  assert.match(acl, /REVOKE USAGE, SELECT ON SEQUENCE knowledge_edges_id_seq FROM atlas_api_runtime/);
+  assert.match(runner, /REVOKE INSERT, UPDATE ON TABLE public\.knowledge_nodes, public\.knowledge_edges FROM atlas_api_runtime/);
+  assert.match(runner, /api_runtime_read_graph/);
+  assert.match(runner, /api_runtime_insert_graph/);
+  assert.match(runner, /api_runtime_graph_sequence/);
+});
