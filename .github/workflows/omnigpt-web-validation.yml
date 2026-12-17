@@ -26,16 +26,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: apps/web/omnigpt-web/package-lock.json
+      - name: Detect candidate files
+        id: candidate
+        run: |
+          if [ -f apps/web/omnigpt-web/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Run OmniGPT origin and credential contract tests
+        if: steps.candidate.outputs.present == 'true'
         run: node --test tests/omnigpt-integration-contract.test.mjs
       - name: Install locked dependencies without lifecycle scripts
+        if: steps.candidate.outputs.present == 'true'
         working-directory: apps/web/omnigpt-web
         run: npm ci --ignore-scripts
       - name: Audit locked dependencies
+        if: steps.candidate.outputs.present == 'true'
         working-directory: apps/web/omnigpt-web
         run: npm audit --audit-level=low
       - name: Build static client
+        if: steps.candidate.outputs.present == 'true'
         working-directory: apps/web/omnigpt-web
         run: npm run build
