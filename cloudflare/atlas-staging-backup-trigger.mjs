@@ -2,9 +2,8 @@ export default {
  async scheduled(controller, env, ctx) {
   ctx.waitUntil(runBackup(env, controller.scheduledTime));
  },
- async fetch(request, env) {
-  if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
-  return runBackup(env, Date.now());
+ async fetch() {
+  return new Response("Not found", { status: 404 });
  }
 };
 async function runBackup(env, scheduledTime) {
