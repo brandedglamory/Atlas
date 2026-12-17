@@ -100,7 +100,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const earlyLogin = await post("/api/auth/login", {
       email: "owner@example.test", password: "StrongPassword123!"
     });
-    assert.equal(earlyLogin.status, 403);
+    assert.equal(earlyLogin.status, 401);
+    assert.equal((await earlyLogin.json()).error, "Email or password is incorrect.");
 
     const verified = await post("/api/auth/verify", { token });
     assert.equal(verified.status, 200);
