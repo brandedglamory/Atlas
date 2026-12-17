@@ -94,3 +94,6 @@ The staging API login ACL was applied to `atlas_staging`: `atlas_worker` has no 
 The API Worker deployed version `1f877432-6630-4681-af55-b7748da9eebc`. Live requests to `/healthz`, `/api/system/health`, `/api/knowledge/graph`, `/api/system/ingestion`, `/api/intelligence/weather` and `/api/intelligence/natural-events` returned HTTP 200 after the follow-up identity-query fix.
 
 This rollout changes staging only. The Render application continues to use its separate `atlas_api_runtime` login, and the backup reader remains separate. No production database, Worker, credential, DNS or traffic was changed.
+## Render application runtime graph boundary — 2026-12-17
+
+The separate Render application login `atlas_api_runtime` is now `NOINHERIT` and retains read access to `knowledge_nodes` / `knowledge_edges`, plus its required account, tenant, audit and backup-run privileges. Direct `INSERT` / `UPDATE` on global graph tables and usage of the graph edge sequence were revoked. A live transaction as `atlas_api_runtime` confirmed 1,578 nodes and 1,703 edges readable, graph insert/update false, and required user/audit/backup-run writes true. This keeps global graph mutation in the dedicated ingestion writer capability.
