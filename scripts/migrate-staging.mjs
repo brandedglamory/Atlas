@@ -20,8 +20,8 @@ try {
   await runMigrations(sql);
   const migration = await assertMigrationsCurrent(sql);
 
-  await sql.unsafe("REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.schema_migrations FROM atlas_worker");
-  await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations TO atlas_worker");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON TABLE public.schema_migrations FROM atlas_worker");
+  await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations TO atlas_api_reader");
 
   const roleRows = await sql.unsafe(`SELECT
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
@@ -29,16 +29,22 @@ try {
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_ingest_writer') AS ingest_no_login,
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_backup_reader') AS backup_login,
     (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_worker') AS worker_login_noinherit,
+    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_ingest_runtime') AS ingest_runtime_login_noinherit,
     (SELECT m.inherit_option = false AND m.set_option = true
       FROM pg_auth_members m
       JOIN pg_roles granted ON granted.oid=m.roleid
       JOIN pg_roles member ON member.oid=m.member
       WHERE member.rolname='atlas_worker' AND granted.rolname='atlas_api_reader') AS worker_can_set_reader_role,
+    (SELECT m.inherit_option = false AND m.set_option = true
+      FROM pg_auth_members m
+      JOIN pg_roles granted ON granted.oid=m.roleid
+      JOIN pg_roles member ON member.oid=m.member
+      WHERE member.rolname='atlas_ingest_runtime' AND granted.rolname='atlas_ingest_writer') AS ingest_runtime_can_set_writer_role,
     has_table_privilege('atlas_api_runtime','public.users','SELECT') AS api_runtime_read_users,
     has_table_privilege('atlas_api_runtime','public.sessions','SELECT') AS api_runtime_read_sessions,
     has_table_privilege('atlas_worker','public.users','SELECT') AS worker_read_users,
     has_table_privilege('atlas_worker','public.sessions','SELECT') AS worker_read_sessions,
-    has_table_privilege('atlas_worker','public.schema_migrations','SELECT') AS can_read_migration_ledger,
+    has_table_privilege('atlas_api_reader','public.schema_migrations','SELECT') AS can_read_migration_ledger,
     has_table_privilege('atlas_worker','public.schema_migrations','INSERT') AS can_insert_migration_ledger,
     has_table_privilege('atlas_worker','public.schema_migrations','UPDATE') AS can_update_migration_ledger,
     has_table_privilege('atlas_worker','public.schema_migrations','DELETE') AS can_delete_migration_ledger,
@@ -46,6 +52,9 @@ try {
     has_table_privilege('atlas_worker','public.knowledge_nodes','INSERT') AS worker_insert_graph,
     has_table_privilege('atlas_worker','public.knowledge_nodes','DELETE') AS worker_delete_graph,
     has_table_privilege('atlas_worker','public.audit_events','INSERT') AS worker_insert_audit,
+    has_table_privilege('atlas_ingest_runtime','public.knowledge_nodes','INSERT') AS ingest_runtime_direct_insert,
+    has_table_privilege('atlas_ingest_runtime','public.users','SELECT') AS ingest_runtime_direct_user_read,
+    has_table_privilege('atlas_ingest_writer','public.source_checks','INSERT') AS ingest_insert_source_checks,
     has_table_privilege('atlas_api_reader','public.users','SELECT') AS reader_read_users,
     has_table_privilege('atlas_api_reader','public.sessions','SELECT') AS reader_read_sessions,
     has_table_privilege('atlas_api_reader','public.audit_events','SELECT') AS reader_read_audit,
@@ -86,14 +95,15 @@ try {
     "can_read_migration_ledger",
     "api_runtime_safe", "reader_no_login", "ingest_no_login", "backup_login",
     "worker_login_noinherit", "worker_can_set_reader_role",
+    "ingest_runtime_login_noinherit", "ingest_runtime_can_set_writer_role",
     "api_runtime_read_users", "api_runtime_read_sessions",
-    "worker_read_graph", "worker_insert_graph", "worker_insert_audit",
-    "reader_read_audit", "ingest_insert_graph", "ingest_update_graph", "ingest_insert_audit",
+    "reader_read_audit", "ingest_insert_graph", "ingest_update_graph", "ingest_insert_source_checks", "ingest_insert_audit",
     "backup_read_users", "backup_read_sessions",
     "runtime_read_audit", "runtime_insert_audit", "runtime_read_backups", "runtime_insert_backups"
   ];
   const mustBeFalse = [
-    "worker_read_users", "worker_read_sessions", "worker_delete_graph",
+    "worker_read_users", "worker_read_sessions", "worker_read_graph", "worker_insert_graph", "worker_delete_graph", "worker_insert_audit",
+    "ingest_runtime_direct_insert", "ingest_runtime_direct_user_read",
     "reader_read_users", "reader_read_sessions", "reader_write_graph",
     "ingest_read_users", "ingest_read_sessions", "ingest_delete_graph", "ingest_read_audit",
     "backup_write_users", "backup_update_users", "backup_delete_users",
