@@ -41,31 +41,29 @@ test("ATLAS OmniGPT copy excludes the incomplete legacy server and persistent cl
   await assert.rejects(access(new URL(root + "src/App.tsx", import.meta.url)));
 });
 
-test("OmniGPT origin policy accepts only exact approved HTTPS origins", () => {
+test("OmniGPT origin policy accepts only exact approved HTTPS origins and root API URLs", () => {
   assert.deepEqual(
-    normalizeAllowedOrigins("https://omnis-staging.example/api, https://omnis-staging.example, http://bad.example, https://user:pass@bad.example"),
+    normalizeAllowedOrigins("https://omnis-staging.example, https://omnis-staging.example/api, http://bad.example, https://user:pass@bad.example"),
     ["https://omnis-staging.example"],
   );
   assert.deepEqual(
-    assertApprovedOmnisBaseUrl("https://omnis-staging.example/api/v1/", "https://omnis-staging.example"),
-    { baseUrl: "https://omnis-staging.example/api/v1", origin: "https://omnis-staging.example" },
+    assertApprovedOmnisBaseUrl("https://omnis-staging.example/", "https://omnis-staging.example"),
+    { baseUrl: "https://omnis-staging.example", origin: "https://omnis-staging.example" },
   );
-  assert.throws(
-    () => assertApprovedOmnisBaseUrl("https://attacker.example/api", "https://omnis-staging.example"),
-    /not approved/,
-  );
-  assert.throws(
-    () => assertApprovedOmnisBaseUrl("http://omnis-staging.example", "http://omnis-staging.example"),
-    /clean HTTPS/,
-  );
-  assert.throws(
-    () => assertApprovedOmnisBaseUrl("https://user:pass@omnis-staging.example", "https://omnis-staging.example"),
-    /clean HTTPS/,
-  );
-  assert.throws(
-    () => assertApprovedOmnisBaseUrl("https://omnis-staging.example?token=leak", "https://omnis-staging.example"),
-    /clean HTTPS/,
-  );
+  for (const value of [
+    "https://omnis-staging.example/api/v1/",
+    "https://attacker.example",
+    "http://omnis-staging.example",
+    "https://user:pass@omnis-staging.example",
+    "https://omnis-staging.example?token=leak",
+    "https://omnis-staging.example/#fragment",
+  ]) {
+    assert.throws(
+      () => assertApprovedOmnisBaseUrl(value, "https://omnis-staging.example"),
+      /clean HTTPS|not approved/,
+      value,
+    );
+  }
   assert.throws(
     () => assertApprovedOmnisBaseUrl("https://omnis-staging.example", ""),
     /not approved/,
