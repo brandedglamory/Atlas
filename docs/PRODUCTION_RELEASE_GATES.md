@@ -304,3 +304,13 @@ This audit supersedes earlier staging statements only where the facts below are 
 4. Prove tenant RLS with at least two real test users and negative cross-tenant assertions; keep all tests synthetic and confined to staging.
 5. Complete a production-specific infrastructure inventory; the connected Neon inventory currently contains only the staging project.
 6. Complete alert routing/on-call, email sender/domain verification, custom domain/TLS, independent security testing, South African POPIA/legal/operator requirements and mobile device/accessibility testing.
+
+## B2 backup-prefix smoke verification — 2026-12-17 05:41 UTC
+
+- The live Render staging service was redeployed from its existing staging branch with a one-shot startup smoke test targeting the exact backup prefix `atlas/db/` (rather than only the earlier `atlas/healthchecks/` prefix).
+- Render startup logs confirm `[ATLAS] staging B2 smoke test passed` at 05:41:36 UTC. The test performs two versioned writes, confirms AES256 server-side encryption, verifies SHA-256 read-back, lists both exact object versions, exercises version-aware retention cleanup, and verifies cleanup. This confirms the configured staging key can use the backup prefix; it does not explain the earlier transient HTTP 404 StorageError.
+- `ATLAS_B2_SMOKE_TEST` was reset to `false` in the saved Render environment without a second deploy. The currently live instance has already completed the one-shot test; future deploys will not repeat it unless explicitly re-enabled.
+- The live Render deployment is `82f6203f5a5e0420b61154940b0d5a568e666754` and reports status `live`. The staging service's auto-deploy remains disabled.
+- The backup ledger still has only the previously verified successful backup from 2026-12-16 21:14:23 UTC; this smoke test does not create a database backup or count as a restore drill. The next daily backup schedule is `0 2 * * *` UTC; verify the next run's actual backup ledger entry and encrypted read-back.
+
+The storage prefix/access smoke gate is now verified. Automated scheduled backup freshness, restore, retention on real backup objects, and RPO/RTO remain open.
