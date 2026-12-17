@@ -6,7 +6,7 @@ export const configureOmnis = ({ baseUrl, tenantId, credential }) => {
   const { baseUrl: normalizedBaseUrl, origin: approvedOrigin } = assertApprovedOmnisBaseUrl(baseUrl, import.meta.env.VITE_OMNIS_ALLOWED_ORIGINS);
   const normalizedTenantId = String(tenantId || '').trim(); const normalizedCredential = String(credential || '').trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(normalizedTenantId)) throw new Error('Enter a valid OMNIS tenant UUID.');
-  if (normalizedCredential.length <= 'omnis_live_'.length || !normalizedCredential.startsWith('omnis_live_') || /\\s/.test(normalizedCredential)) throw new Error('Enter a valid tenant-bound OMNIS live credential.');
+  if (normalizedCredential.length <= 'omnis_live_'.length || !normalizedCredential.startsWith('omnis_live_') || /\s/.test(normalizedCredential)) throw new Error('Enter a valid tenant-bound OMNIS live credential.');
   connection = { baseUrl: normalizedBaseUrl, origin: approvedOrigin, tenantId: normalizedTenantId, credential: normalizedCredential, identityVerified: false }; conversationId = null;
 };
 
@@ -17,7 +17,7 @@ const client = () => {
   const currentUrl = new URL(connection.baseUrl);
   if (currentUrl.origin !== connection.origin) { disconnectOmnis(); throw new Error('The OMNIS endpoint changed during this session. Reconnect before continuing.'); }
   const request = async (method, path, body) => {
-    const url = new URL(connection.baseUrl.replace(/\\/+$/, '') + path);
+    const url = new URL(connection.baseUrl.replace(/\/+$/, '') + path);
     if (url.origin !== connection.origin) { disconnectOmnis(); throw new Error('The OMNIS request origin changed. Reconnect before continuing.'); }
     const response = await fetch(url.href, { method, mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', headers: { Authorization: 'Bearer ' + connection.credential, 'X-OMNIS-Tenant': connection.tenantId, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = await response.json().catch(() => null);
