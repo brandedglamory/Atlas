@@ -19,7 +19,10 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.match(source, /writer_role_inherit_option !== false/);
     assert.match(source, /writer_role_set_option !== true/);
     assert.match(source, /login_can_insert_nodes !== false/);
+    assert.match(source, /login_can_insert_source_checks !== false/);
+    assert.match(source, /login_can_insert_audit !== false/);
     assert.match(source, /login_can_read_users !== false/);
+    assert.match(source, /login_can_read_sessions !== false/);
   });
 
   test("live provider JSON is read with a five-megabyte response cap", async () => {
