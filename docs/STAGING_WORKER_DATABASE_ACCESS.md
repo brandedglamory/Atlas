@@ -85,3 +85,12 @@ Neon staging role `atlas_ingest_runtime` and its `atlas_ingest_writer` membershi
 After the new ingestion Worker passes its five-minute cron ingestion check, run `cloudflare/staging-worker-least-privilege.sql` (or `scripts/migrate-staging.mjs`) against **only** `atlas_staging` to revoke all direct table/sequence privileges from the `atlas_worker` API login and keep the capability grants on `atlas_api_reader` / `atlas_ingest_writer`. The API Worker health gate then verifies that the API login has no direct read/write privileges.
 
 Do not run this ACL script against production. Do not delete or rotate the existing API Hyperdrive config until the API Worker is independently verified.
+## Rollout completed — 2026-12-17
+
+The split is now active in staging. The ingestion Worker deployed version `89390ff8-8489-46a3-8eb9-e9129e58174c` with the dedicated Hyperdrive config and `*/5 * * * *` schedule. Its 2026-12-17 04:20:30 UTC run completed successfully: USGS accepted 201 records, GDACS 14 and NASA EONET 100; the graph upsert and `staging_knowledge_ingest.completed` audit record were committed. The Worker’s in-transaction identity guard verifies `session_user=atlas_ingest_runtime`, `current_user=atlas_ingest_writer`, the membership flags, schema 7 and the absence of direct login table privileges.
+
+The staging API login ACL was applied to `atlas_staging`: `atlas_worker` has no direct table/sequence grants and can assume only `atlas_api_reader`; `atlas_ingest_runtime` has no direct table/sequence grants and can assume only `atlas_ingest_writer`. A read-only Neon transaction as `atlas_worker` confirmed the active reader role and false direct-login privileges.
+
+The API Worker deployed version `1f877432-6630-4681-af55-b7748da9eebc`. Live requests to `/healthz`, `/api/system/health`, `/api/knowledge/graph`, `/api/system/ingestion`, `/api/intelligence/weather` and `/api/intelligence/natural-events` returned HTTP 200 after the follow-up identity-query fix.
+
+This rollout changes staging only. The Render application continues to use its separate `atlas_api_runtime` login, and the backup reader remains separate. No production database, Worker, credential, DNS or traffic was changed.
