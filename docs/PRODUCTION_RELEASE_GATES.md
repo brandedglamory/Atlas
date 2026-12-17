@@ -294,7 +294,7 @@ This audit supersedes earlier staging statements only where the facts below are 
 - The Cloudflare backup-trigger Worker has its workers.dev subdomain disabled, and its only discovered trigger is the 02:00 UTC schedule. Query-string redaction is now enabled and verified while retaining logs/traces. This does not establish a successful scheduled backup or a restore.
 - Cloudflare usage telemetry for the last seven days returned 2,030 sampled/adjusted events across the staging API, ingestion, and supporting services. This is platform telemetry, not a request-success count or uptime SLI.
 - The Render staging service is live on its free plan with auto-deploy disabled. Its configured branch is `atlas/tigris-staging-storage-2026-12-14`; the latest observed live deploy commit is `2ee48eba7d2692b638eb3786a3ec023afda3b288`. That commit and current main have diverged (109 commits ahead / 327 behind in the compare view). Do not retarget or redeploy it blindly; first reconcile the staging service branch and verify the B2 configuration and current runtime.
-- Main CI after the mobile SDK alignment merge is running at the time of this refresh; the merged PR's pre-merge validation passed all three jobs. Wait for the post-merge main run before treating the current main commit as validated.
+- This statement is superseded by the later integration and CI refresh below.
 
 ### Remaining release blockers confirmed by this audit
 
@@ -314,3 +314,41 @@ This audit supersedes earlier staging statements only where the facts below are 
 - The backup ledger still has only the previously verified successful backup from 2026-12-16 21:14:23 UTC; this smoke test does not create a database backup or count as a restore drill. The next daily backup schedule is `0 2 * * *` UTC; verify the next run's actual backup ledger entry and encrypted read-back.
 
 The storage prefix/access smoke gate is now verified. Automated scheduled backup freshness, restore, retention on real backup objects, and RPO/RTO remain open.
+
+
+## Unified integration and mainline refresh — 2026-12-17 06:12 UTC
+
+This section records the completed archive/candidate promotion work and supersedes earlier statements about pending mainline validation.
+
+### Mainline and pull requests
+
+- Current main commit: `a2cc3da38e590a84b74d344c2ad62795ecf1c6da`.
+- The latest main validation workflow completed successfully: ingestion validation, mobile validation, and app integration all passed.
+- No pull requests remain open. The original 5,200-file draft PR #54 was closed as superseded after its safe parts were extracted into smaller, independently validated changes.
+- Merged PR #175: pinned upstream source archive, 28 provenance records, inert import policy, all imported file modes set non-executable, importer hardening, and archive-policy tests. The import report records 5,054 copied source files, 31 other excluded files, and four secret candidates excluded.
+- Merged PR #177: OmniGPT Web root React/Vite client only. The legacy Express server and persistent legacy client are excluded. The app is not linked or deployed, and no OMNIS origin is configured. Its dedicated workflow passed origin/credential tests, locked dependency install, audit, and production build.
+- Merged PR #179: OMNIS Command static operator console candidate. The hardcoded Render fallback and unapproved TITAN navigation link were removed. Every API request now requires a host-approved origin; the source allowlist is empty by default. The candidate is not linked or deployed.
+- Merged PR #180: inactive OMNIS Platform overlay package. OpenRouter egress policy, static gateway CSP patch, and migration 043 are stored as inactive artifacts. Static/Python tests passed, and migration 043 passed against a disposable PostgreSQL 16 `atlas_test` database only. It is not registered in ATLAS's main migration runner and was not applied to staging or production.
+- Merged PR #176: external-source URLs in the ATLAS dashboard are validated before being assigned to links. The staging-only Cloudflare deployment and live health/schema verification succeeded.
+- Earlier release and storage changes in PRs #170–#174 remain in main.
+
+### Live staging evidence
+
+- The staging knowledge graph currently contains 1,599 nodes and 1,735 edges.
+- The latest source-check rows observed all returned `ok=true`; the source-check ledger contains 779 successful records.
+- The B2 exact-prefix smoke test passed for `atlas/db/`, including AES256 server-side encryption, SHA-256 read-back, version listing, and version-aware cleanup.
+- The backup ledger still contains only one successful database backup, from 2026-12-16 21:14:23 UTC (103,949 bytes). There are zero successful backups dated 2026-12-17. The smoke test verifies storage access, not a database backup.
+- The backup-trigger schedule has been restored to `0 2 * * *` UTC. A successful scheduled backup for the current day and an independent restore drill are still outstanding.
+- The Cloudflare backup-trigger Worker remains without a workers.dev public endpoint; query-string redaction is enabled.
+
+### Remaining integration and release blockers
+
+1. **OMNIS backend:** no approved live staging origin has been configured. Tenant isolation, revocation, CORS, evidence permissions, inference-provider egress, and privacy tests against real disposable tenants remain open.
+2. **TITAN Ω:** remains quarantined. A terminal `printRaw` HTML-injection path interpolates filesystem entry names into `innerHTML`; escape/sanitize it and add an XSS regression test before any hosting. A strict CSP is also required.
+3. **Synapse OS:** remains quarantined. The API base accepts any HTTPS host, source-fetch trust boundaries need server-side SSRF controls, and the pinned tree lacks a reproducible Gradle wrapper/build.
+4. **Other imported projects:** production-sensitive, autonomous, research-only, prototype, demo-metrics, blocked, and not-reviewed projects remain quarantined. Archive presence is not activation.
+5. **Backup/restore:** obtain a new successful scheduled B2 backup, restore into a separate empty disposable database, compare schema/row counts/checksums/sequences, and record RPO/RTO.
+6. **Tenant acceptance:** create at least two synthetic tenant users and prove positive and negative RLS/permission/revocation behavior; the staging database currently has no tenant rows.
+7. **Production environment:** the connected Neon organization still exposes only the staging project. Reconcile Render's historical staging branch before any deployment; establish production-specific infrastructure, custom domain/TLS, email sender verification, alerting/on-call, rollback rehearsal, independent security review, and South African POPIA/legal/operator requirements.
+
+ATLAS remains pre-production. No production traffic, production credentials, imported backend service, autonomous agent, or upstream migration is enabled by this refresh.
