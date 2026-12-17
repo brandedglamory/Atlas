@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   deploy-staging-backup-trigger:
-    if: ${{ github.event_name == 'push' || inputs.confirm_staging_backup_trigger_deploy == true }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || inputs.confirm_staging_backup_trigger_deploy == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: test
