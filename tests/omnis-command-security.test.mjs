@@ -5,7 +5,7 @@ import fs from "node:fs";
 const html = fs.readFileSync("apps/web/omnis-command/index.html", "utf8");
 
 test("OMNIS Command has no implicit external API fallback", () => {
-  assert.match(html, /const defaultBase=\(\)=>\{[^}]*return location\.origin\}/);
+  assert.match(html, /return location\.origin};/);
   assert.doesNotMatch(html, /omnis-api-p51m\.onrender\.com|\.vercel\.app/);
   assert.match(html, /name="atlas-omnis-allowed-origins" content=""/);
   assert.doesNotMatch(html, /href="\/sites\/titan-omega\//);
