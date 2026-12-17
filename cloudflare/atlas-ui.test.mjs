@@ -17,6 +17,14 @@ test("staging dashboard is served from the same origin as the live API", () => {
   assert.match(app, /redirect:"error"/);
 });
 
+test("dashboard validates every external source link before assigning href", () => {
+  assert.match(app, /function safeExternalUrl\(value\)/);
+  assert.match(app, /url\.protocol!==\"https:\"&&url\.protocol!==\"http:\"/);
+  assert.match(app, /url\.username\|\|url\.password/);
+  for (const source of ["q.url", "e.url", "n.url", "n.sourceUrl", "source.url"]) assert.ok(app.includes("safeExternalUrl("+source+")"), "unsafe link assignment for "+source);
+  assert.doesNotMatch(app, /(?:a|link)\.href=(?:q|e|n|source)\.(?:url|sourceUrl)/);
+});
+
 test("dashboard reports missing source data honestly and does not seed demo metrics", () => {
   assert.match(app, /No values are substituted/);
   assert.match(app, /No headlines are fabricated/);
@@ -44,7 +52,7 @@ test("dashboard labels and maps GDACS natural-event fallback records", () => {
   assert.match(app, /eventProvider=data\.events\?\.provider\|\|"NASA EONET"/);
   assert.match(app, /item\.coordinates&&Number\.isFinite/);
   assert.match(app, /provider==="GDACS"/);
-  assert.match(app, /link\.href=e\.url/);
+  assert.match(app, /safeExternalUrl\(e\.url\)/);
 });
 
 test("dashboard marks old ingestion records stale instead of showing false availability", () => {
@@ -64,4 +72,17 @@ test("static dashboard headers restrict content and browser permissions", () => 
   assert.match(headers, /Permissions-Policy: geolocation=\(\), camera=\(\), microphone=\(\)/);
   assert.match(headers, /X-Frame-Options: DENY/);
   assert.match(headers, /X-Robots-Tag: noindex, nofollow/);
+});
+
+test("dashboard external URL validator rejects script schemes and credential-bearing URLs", () => {
+  const start = app.indexOf("function safeExternalUrl(value){");
+  const end = app.indexOf("\n", start);
+  const definition = start >= 0 && end > start ? app.slice(start, end + 1) : null;
+  assert.ok(definition, "safeExternalUrl helper is present");
+  const safeExternalUrl = new Function(definition + "; return safeExternalUrl;")();
+  assert.equal(safeExternalUrl("javascript:alert(1)"), null);
+  assert.equal(safeExternalUrl("data:text/html,<script>alert(1)</script>"), null);
+  assert.equal(safeExternalUrl("https://user:pass@example.com/article"), null);
+  assert.equal(safeExternalUrl("https://example.com/article"), "https://example.com/article");
+  assert.equal(safeExternalUrl("http://example.com/article"), "http://example.com/article");
 });
