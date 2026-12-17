@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
+import { pruneExpiredObjectVersions } from "./s3-version-retention.mjs";
 
 const PREFIX = "atlas/healthchecks/";
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function requireText(value, name) {
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -40,7 +42,7 @@ async function listExactKeyVersions(client, ListObjectVersionsCommand, bucket, k
   return (result?.Versions || []).filter((version) => version?.Key === key);
 }
 
-export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
+export async function runB2SmokeTest({ env = process.env, sdk, now = Date.now() } = {}) {
   const config = validateB2SmokeEnvironment(env);
   const library = sdk || await import("@aws-sdk/client-s3");
   const {
@@ -49,9 +51,10 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
     GetObjectCommand,
     ListObjectVersionsCommand,
     DeleteObjectCommand,
+    DeleteObjectsCommand,
   } = library;
 
-  if (![S3Client, PutObjectCommand, GetObjectCommand, ListObjectVersionsCommand, DeleteObjectCommand].every((item) => typeof item === "function")) {
+  if (![S3Client, PutObjectCommand, GetObjectCommand, ListObjectVersionsCommand, DeleteObjectCommand, DeleteObjectsCommand].every((item) => typeof item === "function")) {
     throw new Error("S3 SDK smoke-test commands are unavailable");
   }
 
@@ -66,11 +69,22 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
   });
 
   const key = PREFIX + Date.now() + "-" + randomBytes(8).toString("hex") + ".txt";
-  const payload = Buffer.from("ATLAS staging B2 object-storage verification\n" + randomBytes(24).toString("hex"));
+  const firstPayload = Buffer.from("ATLAS staging B2 version-retention probe v1\n" + randomBytes(24).toString("hex"));
+  const payload = Buffer.from("ATLAS staging B2 version-retention probe v2\n" + randomBytes(24).toString("hex"));
   const expectedChecksum = createHash("sha256").update(payload).digest("hex");
-  let versionId;
+  const knownVersionIds = new Set();
+  let retentionResult;
 
   try {
+    const first = await client.send(new PutObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+      Body: firstPayload,
+      ContentType: "text/plain",
+      ServerSideEncryption: "AES256",
+    }));
+    if (typeof first?.VersionId === "string" && first.VersionId.length > 0) knownVersionIds.add(first.VersionId);
+
     const uploaded = await client.send(new PutObjectCommand({
       Bucket: config.bucket,
       Key: key,
@@ -78,8 +92,10 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
       ContentType: "text/plain",
       ServerSideEncryption: "AES256",
     }));
-
-    versionId = uploaded?.VersionId;
+    if (typeof uploaded?.VersionId === "string" && uploaded.VersionId.length > 0) knownVersionIds.add(uploaded.VersionId);
+    if (knownVersionIds.size < 2) {
+      throw new Error("B2 did not return distinct version identifiers for the retention probe");
+    }
     if (uploaded?.ServerSideEncryption !== "AES256") {
       throw new Error("B2 upload response did not confirm AES256 server-side encryption");
     }
@@ -91,47 +107,59 @@ export async function runB2SmokeTest({ env = process.env, sdk } = {}) {
       throw new Error("B2 read-back checksum mismatch");
     }
 
-    const versions = await listExactKeyVersions(client, ListObjectVersionsCommand, config.bucket, key);
-    versionId = versionId || versions.find((item) => item.IsLatest)?.VersionId || versions[0]?.VersionId;
-    if (typeof versionId !== "string" || versionId.length === 0) {
-      throw new Error("B2 did not return an object version identifier for safe cleanup");
+    const versionsBeforeRetention = await listExactKeyVersions(client, ListObjectVersionsCommand, config.bucket, key);
+    if (versionsBeforeRetention.length !== 2 || versionsBeforeRetention.some((version) => !version.VersionId)) {
+      throw new Error("B2 version listing did not return both exact smoke-test object versions");
     }
 
-    await client.send(new DeleteObjectCommand({
-      Bucket: config.bucket,
-      Key: key,
-      VersionId: versionId,
-    }));
-    versionId = undefined;
+    retentionResult = await pruneExpiredObjectVersions({
+      client,
+      bucket: config.bucket,
+      prefix: key,
+      ListObjectVersionsCommand,
+      DeleteObjectsCommand,
+      now: now + 31 * DAY_MS,
+      retentionDays: 30,
+    });
+    if (retentionResult.deletedVersions !== 2) {
+      throw new Error("B2 retention probe did not delete both expired test versions");
+    }
 
     const remaining = await listExactKeyVersions(client, ListObjectVersionsCommand, config.bucket, key);
     if (remaining.length > 0) {
-      throw new Error("B2 smoke-test object version remains after deletion");
+      throw new Error("B2 retention probe left test object versions behind");
     }
+    knownVersionIds.clear();
 
     return {
       status: "passed",
       bytes: payload.byteLength,
       sha256: expectedChecksum,
       encryption: "AES256",
-      cleanup: "object version deleted and verified",
+      retention: retentionResult,
+      cleanup: "both expired object versions deleted and verified",
     };
   } finally {
     let cleanupFailed = false;
-    if (!versionId) {
-      try {
-        const versions = await listExactKeyVersions(client, ListObjectVersionsCommand, config.bucket, key);
-        versionId = versions.find((item) => item.IsLatest)?.VersionId || versions[0]?.VersionId;
-      } catch {
-        cleanupFailed = true;
+    try {
+      const remaining = await listExactKeyVersions(client, ListObjectVersionsCommand, config.bucket, key);
+      const ids = new Set(remaining.map((version) => version.VersionId).filter((id) => typeof id === "string" && id.length > 0));
+      for (const id of knownVersionIds) ids.add(id);
+      for (const versionId of ids) {
+        try {
+          await client.send(new DeleteObjectCommand({
+            Bucket: config.bucket,
+            Key: key,
+            VersionId: versionId,
+          }));
+        } catch {
+          cleanupFailed = true;
+        }
       }
-    }
-    if (versionId) {
-      try {
-        await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key, VersionId: versionId }));
-      } catch {
-        cleanupFailed = true;
-      }
+      const afterCleanup = await listExactKeyVersions(client, ListObjectVersionsCommand, config.bucket, key);
+      if (afterCleanup.length > 0) cleanupFailed = true;
+    } catch {
+      cleanupFailed = true;
     }
     await client.destroy();
     if (cleanupFailed) {
