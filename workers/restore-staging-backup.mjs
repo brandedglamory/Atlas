@@ -62,11 +62,12 @@ try {
   phase = "database_migrations";
   await assertMigrationsCurrent(sql);
 
-  phase = "table_restore";
   const restored = await sql.begin(async tx => {
+    phase = "table_restore:lock";
     const lockNames = [...RESTORE_TABLES, "schema_migrations"];
     await tx.unsafe("LOCK TABLE " + lockNames.join(", ") + " IN ACCESS EXCLUSIVE MODE");
     for (const table of RESTORE_TABLES) {
+      phase = "table_restore:empty_check:" + table;
       const rows = await tx.unsafe("SELECT count(*)::int AS count FROM " + table);
       if (Number(rows[0].count) !== 0) throw new Error("Restore target is not empty: " + table);
     }
@@ -74,20 +75,24 @@ try {
     for (const table of RESTORE_TABLES) {
       const rows = snapshot.tables[table];
       if (rows.length === 0) { counts[table] = 0; continue; }
+      phase = "table_restore:insert:" + table;
       const inserted = await tx.unsafe(
         "INSERT INTO " + table + " SELECT * FROM jsonb_populate_recordset(NULL::" + table + ", $1::jsonb) RETURNING 1",
         [JSON.stringify(rows)],
       );
       counts[table] = inserted.length;
       if (inserted.length !== rows.length) throw new Error("Restore insert-count mismatch: " + table);
+      phase = "table_restore:verify:" + table;
       const verified = await tx.unsafe("SELECT count(*)::int AS count FROM " + table);
       if (Number(verified[0].count) !== rows.length) throw new Error("Restore verification-count mismatch: " + table);
     }
     for (const table of RESTORE_SEQUENCE_TABLES) {
+      phase = "table_restore:sequence:" + table;
       await tx.unsafe(
-        "SELECT setval(pg_get_serial_sequence('" + table + "', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM " + table,
+        "SELECT setval(pg_get_serial_sequence('public." + table + "', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM public." + table,
       );
     }
+    phase = "table_restore:commit";
     return counts;
   });
 
