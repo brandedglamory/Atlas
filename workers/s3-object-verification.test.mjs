@@ -43,9 +43,9 @@ test("backup object stream rejects bodies without a streaming interface", async 
 });
 
 test("backup and restore paths use bounded object reads and never materialize unbounded bodies", async () => {
-  const monitor = await readFile(new URL("./atlas-monitor-worker.ts", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
   const restore = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
-  for (const source of [monitor, restore]) {
+  for (const source of [app, restore]) {
     assert.match(source, /readBoundedObjectBody/);
     assert.match(source, /assertBackupObjectResponse/);
     assert.equal(source.includes("transformToByteArray"), false);
