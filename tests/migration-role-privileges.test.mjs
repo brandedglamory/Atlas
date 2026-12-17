@@ -23,6 +23,9 @@ test("staging ACL SQL keeps privileges on capability roles, not login roles", as
   assert.match(acl, /GRANT SELECT ON TABLE[\s\S]*TO atlas_api_reader/);
   assert.match(acl, /GRANT INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges TO atlas_ingest_writer/);
   assert.match(acl, /GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE/);
+  assert.match(acl, /ALTER ROLE atlas_api_runtime NOINHERIT/);
+  assert.match(acl, /REVOKE INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges FROM atlas_api_runtime/);
+  assert.match(acl, /REVOKE USAGE, SELECT ON SEQUENCE knowledge_edges_id_seq FROM atlas_api_runtime/);
   assert.doesNotMatch(acl, /GRANT (?:SELECT|INSERT|UPDATE|DELETE|ALL)[^;]* TO atlas_worker/);
   assert.doesNotMatch(acl, /GRANT (?:SELECT|INSERT|UPDATE|DELETE|ALL)[^;]* TO atlas_ingest_runtime/);
 });
