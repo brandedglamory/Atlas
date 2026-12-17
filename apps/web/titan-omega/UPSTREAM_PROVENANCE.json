@@ -9,7 +9,11 @@
   "execution_enabled": false,
   "deployment_enabled": false,
   "secrets_imported": false,
-  "promotion_stage": "local_static_candidate_pending_licence_and_security_review",
+  "promotion_stage": "local_static_candidate_pending_security_review",
   "runtime_activation": false,
-  "local_storage_encrypted": false
+  "local_storage_encrypted": false,
+  "original_project_repository": "Leonydis138/Titan",
+  "original_project_commit": "20fe33b5872b70707525602a1a6a704fc031f1a0",
+  "original_project_path": "artifacts/titan-omega/index.html",
+  "license": "MIT"
 }
