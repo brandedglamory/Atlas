@@ -202,13 +202,14 @@ This section supersedes older pull-request and deployment statements above where
 - PR #148 merged: authenticated requests now set transaction-local tenant identity for schema-7 RLS. CI integration tests run using a restricted `NOINHERIT NOBYPASSRLS` runtime role. A disposable Neon branch confirmed that a tenant sees no rows without context and only its own row with the matching context.
 - PR #149 merged: encrypted Backblaze B2 backup, bounded object read-back, server-side AES256 verification, version retention and guarded disposable restore code are now in main. The rolling 24-hour backup guard was corrected to use the UTC calendar day so a late previous-day backup cannot suppress the next 02:00 UTC scheduled run. All three PR validation jobs passed.
 - PR #151 merged: authenticated, read-only `GET /api/integrations` exposes the pinned 27-project catalogue and two source-repository provenance records. All upstream execution/deployment flags remain false; the endpoint does not load or execute imported code.
+- PR #152 merged: the staging ingestion deployment smoke check now verifies that unauthenticated `POST /run` is rejected with HTTP 401.
 
 ### Current deployment boundary
 
 - Cloudflare `atlas-api-staging` is deployed at 100% on the post-PR-147 version, with AI, Hyperdrive and KV bindings. The deployment workflow completed successfully.
 - The Render staging application remains on the stacked PR #56 branch at deployed commit `2ee48eba7d2692b638eb3786a3ec023afda3b288`; its auto-deploy setting is off. PR #149's updated `src/index.ts` backup guard is merged to main but is **not yet deployed to the Render staging application**.
 - No Render service branch switch or deployment has been performed. A Render workspace must be explicitly selected before operating that service.
-- Cloudflare `atlas-staging-backup-trigger` is deployed with the daily `0 2 * * *` UTC schedule and workers.dev disabled. The first scheduled execution after secret synchronization has not yet been observed.
+- Cloudflare `atlas-staging-backup-trigger` is deployed with the daily `0 2 * * *` UTC schedule and workers.dev disabled. Cloudflare telemetry confirms a scheduled event at `2026-12-16T21:14:13Z` completed with `status=success` and `verified=true`; the matching Neon backup row records encrypted read-back verification. Subsequent per-minute invocations were skipped after the successful daily backup. The current schedule's next run is `2026-12-18 02:00 UTC`.
 - The latest successful B2 backup record remains `2026-12-16T21:14:23.687Z`, object `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`. Historical HTTP 404 failures at 21:02–21:05 UTC remain recorded. No newer scheduled success is claimed.
 
 ### Pull-request state
@@ -231,3 +232,14 @@ This section supersedes older pull-request and deployment statements above where
 7. Complete South African POPIA/legal review, operator and Information Officer details, privacy/support contact, production domain/DNS/TLS, alerting/on-call, rollback rehearsal, always-on production hosting selection and independent security review.
 
 Production Railway services, production databases, production credentials, DNS and traffic remain untouched. ATLAS remains pre-production; no production release is approved.
+
+
+### Additional live staging evidence — 2026-12-17 05:10 UTC
+
+- The staging ingestion deployment workflow completed successfully (run https://github.com/brandedglamory/Atlas/actions/runs/49981355589).
+- Its live /api/system/ingestion verification read a fresh completed run at 2026-12-17T05:05:31.839Z: USGS accepted 205 records, NASA EONET accepted 100, and GDACS accepted 14; each reported zero rejected records.
+- An independent read-only Neon query confirmed 1,590 knowledge nodes and 1,721 knowledge edges. The three corresponding source_checks rows were ok=true at the same timestamp. A NASA EONET HTTP 429 at 05:00 was recorded as a provider failure, then a successful ingestion was recorded at 05:05; the system recovered without fabricating success.
+- The scheduled B2 trigger event at 21:14 UTC on 16 December is verified by Cloudflare telemetry as eventType=scheduled, cron=* * * * *, outcome=ok, and log status=success, verified=true. Neon backup row 11 records object atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc, 103,949 bytes, with client-side AES-256-GCM and B2 AES256 read-back verification.
+- No newer backup success is present. The earlier HTTP 404 attempts at 21:02–21:05 UTC remain in backup history. The daily schedule is now 02:00 UTC.
+
+The Render staging application is still on its historical PR #56 branch with auto-deploy disabled. The successful 16 December backup proves the existing staging trigger/route and secret match, but the newly merged mainline backup guard and restore code have not yet been deployed to that Render service. The independent restore drill remains open.
