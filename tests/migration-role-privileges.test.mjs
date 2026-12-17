@@ -14,3 +14,15 @@ test("staging migration revokes login grants and keeps migration-ledger access o
   assert.match(script, /migration-ledger privilege verification failed/);
   assert.doesNotMatch(script, /can_(?:insert|update|delete)_users/);
 });
+
+test("staging ACL SQL keeps privileges on capability roles, not login roles", async () => {
+  const acl = await readFile(new URL("../cloudflare/staging-worker-least-privilege.sql", import.meta.url), "utf8");
+  assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_worker/);
+  assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_worker/);
+  assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_runtime/);
+  assert.match(acl, /GRANT SELECT ON TABLE[\s\S]*TO atlas_api_reader/);
+  assert.match(acl, /GRANT INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges TO atlas_ingest_writer/);
+  assert.match(acl, /GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE/);
+  assert.doesNotMatch(acl, /GRANT (?:SELECT|INSERT|UPDATE|DELETE|ALL)[^;]* TO atlas_worker/);
+  assert.doesNotMatch(acl, /GRANT (?:SELECT|INSERT|UPDATE|DELETE|ALL)[^;]* TO atlas_ingest_runtime/);
+});
