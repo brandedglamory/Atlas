@@ -438,7 +438,7 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(target.searchParams.get("maxrecords"), "10");
     assert.equal(target.searchParams.get("sort"), "DateDesc");
     assert.equal(target.searchParams.get("timespan"), "6h");
-    assert.equal(requestInit.cf.cacheTtl, 300);
+    assert.deepEqual(requestInit.cf.cacheTtlByStatus, { "200-299": 300, "400-499": 0, "500-599": 0 });
     assert.equal(requestInit.cf.cacheEverything, true);
   });
 
