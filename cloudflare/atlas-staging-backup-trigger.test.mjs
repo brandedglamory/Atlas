@@ -18,7 +18,7 @@ test("only the scheduled handler can invoke the backup; fetch always returns 404
   assert.match(source, /ctx\.waitUntil\(runBackup\(env, controller\.scheduledTime\)\)/);
   assert.match(source, /async fetch\(\)\s*\{\s*return new Response\("Not found", \{ status: 404 \}\);\s*\}/);
   const fetchBlock = source.match(/async fetch\(\)[\s\S]*?\n \}/)?.[0] || "";
-  assert.doesNotMatch(fetchBlock, /runBackup|ATLAS_BACKUP_TRIGGER_SECRET|fetch\(/);
+  assert.doesNotMatch(fetchBlock, /runBackup|ATLAS_BACKUP_TRIGGER_SECRET|await fetch\s*\(/);
 });
 
 test("scheduled backup uses HTTPS, exact Render host/path, bearer secret, and rejects redirects", () => {
