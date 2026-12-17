@@ -10,7 +10,7 @@ diff --git a/apps/web/vantage-ars/.github/workflows/office-scheduler.yml b/apps/
  
            if [ -z "$CRON_SECRET" ]; then
              echo "::error::CRON_SECRET is not set. Add it in Settings → Secrets and variables → Actions, with the same value the application has for production."
-@@ -45,12 +46,14 @@
+@@ -45,12 +46,12 @@
 -          code="$(curl -sS -L --max-time 300 -o response.txt -w "%{http_code}" \
 +          if ! code="$(curl -s --max-time 300 -o /dev/null -w "%{http_code}" \
              -H "Authorization: Bearer $CRON_SECRET" \
