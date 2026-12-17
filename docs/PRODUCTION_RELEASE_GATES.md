@@ -170,3 +170,20 @@ This dated section supersedes earlier operational notes above where they conflic
 7. Reproduce and select an always-on production hosting plan. Render Free is staging-only and sleeps when idle.
 
 Production Railway services, production databases, production credentials, DNS and traffic remain untouched. ATLAS is still pre-production; no production release is approved.
+
+
+---
+
+## Pull-request reconciliation and CI refresh — 2026-12-17 04:50 UTC
+
+- Main commit `2c22e558814db9eedda6a3dfc2926aa5c67dbc1f` passed all three validation jobs in run [49978393340](https://github.com/brandedglamory/Atlas/actions/runs/49978393340).
+- PR #142 and PR #143 were documentation-only changes and are merged.
+- PR #40 was closed as superseded because batched graph writes and newer GDACS/role checks are already in main.
+- PRs #81, #83 and #91 were closed as overlapping candidates superseded by PR #93.
+- PR #113 was closed as superseded: current main already contains the staging security headers, isolation workflow, ACL scripts and newer API implementation/tests.
+- PR #93's updated head `a44b8f4e9c27865b8bda5fbf9875da40a17e160c` passes ingestion-validation, mobile-validation and app-integration after the HTTP 429 no-retry regression was fixed. It remains merge-conflicted because it is 59 commits behind and 15 ahead of main; its AI briefing changes still require a conflict-safe port/rebase.
+- The only open PRs are #93, #56, #55, #54 and #42. #56/#55/#54/#42 remain drafts; none is approved for production deployment.
+- Render staging is live on the PR #56 branch at commit `2ee48eba7d2692b638eb3786a3ec023afda3b288`. The branch head is three documentation-only commits ahead of that deployed commit; the deployed application code is unchanged by those three commits.
+- Cloudflare's staging backup-trigger Worker is deployed at 100% with the daily `0 2 * * *` schedule restored after the Render/Cloudflare secret synchronization. The first scheduled run after restoration remains unobserved.
+
+Production remains untouched and ATLAS remains pre-production.
