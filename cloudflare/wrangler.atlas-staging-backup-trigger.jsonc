@@ -3,10 +3,10 @@
  "name": "atlas-staging-backup-trigger",
  "main": "atlas-staging-backup-trigger.mjs",
  "compatibility_date": "2026-12-16",
- "workers_dev": true,
+ "workers_dev": false,
  "vars": {
   "ATLAS_BACKUP_TRIGGER_URL": "https://atlas-staging-app.onrender.com/internal/staging/backup"
  },
- "triggers": { "crons": ["0 2 * * *"] },
+ "triggers": { "crons": ["*/5 * * * *"] },
  "observability": { "enabled": true, "logs": { "enabled": true, "head_sampling_rate": 1 } }
 }
