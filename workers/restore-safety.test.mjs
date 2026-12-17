@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
+
+const safeTarget = {
+  environment: "staging",
+  confirmation: RESTORE_CONFIRMATION,
+  databaseUrl: "postgres://restore_user:restore_pass@ep-test.neon.tech/atlas_disposable_restore?sslmode=require",
+  allowedHost: "ep-test.neon.tech",
+};
+
+test("restore target requires staging, explicit confirmation, exact host and restore database name", () => {
+  assert.equal(validateRestoreTarget(safeTarget).databaseName, "atlas_disposable_restore");
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, environment: "production" }), /only when ATLAS_ENV=staging/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, confirmation: "" }), /confirmation/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, allowedHost: "production.neon.tech" }), /allowlist/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas") }), /must identify a staging or disposable restore target/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas_restore") }), /must identify a staging or disposable restore target/);
+});
+
+test("restore target rejects malformed URLs and missing credentials", () => {
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: "not-a-url" }), /invalid/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("postgres://", "https://") }), /PostgreSQL connection URL/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas_disposable_restore%2Fother") }), /database name is invalid/);
+  assert.throws(() => validateRestoreTarget({ ...safeTarget, databaseUrl: "postgres://@ep-test.neon.tech/atlas_disposable_restore" }), /credentials/);
+});
+
+test("snapshot requires all application tables and the current migration ledger", () => {
+  const tables = Object.fromEntries(RESTORE_TABLES.map(name => [name, []]));
+  tables.schema_migrations = [{ version: 7 }];
+  const snapshot = { format: "ATLAS-DB-JSON-SNAPSHOT", schemaVersion: 1, tables };
+  assert.equal(validateSnapshot(snapshot, 7), true);
+  assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, sessions: undefined } }, 6), /sessions/);
+  assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, schema_migrations: [{ version: 5 }] } }, 7), /migration ledger/);
+  assert.throws(() => validateSnapshot({ ...snapshot, schemaVersion: 2 }, 6), /format or version/);
+});
+
+
+test("restore command is guarded and never drops or truncates target data", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.ok(script.indexOf("validateRestoreTarget({") < script.indexOf("sql = postgres("), "target checks must run before opening a database connection");
+  assert.match(script, /ATLAS_RESTORE_DATABASE_URL/);
+  assert.match(script, /ATLAS_RESTORE_ALLOWED_HOST/);
+  assert.match(script, /ATLAS_RESTORE_OBJECT_KEY/);
+  assert.doesNotMatch(script, /\b(?:DROP|TRUNCATE)\s+(?:TABLE|SCHEMA)\b/i);
+});
+
+
+test("restore command emits only bounded, redacted database diagnostics", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.match(script, /safeBackupErrorCode\(error\)/);
+  assert.match(script, /databaseMessage/);
+  assert.match(script, /postgres\(\?:ql\)\?/);
+  assert.match(script, /redacted-url/);
+  assert.match(script, /slice\(0, 160\)/);
+  assert.doesNotMatch(script, /console\.error\(.*error\?\.message/);
+});
+
+test("restore JSONB row payloads are parsed from text instead of double-encoded", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.match(script, /jsonb_typeof\(\$1::text::jsonb\)/);
+  assert.match(script, /jsonb_populate_recordset\(NULL::.*\$1::text::jsonb/);
+  assert.doesNotMatch(script, /\$1::jsonb/);
+});
+
+
+test("restore sequence reset list covers every bigserial application table", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  const migrationLines = migrations.split("\n").filter(line => line.includes("CREATE TABLE IF NOT EXISTS"));
+  const migratedTables = migrationLines.map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
+  migratedTables.push("schema_migrations");
+  assert.deepEqual([...RESTORE_TABLES].sort(), migratedTables.filter(name => name !== "schema_migrations").sort());
+  const serialTables = migrationLines.filter(line => line.includes("id bigserial")).map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
+  assert.deepEqual([...RESTORE_SEQUENCE_TABLES].sort(), serialTables.sort());
+  assert.match(script, /pg_get_serial_sequence/);
+});
+
+
+test("restore requires client-side backup encryption and authenticated decryption", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.match(script, /ATLAS_BACKUP_ENCRYPTION_KEY/);
+  assert.match(script, /decryptBackupPayload\(encrypted, encryptionKey\)/);
+  assert.match(script, /\.json\.gz\.enc/);
+});
