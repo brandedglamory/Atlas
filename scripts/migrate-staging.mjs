@@ -20,8 +20,20 @@ try {
   await runMigrations(sql);
   const migration = await assertMigrationsCurrent(sql);
 
-  await sql.unsafe("REVOKE ALL PRIVILEGES ON TABLE public.schema_migrations FROM atlas_worker");
-  await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations TO atlas_api_reader");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_worker");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_worker");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_runtime");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_ingest_runtime");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_worker");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_worker");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_reader");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_api_reader");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_ingest_runtime");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_ingest_runtime");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_ingest_writer");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_ingest_writer");
+  await sql.unsafe("GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE");
+  await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
 
   const roleRows = await sql.unsafe(`SELECT
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
