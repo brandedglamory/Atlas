@@ -1,0 +1,27 @@
+--- a/omnis/config.py
++++ b/omnis/config.py
+@@ -1,5 +1,6 @@
+ # Author: Juan-Louw Greyling <juanlouw.greyling@gmail.com>
+ """Paths and settings. Everything is overridable through environment variables."""
+ import os
+ from pathlib import Path
++from omnis.atlas_openrouter_policy import validate_openrouter_base_url
+ 
+@@ -12,6 +13,6 @@
+ # Hosted inference through OpenRouter; no local Ollama process is required.
+ OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
+-OPENROUTER_BASE_URL = os.environ.get(
+-    "OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"
+-).rstrip("/")
++OPENROUTER_BASE_URL = validate_openrouter_base_url(
++    os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
++)
+ OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openrouter/free").strip()
+--- a/omnis/assistant.py
++++ b/omnis/assistant.py
+@@ -63,4 +63,4 @@
+     }
+     try:
+-        async with httpx.AsyncClient(timeout=config.OPENROUTER_TIMEOUT_SECONDS) as client:
++        async with httpx.AsyncClient(timeout=config.OPENROUTER_TIMEOUT_SECONDS, follow_redirects=False) as client:
+             response = await client.post(
