@@ -1,6 +1,12 @@
 name: ATLAS staging backup trigger deployment
 
 on:
+  pull_request:
+    paths:
+      - "cloudflare/atlas-staging-backup-trigger.mjs"
+      - "cloudflare/wrangler.atlas-staging-backup-trigger.jsonc"
+      - "cloudflare/atlas-staging-backup-trigger.test.mjs"
+      - ".github/workflows/atlas-staging-backup-trigger-deploy.yml"
   push:
     branches: [main]
     paths:
@@ -30,7 +36,7 @@ jobs:
     timeout-minutes: 10
     environment: test
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
@@ -51,11 +57,13 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-staging-backup-trigger.jsonc --dry-run
       - name: Deploy only the non-public staging backup trigger
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_backup_trigger_deploy == true)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler@4 deploy --config cloudflare/wrangler.atlas-staging-backup-trigger.jsonc
       - name: Verify cron schedule, private endpoint, and secret binding metadata
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_backup_trigger_deploy == true)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -66,3 +74,5 @@ jobs:
           echo "$schedules" | jq -e '.success == true and (.result | any(.cron == "*/5 * * * *"))' >/dev/null
           settings="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/settings")"
           echo "$settings" | jq -e '.success == true and ((.result.workers_dev // false) == false) and (.result.bindings | any(.name == "ATLAS_BACKUP_TRIGGER_SECRET" and .type == "secret_text")) and (.result.bindings | any(.name == "ATLAS_BACKUP_TRIGGER_URL" and .type == "plain_text"))' >/dev/null
+          routes="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/routes")"
+          echo "$routes" | jq -e '.success == true and (.result | length == 0)' >/dev/null
