@@ -201,6 +201,7 @@ This section supersedes older pull-request and deployment statements above where
 - PR #147 merged: evidence-bound Workers AI briefing endpoint and staging UI are deployed. The deployed Worker has its Workers AI binding and the verified `ATLAS_AI_BRIEFING_CACHE_STAGING` KV binding. A direct model smoke test succeeded using explicitly synthetic test input; the public briefing endpoint has not yet been independently exercised end-to-end against live source records.
 - PR #148 merged: authenticated requests now set transaction-local tenant identity for schema-7 RLS. CI integration tests run using a restricted `NOINHERIT NOBYPASSRLS` runtime role. A disposable Neon branch confirmed that a tenant sees no rows without context and only its own row with the matching context.
 - PR #149 merged: encrypted Backblaze B2 backup, bounded object read-back, server-side AES256 verification, version retention and guarded disposable restore code are now in main. The rolling 24-hour backup guard was corrected to use the UTC calendar day so a late previous-day backup cannot suppress the next 02:00 UTC scheduled run. All three PR validation jobs passed.
+- PR #151 merged: authenticated, read-only `GET /api/integrations` exposes the pinned 27-project catalogue and two source-repository provenance records. All upstream execution/deployment flags remain false; the endpoint does not load or execute imported code.
 
 ### Current deployment boundary
 
@@ -214,8 +215,10 @@ This section supersedes older pull-request and deployment statements above where
 
 - PR #78, #145, #147, #148 and #149 are merged.
 - PR #93 and #146 are closed as superseded.
-- PR #56, #55, #54 and #42 remain drafts. The B2 backup subset from #56 is now in PR #149; do not merge the remainder of #56 wholesale. #54 and #42 still require provenance, dependency, security and execution-boundary review before any imported code is activated.
-- The older #113, #81, #83 and #91 candidates are superseded/closed. The older PR reconciliation notes above are historical.
+- PR #54 remains a draft/quarantined source archive (GitHub reports 5,200 changed files); no upstream install/build scripts, migrations, agents or workflows have been executed. It requires project-by-project provenance, license, dependency, secret, tenant and execution-boundary review.
+- PR #56 is closed as superseded by the B2 subset merged in #149; PR #55 and #42 are closed as superseded by current mainline docs, workflow checks and the read-only registry in #151.
+- PR #93, #146, #113, #81, #83 and #91 are closed/superseded. PR #152 is open for a staging deployment smoke assertion that unauthenticated `POST /run` returns HTTP 401; its CI is pending in this snapshot.
+- The older PR reconciliation notes above are historical.
 
 ### Remaining hard production gates
 
