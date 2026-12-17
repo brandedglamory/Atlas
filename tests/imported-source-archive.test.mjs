@@ -50,6 +50,7 @@ test("upstream source archive is pinned, inert, and provenance-complete", () => 
     assert.ok(imported, `missing import report entry for ${project.id}`);
     assert.equal(imported.archive_group, archiveGroup);
     assert.equal(provenance.archive_group, archiveGroup);
+    assert.equal(provenance.importer_version, 6);
     assert.equal(provenance.source_commit, sources.get(project.source_repository));
     assert.equal(provenance.execution_enabled, false);
     assert.equal(provenance.deployment_enabled, false);
