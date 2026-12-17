@@ -39,6 +39,7 @@ const sql={
   return rawSql.begin(async tx=>{await setRequestDatabaseContext(tx,context.user);return callback(tx)},...args);
  }
 };
+const verifyLoginPassword=createLoginPasswordVerifier({hashPassword:value=>Bun.password.hash(value,{algorithm:"argon2id"}),verifyPassword:(value,hash)=>Bun.password.verify(value,hash)});
 const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
 let backupInFlight=false;
 let restoreInFlight=false;
@@ -228,7 +229,7 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
  usr=r[0];
  const t=newToken();
  await sql.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[usr.id,await sha(t)]);
- await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
+ await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[accountRateKey]);
  await writeAudit(usr.id,"account.login","user",usr.id,{},usr);
  return Response.json({message:"Account ready",id:usr.id,email:usr.email,displayName:usr.display_name,role:usr.role},{headers:{"set-cookie":setCookie(t,604800),"cache-control":"no-store"}});
 }
