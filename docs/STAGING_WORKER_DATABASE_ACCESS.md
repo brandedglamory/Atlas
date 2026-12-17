@@ -66,3 +66,22 @@ Never execute these staging scripts against production. A green CI run, successf
 4. Keep the separate Neon Data API review for production, real authenticated tenant isolation, owner/admin account provisioning, email verification, South African POPIA/legal review, custom domain/TLS, alerting and independent security review as open launch gates.
 
 ATLAS remains pre-production. The staging API/ingestion and role hardening checks are now green; the independent restore and reactivation of scheduled backups remain immediate blockers.
+
+---
+
+## Separate runtime logins — staging rollout prepared 2026-12-17
+
+The shared `atlas_worker` login is being retired for ingestion. The target least-privilege topology is:
+
+| Worker | Hyperdrive config | Login role | Transaction role | Direct table grants on login |
+|---|---|---|---|---|
+| API | Existing API Hyperdrive config `66f7687aaa804ebe9b9b4bbe8a7edd7c` | `atlas_worker` | `atlas_api_reader` | None after ACL rollout |
+| Ingestion | New Hyperdrive config `555bfbfafde04ba2a7d1d0b6407d86db` | `atlas_ingest_runtime` | `atlas_ingest_writer` | None |
+
+Both logins are `NOINHERIT`, non-superuser and non-bypass roles. Each capability role is `NOLOGIN`; membership is `INHERIT FALSE, SET TRUE`. The API reader role can only read the global intelligence graph, source checks, audit records and migration ledger. The ingestion writer role can only upsert knowledge nodes/edges and append source/audit records. Neither worker login can read users or sessions.
+
+Neon staging role `atlas_ingest_runtime` and its `atlas_ingest_writer` membership have been provisioned and verified. A separate Cloudflare Hyperdrive config was created and stores the generated credential; the password is not in GitHub or this document. The ingestion Worker source/config and deployment gate are updated on branch `atlas/staging-ingest-role-separation-2026-12-17` but are not active until CI passes and the branch is merged/deployed.
+
+After the new ingestion Worker passes its five-minute cron ingestion check, run `cloudflare/staging-worker-least-privilege.sql` (or `scripts/migrate-staging.mjs`) against **only** `atlas_staging` to revoke all direct table/sequence privileges from the `atlas_worker` API login and keep the capability grants on `atlas_api_reader` / `atlas_ingest_writer`. The API Worker health gate then verifies that the API login has no direct read/write privileges.
+
+Do not run this ACL script against production. Do not delete or rotate the existing API Hyperdrive config until the API Worker is independently verified.

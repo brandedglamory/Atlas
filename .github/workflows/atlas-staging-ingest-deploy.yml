@@ -38,6 +38,9 @@ jobs:
           bun-version: "1.4.4"
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+      - name: Verify dedicated least-privilege ingestion Hyperdrive binding
+        run: |
+          node -e 'const fs=require("fs"); const s=fs.readFileSync("cloudflare/wrangler.atlas-staging-ingest.jsonc","utf8"); for (const v of ["atlas-staging-ingest","555bfbfafde04ba2a7d1d0b6407d86db","HYPERDRIVE","ATLAS_ENV","fetch_redirect_error"]) if (!s.includes(v)) throw new Error("Missing dedicated staging ingestion binding marker: "+v); if (s.includes("production")) throw new Error("Refusing production target");'
       - name: Require strict redirect compatibility for trusted live feeds
         run: |
           node -e 'const fs=require("fs"); for (const f of ["cloudflare/wrangler.atlas-staging-ingest.jsonc","cloudflare/wrangler.atlas-api-staging.jsonc"]) { const s=fs.readFileSync(f,"utf8"); if (!s.includes("fetch_redirect_error")) throw new Error("Missing fetch_redirect_error compatibility flag: "+f); }'

@@ -246,6 +246,12 @@ function isExpectedReaderIdentity(identity: Record<string, unknown> | undefined)
     pgBooleanIs(identity.reader_role_inherit_option, false) &&
     pgBooleanIs(identity.reader_role_set_option, true) &&
     identity.role_name === "atlas_api_reader" &&
+    pgBooleanIs(identity.login_can_write_graph, false) &&
+    pgBooleanIs(identity.login_can_read_graph, false) &&
+    pgBooleanIs(identity.login_can_read_users, false) &&
+    pgBooleanIs(identity.login_can_read_sessions, false) &&
+    pgBooleanIs(identity.login_can_write_source_checks, false) &&
+    pgBooleanIs(identity.login_can_write_audit, false) &&
     identity.database_name === "atlas_staging" &&
     Number(identity.schema_version) === LATEST_MIGRATION_VERSION;
 }
@@ -276,6 +282,12 @@ async function databaseHealth(env: Env) {
                (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
                  WHERE r.rolname = 'atlas_api_reader'
                    AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
+               has_table_privilege(session_user, 'public.knowledge_nodes', 'INSERT') AS login_can_write_graph,
+               has_table_privilege(session_user, 'public.knowledge_nodes', 'SELECT') AS login_can_read_graph,
+               has_table_privilege(session_user, 'public.users', 'SELECT') AS login_can_read_users,
+               has_table_privilege(session_user, 'public.sessions', 'SELECT') AS login_can_read_sessions,
+               has_table_privilege(session_user, 'public.source_checks', 'INSERT') AS login_can_write_source_checks,
+               has_table_privilege(session_user, 'public.audit_events', 'INSERT') AS login_can_write_audit,
                COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
       `;
       const identity = rows[0] as Record<string, unknown> | undefined;
@@ -294,6 +306,12 @@ async function databaseHealth(env: Env) {
           login_role_inherit: identity.login_role_inherit,
           reader_role_inherit_option: identity.reader_role_inherit_option,
           reader_role_set_option: identity.reader_role_set_option,
+          login_can_write_graph: identity.login_can_write_graph,
+          login_can_read_graph: identity.login_can_read_graph,
+          login_can_read_users: identity.login_can_read_users,
+          login_can_read_sessions: identity.login_can_read_sessions,
+          login_can_write_source_checks: identity.login_can_write_source_checks,
+          login_can_write_audit: identity.login_can_write_audit,
           database_name: identity.database_name
         },
         checkedAt: new Date().toISOString()

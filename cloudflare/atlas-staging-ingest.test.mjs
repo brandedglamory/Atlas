@@ -9,6 +9,22 @@ describe("ATLAS isolated staging ingestion worker", () => {
     assert.equal(LATEST_MIGRATION_VERSION, 7);
   });
 
+  test("ingestion uses a separate non-inheriting login and the restricted writer capability role", async () => {
+    const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
+    assert.match(source, /SET LOCAL ROLE atlas_ingest_writer/);
+    assert.match(source, /session_user AS login_role/);
+    assert.match(source, /current_user AS role_name/);
+    assert.match(source, /row\?\.login_role !== "atlas_ingest_runtime"/);
+    assert.match(source, /row\?\.role_name !== "atlas_ingest_writer"/);
+    assert.match(source, /writer_role_inherit_option !== false/);
+    assert.match(source, /writer_role_set_option !== true/);
+    assert.match(source, /login_can_insert_nodes !== false/);
+    assert.match(source, /login_can_insert_source_checks !== false/);
+    assert.match(source, /login_can_insert_audit !== false/);
+    assert.match(source, /login_can_read_users !== false/);
+    assert.match(source, /login_can_read_sessions !== false/);
+  });
+
   test("live provider JSON is read with a five-megabyte response cap", async () => {
     const source = await readFile(new URL("./atlas-staging-ingest.ts", import.meta.url), "utf8");
     assert.match(source, /readBoundedText\(response, 5 \* 1024 \* 1024\)/);

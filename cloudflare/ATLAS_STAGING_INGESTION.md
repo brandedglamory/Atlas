@@ -50,3 +50,18 @@ The /run endpoint is not usable until the secret is configured. Keep the token i
 POST https://atlas-staging-ingest.<account-subdomain>.workers.dev/run
 
 The deployed schedule is */5 * * * * (every five minutes). The staging deployment gate requires fresh successful USGS and GDACS ingestion plus a recent NASA status; NASA unavailability is surfaced as a warning and the dashboard remains DEGRADED. Verify the latest audit_events row and provider-specific source_checks before treating provider coverage as healthy.
+
+---
+
+## Dedicated ingestion database identity — 2026-12-17
+
+The staging ingestion Worker is moving from the shared `atlas_worker` Hyperdrive login to a dedicated `atlas_ingest_runtime` login and `atlas_ingest_writer` capability role.
+
+- New Hyperdrive config: `atlas-staging-ingest-runtime-20261217` (ID `555bfbfafde04ba2a7d1d0b6407d86db`).
+- Login: `atlas_ingest_runtime` (`NOINHERIT`, no superuser/role/database creation/bypass privileges, no direct table or sequence grants).
+- Effective transaction role: `atlas_ingest_writer` (`NOLOGIN`, membership `INHERIT FALSE, SET TRUE`).
+- The Worker executes `SET LOCAL ROLE atlas_ingest_writer` inside each transaction and checks the login role, effective role, membership flags, schema version and capability grants before ingestion.
+- The API Worker continues to use the existing API Hyperdrive login `atlas_worker` and assumes `atlas_api_reader`; the API health check is being strengthened to require zero direct table privileges on the login.
+- The generated ingestion password is stored only in the Neon role and Cloudflare Hyperdrive configuration; never place it in Wrangler JSONC, GitHub or logs.
+
+Provisioning has been completed in the isolated `atlas_staging` Neon branch and the Hyperdrive config is created. Worker source, config, tests and deploy workflow are prepared on branch `atlas/staging-ingest-role-separation-2026-12-17`; they are not active until CI and the staging deployment succeed. After the new ingestion Worker is verified, apply `staging-worker-least-privilege.sql` to `atlas_staging` to revoke direct grants from the API login. Never apply this staging ACL change to production.
