@@ -166,7 +166,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const rlsSql = postgres("postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
     try {
       const withoutIdentity = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
-      assert.deepEqual(withoutIdentity, []);
+      assert.equal(withoutIdentity.length, 0);
 
       const ownerRows = await rlsSql.begin(async tx => {
         await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
@@ -178,11 +178,11 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
         await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [viewerUserId, "viewer"]);
         return tx.unsafe("SELECT id FROM watchlists ORDER BY id");
       });
-      assert.deepEqual(viewerRows, []);
+      assert.equal(viewerRows.length, 0);
 
       // max:1 forces reuse of the same connection; SET LOCAL must have reset.
       const afterViewerTransaction = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
-      assert.deepEqual(afterViewerTransaction, []);
+      assert.equal(afterViewerTransaction.length, 0);
 
       await assert.rejects(
         rlsSql.begin(async tx => {
@@ -196,7 +196,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       );
 
       const afterDeniedWrite = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
-      assert.deepEqual(afterDeniedWrite, []);
+      assert.equal(afterDeniedWrite.length, 0);
     } finally {
       await rlsSql.end();
     }
