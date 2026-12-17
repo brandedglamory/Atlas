@@ -127,7 +127,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
 
     const me = await fetch(base + "/api/auth/me", { headers: { cookie: ownerCookie } });
     assert.equal(me.status, 200);
-    assert.equal((await me.json()).role, "admin");
+    const ownerProfile = await me.json();
+    assert.equal(ownerProfile.role, "admin");
+    const ownerUserId = ownerProfile.id;
 
     const replay = await post("/api/auth/verify", { token });
     assert.equal(replay.status, 400);
@@ -148,7 +150,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(viewerVerified.status, 200);
     const viewerCookie = cookieFrom(viewerVerified);
     const viewerMe = await fetch(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
-    assert.equal((await viewerMe.json()).role, "viewer");
+    const viewerProfile = await viewerMe.json();
+    assert.equal(viewerProfile.role, "viewer");
+    const viewerUserId = viewerProfile.id;
 
     // Personal records must remain scoped to the authenticated owner.
     const ownerWatchlist = await post("/api/watchlists", {
@@ -156,6 +160,47 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
     assert.equal(ownerWatchlist.status, 200);
     const ownerWatchlistId = (await ownerWatchlist.json()).id;
+
+    // Exercise PostgreSQL RLS directly with one pooled connection. Transaction-local
+    // identity must not leak when that connection is reused by a different tenant.
+    const rlsSql = postgres("postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+    try {
+      const withoutIdentity = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
+      assert.deepEqual(withoutIdentity, []);
+
+      const ownerRows = await rlsSql.begin(async tx => {
+        await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
+        return tx.unsafe("SELECT id FROM watchlists ORDER BY id");
+      });
+      assert.deepEqual(ownerRows.map(row => row.id), [ownerWatchlistId]);
+
+      const viewerRows = await rlsSql.begin(async tx => {
+        await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [viewerUserId, "viewer"]);
+        return tx.unsafe("SELECT id FROM watchlists ORDER BY id");
+      });
+      assert.deepEqual(viewerRows, []);
+
+      // max:1 forces reuse of the same connection; SET LOCAL must have reset.
+      const afterViewerTransaction = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
+      assert.deepEqual(afterViewerTransaction, []);
+
+      await assert.rejects(
+        rlsSql.begin(async tx => {
+          await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [viewerUserId, "viewer"]);
+          return tx.unsafe(
+            "INSERT INTO watchlists(user_id,name,query,kind) VALUES($1,'Cross-tenant write','blocked','news')",
+            [ownerUserId]
+          );
+        }),
+        error => error.code === "42501"
+      );
+
+      const afterDeniedWrite = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
+      assert.deepEqual(afterDeniedWrite, []);
+    } finally {
+      await rlsSql.end();
+    }
+
     const ownerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerWatchlists.json()).items.length, 1);
     const viewerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: viewerCookie } });
