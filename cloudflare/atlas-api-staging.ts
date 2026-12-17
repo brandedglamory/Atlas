@@ -364,6 +364,12 @@ async function databaseGraph(env: Env, limit: number) {
                (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
                  WHERE r.rolname = 'atlas_api_reader'
                    AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
+               has_table_privilege(session_user, 'public.knowledge_nodes', 'INSERT') AS login_can_write_graph,
+               has_table_privilege(session_user, 'public.knowledge_nodes', 'SELECT') AS login_can_read_graph,
+               has_table_privilege(session_user, 'public.users', 'SELECT') AS login_can_read_users,
+               has_table_privilege(session_user, 'public.sessions', 'SELECT') AS login_can_read_sessions,
+               has_table_privilege(session_user, 'public.source_checks', 'INSERT') AS login_can_write_source_checks,
+               has_table_privilege(session_user, 'public.audit_events', 'INSERT') AS login_can_write_audit,
                COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
       `;
       const identity = identityRows[0] as Record<string, unknown> | undefined;
@@ -429,6 +435,12 @@ async function databaseIngestionStatus(env: Env) {
                (SELECT m.set_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
                  WHERE r.rolname = 'atlas_api_reader'
                    AND m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)) AS reader_role_set_option,
+               has_table_privilege(session_user, 'public.knowledge_nodes', 'INSERT') AS login_can_write_graph,
+               has_table_privilege(session_user, 'public.knowledge_nodes', 'SELECT') AS login_can_read_graph,
+               has_table_privilege(session_user, 'public.users', 'SELECT') AS login_can_read_users,
+               has_table_privilege(session_user, 'public.sessions', 'SELECT') AS login_can_read_sessions,
+               has_table_privilege(session_user, 'public.source_checks', 'INSERT') AS login_can_write_source_checks,
+               has_table_privilege(session_user, 'public.audit_events', 'INSERT') AS login_can_write_audit,
                COALESCE((SELECT MAX(version)::int FROM schema_migrations), 0) AS schema_version
       `;
       const identity = identityRows[0] as Record<string, unknown> | undefined;
