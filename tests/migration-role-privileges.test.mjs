@@ -37,8 +37,8 @@ test("Render app runtime remains a read-only global-graph consumer", async () =>
   assert.match(acl, /REVOKE INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges FROM atlas_api_runtime/);
   assert.match(acl, /REVOKE USAGE, SELECT ON SEQUENCE knowledge_edges_id_seq FROM atlas_api_runtime/);
   assert.match(runner, /REVOKE INSERT, UPDATE ON TABLE public\.knowledge_nodes, public\.knowledge_edges FROM atlas_api_runtime/);
-  assert.match(runner, /REVOKE USAGE, SELECT ON SEQUENCE public\\.knowledge_edges_id_seq FROM atlas_api_runtime/);
-  assert.match(runner, /has_sequence_privilege\\('atlas_api_runtime','public\\.knowledge_edges_id_seq','USAGE'\\) AS api_runtime_graph_sequence/);
+  assert.match(runner, /REVOKE USAGE, SELECT ON SEQUENCE public\.knowledge_edges_id_seq FROM atlas_api_runtime/);
+  assert.match(runner, /has_sequence_privilege\('atlas_api_runtime','public\.knowledge_edges_id_seq','USAGE'\) AS api_runtime_graph_sequence/);
   assert.match(runner, /api_runtime_read_graph/);
   assert.match(runner, /api_runtime_insert_graph/);
   assert.match(runner, /api_runtime_graph_sequence/);
