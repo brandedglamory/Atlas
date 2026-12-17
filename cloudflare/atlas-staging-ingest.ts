@@ -212,7 +212,10 @@ async function ingest(env: Env, requestId: string) {
                has_table_privilege(current_user, 'audit_events', 'INSERT') AS can_insert_audit,
                has_table_privilege(session_user, 'knowledge_nodes', 'INSERT') AS login_can_insert_nodes,
                has_table_privilege(session_user, 'knowledge_edges', 'INSERT') AS login_can_insert_edges,
+               has_table_privilege(session_user, 'source_checks', 'INSERT') AS login_can_insert_source_checks,
+               has_table_privilege(session_user, 'audit_events', 'INSERT') AS login_can_insert_audit,
                has_table_privilege(session_user, 'users', 'SELECT') AS login_can_read_users,
+               has_table_privilege(session_user, 'sessions', 'SELECT') AS login_can_read_sessions,
                (SELECT rolinherit FROM pg_roles WHERE rolname=session_user) AS login_role_inherit,
                (SELECT m.inherit_option FROM pg_auth_members m
                  JOIN pg_roles member ON member.oid=m.member
@@ -230,7 +233,8 @@ async function ingest(env: Env, requestId: string) {
           row?.writer_role_set_option !== true || !row?.can_insert_nodes || !row?.can_insert_edges ||
           !row?.can_insert_source_checks || !row?.can_insert_audit ||
           row?.login_can_insert_nodes !== false || row?.login_can_insert_edges !== false ||
-          row?.login_can_read_users !== false) {
+          row?.login_can_insert_source_checks !== false || row?.login_can_insert_audit !== false ||
+          row?.login_can_read_users !== false || row?.login_can_read_sessions !== false) {
         throw new Error("staging_identity_schema_or_writer_role_check_failed");
       }
 
