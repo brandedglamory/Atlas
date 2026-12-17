@@ -118,6 +118,34 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const viewerMe = await fetch(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
     assert.equal((await viewerMe.json()).role, "viewer");
 
+    // Personal records must remain scoped to the authenticated owner.
+    const ownerWatchlist = await post("/api/watchlists", {
+      name: "Owner-only watchlist", query: "verified test query", kind: "news"
+    }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
+    assert.equal(ownerWatchlist.status, 200);
+    const ownerWatchlistId = (await ownerWatchlist.json()).id;
+    const ownerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
+    assert.equal((await ownerWatchlists.json()).items.length, 1);
+    const viewerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: viewerCookie } });
+    assert.deepEqual((await viewerWatchlists.json()).items, []);
+    const viewerAlerts = await fetch(base + "/api/watchlists/" + ownerWatchlistId + "/alerts", { headers: { cookie: viewerCookie } });
+    assert.equal(viewerAlerts.status, 404);
+    const viewerDelete = await fetch(base + "/api/watchlists/" + ownerWatchlistId, {
+      method: "DELETE", headers: { cookie: viewerCookie, origin: base }
+    });
+    assert.equal(viewerDelete.status, 404);
+    const ownerWatchlistsAfterDeniedAccess = await fetch(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
+    assert.equal((await ownerWatchlistsAfterDeniedAccess.json()).items.length, 1);
+
+    const ownerJob = await post("/api/agent-jobs", {
+      agent: "analysis", prompt: "User-isolation integration test"
+    }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
+    assert.equal(ownerJob.status, 200);
+    const ownerJobs = await fetch(base + "/api/agent-jobs", { headers: { cookie: ownerCookie } });
+    assert.equal((await ownerJobs.json()).items.length, 1);
+    const viewerJobs = await fetch(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
+    assert.deepEqual((await viewerJobs.json()).items, []);
+
     const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
     assert.equal(noSession.status, 401);
 
