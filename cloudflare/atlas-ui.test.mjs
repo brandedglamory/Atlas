@@ -75,7 +75,9 @@ test("static dashboard headers restrict content and browser permissions", () => 
 });
 
 test("dashboard external URL validator rejects script schemes and credential-bearing URLs", () => {
-  const definition = app.match(/function safeExternalUrl\\(value\\)\\{.*?\\}/)?.[0];
+  const start = app.indexOf("function safeExternalUrl(value){");
+  const end = app.indexOf("}", start);
+  const definition = start >= 0 && end > start ? app.slice(start, end + 1) : null;
   assert.ok(definition, "safeExternalUrl helper is present");
   const safeExternalUrl = new Function(definition + "; return safeExternalUrl;")();
   assert.equal(safeExternalUrl("javascript:alert(1)"), null);
