@@ -20,3 +20,16 @@ test("ATLAS overlay migration 043 attaches the transition guard fail-closed and 
   assert.match(overlay, /conflicting transition guard trigger/);
   assert.match(overlay, /COMMENT ON TRIGGER/);
 });
+
+test("OMNIS overlay remains inactive and is not registered in ATLAS migrations", async () => {
+  const manifest = JSON.parse(await readFile(new URL("../integrations/overlays/omnis-platform/overlay-manifest.json", import.meta.url), "utf8"));
+  const runner = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
+  assert.equal(manifest.status, "inactive");
+  assert.equal(manifest.execution_enabled, false);
+  assert.equal(manifest.auto_apply, false);
+  assert.equal(manifest.automatic_deployment, false);
+  assert.equal(manifest.production_access, false);
+  assert.equal(manifest.secrets_imported, false);
+  assert.equal(manifest.overlay_migrations[0].status, "not_applied");
+  assert.doesNotMatch(runner, /043_circleci_dispatch_transition_guard/);
+});
