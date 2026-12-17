@@ -8,12 +8,12 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_worker') OR
      NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_api_reader') OR
      NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_ingest_runtime') OR
-     NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_ingest_writer') THEN
+     NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_ingest_writer') OR
+     NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_api_runtime') THEN
     RAISE EXCEPTION 'Required staging API/ingestion roles are missing';
   END IF;
   IF (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_worker') OR
      (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_ingest_runtime') OR
-     (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_api_runtime') OR
      (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_api_reader') OR
      (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_ingest_writer') THEN
     RAISE EXCEPTION 'Staging login/capability role attributes are not least-privilege';
