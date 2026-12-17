@@ -243,3 +243,41 @@ Production Railway services, production databases, production credentials, DNS a
 - No newer backup success is present. The earlier HTTP 404 attempts at 21:02–21:05 UTC remain in backup history. The daily schedule is now 02:00 UTC.
 
 The Render staging application is still on its historical PR #56 branch with auto-deploy disabled. The successful 16 December backup proves the existing staging trigger/route and secret match, but the newly merged mainline backup guard and restore code have not yet been deployed to that Render service. The independent restore drill remains open.
+
+
+---
+
+## Mainline security and dependency refresh — 2026-12-17
+
+This section records the latest reviewed repository changes. It does not change the release decision or claim that staging/production has been deployed.
+
+### Security changes merged to main
+
+- PR #155: weekly Dependabot monitoring for GitHub Actions, Bun and the mobile npm project.
+- PR #158: bounded 500-entry LRU provider cache, duplicate-fetch coalescing, a cap on in-flight provider requests, and public knowledge-graph limits/cache. Public graph responses now exclude `archive_item` nodes and their edges. All three CI jobs passed, including disposable PostgreSQL integration.
+- PR #162: agent-job and optional-model failure responses no longer expose raw internal exception text. All three CI jobs passed.
+- PR #164: registration responses no longer disclose duplicate accounts; login verifies unknown accounts against a cached dummy Argon2id hash; login throttling uses account delay plus source-IP blocking without account lockout; client IP resolution uses the socket peer by default and only trusts forwarded headers under explicit proxy configuration. The integration test now expects the generic 401 for unverified accounts. The final full CI run passed all three jobs.
+- PR #165: Dependabot ignores mobile dependency versions outside the Expo SDK 54 compatibility matrix and TypeScript major updates.
+
+### Dependency pull-request reconciliation
+
+- PRs #159, #160 and #161 were closed after each failed the Expo SDK 54 compatibility check: React 19.3.1 / React Native 0.89.0, TypeScript 7.0.2, and react-native-safe-area-context 5.11.1 respectively are outside the current SDK compatibility matrix.
+- PR #54 is the only remaining open pull request. It remains draft/quarantined: 5,200 changed files, incomplete full-file secret/license/security review, and no permission to execute imported upstream code or migrations.
+
+### Latest verified engineering evidence
+
+- CI runs #49982446824, #49982653219 and #49983441575 passed all three jobs (application/worker validation, PostgreSQL integration, and mobile validation).
+- The changes above are merged to main; no production service, production database, production credential, DNS record or traffic was changed.
+- No newer B2 backup success is claimed than the verified 2026-12-16 record described above. The next daily schedule remains 2026-12-18 02:00 UTC, subject to the existing staging configuration.
+
+### Remaining release gates are unchanged
+
+1. Confirm the Render workspace, then switch only the staging application from the historical stacked branch to reviewed main; deploy and verify health/startup against schema 7.
+2. Verify the Render/Cloudflare backup-trigger secret match without exposing either secret; observe a new successful scheduled/manual staging backup and B2 encrypted read-back.
+3. Complete an independent restore into a fresh, empty, schema-7 disposable database, compare row counts/checksums, verify sequences, and leave restore mode disabled.
+4. Complete B2 key-denial, cross-bucket and prefix-boundary tests; observe real scheduled version retention.
+5. Complete transactional email delivery and account verification with real sender credentials.
+6. Complete owner/admin provisioning, tenant onboarding and cross-tenant acceptance using the restricted runtime role.
+7. Complete South African POPIA/legal review, operator and Information Officer details, privacy/support contact, production domain/DNS/TLS, alerting/on-call, rollback rehearsal, always-on production hosting selection and independent security review.
+
+ATLAS remains pre-production. Do not flip readiness flags or route production traffic until every required gate has current evidence and owner approval.
