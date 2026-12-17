@@ -75,7 +75,7 @@ test("B2 smoke test uploads two versions, verifies AES256/read-back, then prunes
   const retentionDelete = sent.find((item) => item instanceof DeleteObjectsCommand);
   assert.equal(puts.length, 2);
   assert.equal(puts[0].input.ServerSideEncryption, "AES256");
-  assert.equal(puts[0].input.Key.startsWith("atlas/healthchecks/"), true);
+  assert.equal(puts[0].input.Key.startsWith("atlas/db/"), true);
   assert.equal(puts[1].input.Key, puts[0].input.Key);
   assert.equal(retentionDelete.input.Delete.Objects.length, 2);
   assert.deepEqual(new Set(retentionDelete.input.Delete.Objects.map((item) => item.VersionId)), new Set(["version-1", "version-2"]));
