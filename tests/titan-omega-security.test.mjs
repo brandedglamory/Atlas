@@ -7,6 +7,9 @@ const app = fs.readFileSync("apps/web/titan-omega/app.js", "utf8");
 const css = fs.readFileSync("apps/web/titan-omega/style.css", "utf8");
 const headers = fs.readFileSync("apps/web/titan-omega/_headers", "utf8");
 const readme = fs.readFileSync("apps/web/titan-omega/README.md", "utf8");
+const license = fs.readFileSync("apps/web/titan-omega/LICENSE", "utf8");
+const provenance = JSON.parse(fs.readFileSync("apps/web/titan-omega/UPSTREAM_PROVENANCE.json", "utf8"));
+const manifest = JSON.parse(fs.readFileSync("apps/web/titan-omega/candidate-manifest.json", "utf8"));
 const sanitizerSource = fs.readFileSync("apps/web/titan-omega/terminal-sanitizer.js", "utf8");
 const arithmeticSource = fs.readFileSync("apps/web/titan-omega/safe-arithmetic.js", "utf8");
 
@@ -17,6 +20,11 @@ test("TITAN is visibly disclosed as a local simulation with browser-only storage
   assert.match(readme, /localStorage/);
   assert.match(readme, /not encrypted/);
   assert.match(readme, /not synchronized/);
+  assert.match(license, /MIT License/);
+  assert.equal(provenance.license, "MIT");
+  assert.equal(provenance.original_project_repository, "Leonydis138/Titan");
+  assert.equal(manifest.license, "MIT");
+  assert.equal(manifest.deployment_enabled, false);
 });
 
 test("TITAN has no inline scripts, third-party fonts, or network API capability", () => {
