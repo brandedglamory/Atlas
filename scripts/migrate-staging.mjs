@@ -24,6 +24,9 @@ try {
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_worker");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_runtime");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_ingest_runtime");
+  await sql.unsafe("ALTER ROLE atlas_api_runtime NOINHERIT");
+  await sql.unsafe("REVOKE INSERT, UPDATE ON TABLE public.knowledge_nodes, public.knowledge_edges FROM atlas_api_runtime");
+  await sql.unsafe("REVOKE USAGE, SELECT ON SEQUENCE public.knowledge_edges_id_seq FROM atlas_api_runtime");
   await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations TO atlas_api_reader");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_worker");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_worker");
@@ -47,7 +50,7 @@ try {
   await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
 
   const roleRows = await sql.unsafe(`SELECT
-    (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
+    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_reader') AS reader_no_login,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_ingest_writer') AS ingest_no_login,
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_backup_reader') AS backup_login,
@@ -65,6 +68,12 @@ try {
       WHERE member.rolname='atlas_ingest_runtime' AND granted.rolname='atlas_ingest_writer') AS ingest_runtime_can_set_writer_role,
     has_table_privilege('atlas_api_runtime','public.users','SELECT') AS api_runtime_read_users,
     has_table_privilege('atlas_api_runtime','public.sessions','SELECT') AS api_runtime_read_sessions,
+    has_table_privilege('atlas_api_runtime','public.knowledge_nodes','SELECT') AS api_runtime_read_graph,
+    has_table_privilege('atlas_api_runtime','public.knowledge_nodes','INSERT') AS api_runtime_insert_graph,
+    has_table_privilege('atlas_api_runtime','public.knowledge_nodes','UPDATE') AS api_runtime_update_graph,
+    has_table_privilege('atlas_api_runtime','public.knowledge_edges','INSERT') AS api_runtime_insert_edges,
+    has_table_privilege('atlas_api_runtime','public.knowledge_edges','UPDATE') AS api_runtime_update_edges,
+    has_sequence_privilege('atlas_api_runtime','public.knowledge_edges_id_seq','USAGE') AS api_runtime_graph_sequence,
     has_table_privilege('atlas_worker','public.users','SELECT') AS worker_read_users,
     has_table_privilege('atlas_worker','public.sessions','SELECT') AS worker_read_sessions,
     has_table_privilege('atlas_api_reader','public.schema_migrations','SELECT') AS can_read_migration_ledger,
@@ -125,12 +134,13 @@ try {
     "api_runtime_safe", "reader_no_login", "ingest_no_login", "backup_login",
     "worker_login_noinherit", "worker_can_set_reader_role",
     "ingest_runtime_login_noinherit", "ingest_runtime_can_set_writer_role",
-    "api_runtime_read_users", "api_runtime_read_sessions",
+    "api_runtime_read_users", "api_runtime_read_sessions", "api_runtime_read_graph",
     "reader_read_audit", "ingest_insert_graph", "ingest_update_graph", "ingest_insert_source_checks", "ingest_insert_audit", "ingest_writer_sequence_usage",
     "backup_read_users", "backup_read_sessions",
     "runtime_read_audit", "runtime_insert_audit", "runtime_read_backups", "runtime_insert_backups"
   ];
   const mustBeFalse = [
+    "api_runtime_insert_graph", "api_runtime_update_graph", "api_runtime_insert_edges", "api_runtime_update_edges", "api_runtime_graph_sequence",
     "worker_read_users", "worker_read_sessions", "worker_read_graph", "worker_insert_graph", "worker_delete_graph", "worker_insert_audit", "worker_insert_source_checks", "worker_sequence_usage",
     "ingest_runtime_direct_insert", "ingest_runtime_direct_user_read", "ingest_runtime_direct_source_insert", "ingest_runtime_direct_audit_insert", "ingest_runtime_direct_sequence_usage",
     "reader_read_users", "reader_read_sessions", "reader_write_graph",
