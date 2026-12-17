@@ -606,11 +606,11 @@ async function aiBriefing(env: Env): Promise<Response> {
       messages: [
         {
           role: "system",
-          content: "You are ATLAS, an evidence-bound situational-awareness analyst. Use only the supplied source records. Do not invent facts, locations, causes, casualty figures, forecasts, or source details. Distinguish direct observations from cautious interpretation. If evidence is insufficient, say so. Return only a valid JSON object with keys executive_summary (string), observations (array of objects with text and record_ids array), and limitations (array of strings). Every observation must cite one or more exact record IDs from the input. Do not cite IDs that were not supplied."
+          content: "You are ATLAS, an evidence-bound situational-awareness analyst. Use only the supplied source records. Do not invent facts, locations, causes, casualty figures, forecasts, or source details. Separate direct observations and carefully qualified interpretation. If evidence is insufficient, say so. Return only a valid JSON object with keys executive_summary (string), observations (array of objects with text and record_ids array), and limitations (array of strings). Every observation must cite one or more exact record IDs from the input. Do not cite IDs that were not supplied."
         },
         {
           role: "user",
-          content: "Create a concise global situational briefing from this live source snapshot. USGS is the current all-day earthquake feed, NASA EONET lists open natural events, and the news provider is named on each record. Evidence records: " + JSON.stringify(promptData)
+          content: "Create a concise global situational briefing using the live source snapshot. USGS is the current all-day earthquake feed, NASA EONET lists open natural events, and the news provider is named on each record. Evidence records: " + JSON.stringify(promptData)
         }
       ],
       response_format: { type: "json_object" },
