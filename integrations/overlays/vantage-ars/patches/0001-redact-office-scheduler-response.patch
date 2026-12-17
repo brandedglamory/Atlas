@@ -1,0 +1,46 @@
+diff --git a/apps/web/vantage-ars/.github/workflows/office-scheduler.yml b/apps/web/vantage-ars/.github/workflows/office-scheduler.yml
+--- a/apps/web/vantage-ars/.github/workflows/office-scheduler.yml
++++ b/apps/web/vantage-ars/.github/workflows/office-scheduler.yml
+@@ -35,6 +35,7 @@
+           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+           ENDPOINT: https://www.vantage-ars.co.za/api/cron/floor
+         run: |
+           set -eu
++          set +x
+ 
+           if [ -z "$CRON_SECRET" ]; then
+             echo "::error::CRON_SECRET is not set. Add it in Settings → Secrets and variables → Actions, with the same value the application has for production."
+@@ -45,12 +46,14 @@
+-          code="$(curl -sS -L --max-time 300 -o response.txt -w "%{http_code}" \
++          if ! code="$(curl -s --max-time 300 -o /dev/null -w "%{http_code}" \
+             -H "Authorization: Bearer $CRON_SECRET" \
+-            "$ENDPOINT?ts=$(date +%s)")"
+-
+-          cat response.txt
++            "$ENDPOINT?ts=$(date +%s)")"; then
++            echo "::error::Scheduler request failed. Check the private operator dashboard."
++            exit 1
++          fi
+ 
+           case "$code" in
+             200)
+               echo "::notice::The office ran and healthy."
+-              echo "Office tick OK ($(date -u +%FT%TZ))" >> "$GITHUB_STEP_SUMMARY"
+-              cat response.txt >> "$GITHUB_STEP_SUMMARY"
++              echo "Scheduler check completed." >> "$GITHUB_STEP_SUMMARY"
+               ;;
+             401)
+-              echo "::error::The endpoint rejected the secret (401). The CRON_SECRET repository secret does not match the one configured on the host. Update one of them."
++              echo "::error::Scheduler authentication failed (HTTP 401). Verify the configured secret in the private host settings."
+               exit 1
+               ;;
+             404)
+-              echo "::error::Not found (404). If the body above says \"Autonomy is not on.\", set AUTONOMY=on in the production environment on the host. Otherwise the deployment is stale — redeploy main."
++              echo "::error::Scheduler endpoint not found (HTTP 404). Check the production autonomy setting and deployment state in the private operator dashboard."
+               exit 1
+               ;;
+             500)
+-              echo "::error::The run failed server-side (500). The body above is the reason — commonly the circuit breaker engaged after repeated failures. Inspect /office."
++              echo "::error::Scheduler server failure (HTTP 500). Inspect the private operator dashboard."
+               exit 1
+               ;;
