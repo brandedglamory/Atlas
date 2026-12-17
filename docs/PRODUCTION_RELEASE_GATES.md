@@ -65,3 +65,19 @@ Keep secrets only in a staging secret manager; never paste them into chat or com
 5. Verify rollback and post-deploy health before public registration.
 
 A successful CI run is not proof of production readiness. Live object storage, restore, schema-6 Worker deployment, running staging application, independent security review and legal/operator gates remain outstanding.
+
+---
+
+## Evidence update — 2026-12-17 (supersedes the earlier staging table where applicable)
+
+| Gate | Current evidence | Still required |
+|---|---|---|
+| B2 staging storage | Live upload/read-back passed; SHA-256 matched; B2 returned AES256; exact version deletion and cleanup verified. | Cross-bucket/prefix-boundary denial and version-retention drill. |
+| Encrypted restore | B2 object authenticated/decrypted and restored transactionally to isolated schema-7 Neon restore database; 3,615 rows across 15 tables verified; sequences reset. | Second independent restore and recovery-key custody/rotation review. |
+| Restore implementation | JSONB binding defect fixed with explicit `$1::text::jsonb`; regression test added and included in successful CI. One-shot restore flag is false. | Keep restore flag disabled outside deliberate disposable drills. |
+| Staging runtime | Render `atlas-staging-app` is live on Free plan in Frankfurt, auto-deploy disabled; health checks pass. | Free plan is staging-only; choose always-on production hosting before launch. |
+| Cloudflare Workers | API Worker v55, ingestion Worker v33; ingestion cron is every five minutes. Fresh successful USGS, NASA EONET and GDACS records persisted at 03:55:33 UTC on 2026-12-17. | Direct end-to-end API/UI/auth HTTP acceptance against current schema 7. |
+| Tenant isolation | Savepoint-based live probes as `atlas_api_runtime` verified user separation across watchlists, jobs, monitors, audit events, alerts, monitor checks and integration registrations; cross-user insert denied; all test rows rolled back. | Independent security review and production acceptance. |
+| CI | PR head `1e1021a966ec14ef51e662f81abc6163db0ab315` passed runs [49971774592](https://github.com/brandedglamory/Atlas/actions/runs/49971774592) and [49971779959](https://github.com/brandedglamory/Atlas/actions/runs/49971779959), all four jobs green. | Reconcile draft stacked PR with current `main`; do not force-merge. |
+
+The following remain hard production gates: independent security review; South African legal/POPIA review; registered operating entity and Information Officer; verified support/privacy contact; transactional email sender and deliverability; production domain/DNS/TLS; monitoring and alert routing; rollback rehearsal; and explicit production release approval. No production resource has been changed by the staging verification work above.
