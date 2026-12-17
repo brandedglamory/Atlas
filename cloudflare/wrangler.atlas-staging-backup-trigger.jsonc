@@ -1,12 +1,20 @@
 {
- "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
- "name": "atlas-staging-backup-trigger",
- "main": "atlas-staging-backup-trigger.mjs",
- "compatibility_date": "2026-12-16",
- "workers_dev": false,
- "vars": {
-  "ATLAS_BACKUP_TRIGGER_URL": "https://atlas-staging-app.onrender.com/internal/staging/backup"
- },
- "triggers": { "crons": ["*/5 * * * *"] },
- "observability": { "enabled": true, "logs": { "enabled": true, "head_sampling_rate": 1 } }
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "atlas-staging-backup-trigger",
+  "main": "atlas-staging-backup-trigger.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "vars": {
+    "ATLAS_BACKUP_TRIGGER_URL": "https://atlas-staging-app.onrender.com/internal/staging/backup"
+  },
+  "triggers": {
+    "crons": []
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  }
 }
