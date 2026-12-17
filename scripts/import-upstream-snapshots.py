@@ -20,7 +20,7 @@ SOURCE_ROOTS = {
     "Leonydis137/all-projects": Path(os.environ["SOURCE_137_PATH"]).resolve(),
 }
 TARGET_ROOT = ROOT / "vendor/upstream"
-IMPORTER_VERSION = 5
+IMPORTER_VERSION = 6
 SECRET_PATTERNS = (
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
     re.compile(rb"(?i)\bsk-[A-Za-z0-9_-]{24,}"),
@@ -55,8 +55,9 @@ def secret_candidate(path: Path) -> bool:
 def main() -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     policy = manifest.get("import_policy", {})
-    if policy.get("execute_imported_code") is not False or policy.get("production_access") is not False:
-        raise SystemExit("Refusing import: source execution and production access must remain disabled")
+    required_disabled = ("execute_imported_code", "install_dependencies", "automatic_deployment", "production_access", "import_secrets")
+    if any(policy.get(key) is not False for key in required_disabled):
+        raise SystemExit("Refusing import: execution, dependency installation, deployment, production access, and secret import must remain disabled")
 
     previous_report_path = TARGET_ROOT / "IMPORT_REPORT.json"
     try:
@@ -150,6 +151,7 @@ def main() -> None:
                 dest = destination / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
+                os.chmod(dest, 0o644)
                 copied += 1
 
         provenance = {
