@@ -84,9 +84,14 @@ try {
       const rows = snapshot.tables[table];
       if (rows.length === 0) { counts[table] = 0; continue; }
       phase = "table_restore:insert:" + table;
+      const serializedRows = JSON.stringify(rows);
+      const payloadType = await tx.unsafe("SELECT jsonb_typeof($1::jsonb) AS payload_type", [serializedRows]);
+      if (payloadType[0]?.payload_type !== "array") {
+        throw new Error("Serialized restore rows are not a JSON array for " + table);
+      }
       const inserted = await tx.unsafe(
         "INSERT INTO " + table + " SELECT * FROM jsonb_populate_recordset(NULL::" + table + ", $1::jsonb) RETURNING 1",
-        [JSON.stringify(rows)],
+        [serializedRows],
       );
       counts[table] = inserted.length;
       if (inserted.length !== rows.length) throw new Error("Restore insert-count mismatch: " + table);
