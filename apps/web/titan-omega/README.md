@@ -2,6 +2,10 @@
 
 TITAN Ω is a browser-local computational workspace. All observatory readings, weather, presence, analytics, terminal network commands, and operational-looking metrics are simulated or local application state. They are not live intelligence, real network measurements, or connected services.
 
+## Licence and provenance
+
+This candidate retains the upstream MIT licence and attribution. The archive snapshot is from `Leonydis138/all-projects@fdc48f091284fdd61394f3a1556511d73a31c0be`; the original project identifies `Leonydis138/Titan@20fe33b5872b70707525602a1a6a704fc031f1a0` as its source. See `LICENSE` and `UPSTREAM_PROVENANCE.json`.
+
 ## Data and privacy
 
 - Workspace state is persisted in this browser's `localStorage`.
