@@ -124,10 +124,14 @@
           <div class="source-check-list" id="ingestion-sources"><div class="empty-state">Checking persisted source-check records…</div></div>
           <div class="panel-foot" id="ingestion-updated">Source checks and run records are read from staging PostgreSQL.</div>
         </article>
-        <article class="panel">
-          <div class="panel-head"><div><div class="panel-kicker">AI INTELLIGENCE ENGINE</div><h2>Inference provider</h2></div><span class="source-pill bad">NOT CONFIGURED</span></div>
-          <div class="ai-status"><div class="ai-mark">∿</div><div><strong>No model provider is connected</strong><p>AI inference, generated summaries and automated recommendations are disabled in this staging environment. No generated intelligence is being presented as live analysis.</p></div></div>
-          <div class="panel-foot">Activation requires a configured and verified inference endpoint or model binding.</div>
+<article class="panel" id="ai-engine">
+          <div class="panel-head"><div><div class="panel-kicker">AI INTELLIGENCE ENGINE</div><h2>Evidence-based briefing</h2></div><span class="source-pill pending" id="ai-status">ON DEMAND</span></div>
+          <p class="weather-copy">Generate a concise briefing from the current USGS, NASA EONET and GDELT source records. The model is instructed to cite only supplied record IDs.</p>
+          <button id="ai-briefing-button" class="ai-briefing-button" type="button">Generate evidence-based briefing</button>
+          <div id="ai-briefing-output" class="ai-briefing-output" aria-live="polite"><span>NO BRIEFING GENERATED</span><small>Select the button to request a source-grounded briefing.</small></div>
+          <div id="ai-briefing-sources" class="ai-source-list"></div>
+          <div class="panel-foot" id="ai-briefing-meta">Cloudflare Workers AI · GLM-4.7-Flash · one-hour cache · 10,000 free neurons per day</div>
+          <p class="ai-disclaimer">AI-generated analysis can be wrong. Verify important statements against the linked original records. This is not a prediction or emergency alert.</p>
         </article>
       </section>
 
