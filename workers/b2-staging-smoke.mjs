@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { pruneExpiredObjectVersions } from "./s3-version-retention.mjs";
 
-const PREFIX = "atlas/healthchecks/";
+const PREFIX = "atlas/db/";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function requireText(value, name) {
