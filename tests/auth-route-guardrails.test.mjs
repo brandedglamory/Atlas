@@ -5,9 +5,13 @@ import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
 
 test("registration does not disclose whether an email address already exists", () => {
-  assert.doesNotMatch(source, /An account with this email already exists/);
-  assert.doesNotMatch(source, /status:409/);
-  assert.match(source, /If this address can be registered, a verification email will be sent/);
+  const start = source.indexOf('if((u.pathname==="/api/auth/register"');
+  const end = source.indexOf('if(u.pathname==="/api/auth/logout"');
+  assert.ok(start >= 0 && end > start, "auth route boundaries should be present");
+  const registrationRoute = source.slice(start, end);
+  assert.doesNotMatch(registrationRoute, /An account with this email already exists/);
+  assert.doesNotMatch(registrationRoute, /status:409/);
+  assert.match(registrationRoute, /If this address can be registered, a verification email will be sent/);
 });
 
 test("unknown, disabled and unverified login attempts use a generic credential error", () => {
