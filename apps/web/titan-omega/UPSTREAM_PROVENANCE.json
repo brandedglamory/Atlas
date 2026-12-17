@@ -1,0 +1,15 @@
+{
+  "importer_version": 6,
+  "project_id": "titan-omega",
+  "source_repository": "Leonydis138/all-projects",
+  "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+  "source_path": "apps/web/titan-omega",
+  "disposition": "static_host_candidate",
+  "archive_group": "projects",
+  "execution_enabled": false,
+  "deployment_enabled": false,
+  "secrets_imported": false,
+  "promotion_stage": "local_static_candidate_pending_licence_and_security_review",
+  "runtime_activation": false,
+  "local_storage_encrypted": false
+}

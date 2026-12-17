@@ -1,0 +1,21 @@
+{
+  "id": "titan-omega",
+  "status": "local_static_candidate_pending_licence_and_security_review",
+  "source_repository": "Leonydis138/all-projects",
+  "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+  "runtime_activation": false,
+  "public_navigation": false,
+  "deployment_enabled": false,
+  "network_access": false,
+  "account_sync": false,
+  "local_storage": true,
+  "local_storage_encrypted": false,
+  "data_classification": "local_user_workspace",
+  "data_mode": "simulated_and_local_only",
+  "open_gates": [
+    "upstream licence and SBOM review",
+    "browser regression and sanitizer tests",
+    "static-host CSP header verification",
+    "independent security review"
+  ]
+}
