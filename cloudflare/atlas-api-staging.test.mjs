@@ -15,6 +15,12 @@ describe("ATLAS free-tier staging API", () => {
     assert.match(source, /reader_role_inherit_option/);
     assert.match(source, /reader_role_set_option/);
     assert.match(source, /identity\.role_name === "atlas_api_reader"/);
+    assert.match(source, /login_can_write_graph/);
+    assert.match(source, /login_can_read_graph/);
+    assert.match(source, /login_can_read_users/);
+    assert.match(source, /pgBooleanIs\(identity\.login_can_write_graph, false\)/);
+    assert.match(source, /pgBooleanIs\(identity\.login_can_read_graph, false\)/);
+    assert.match(source, /pgBooleanIs\(identity\.login_can_read_users, false\)/);
     assert.match(source, /Number\(identity\.schema_version\) === LATEST_MIGRATION_VERSION/);
   });
 
