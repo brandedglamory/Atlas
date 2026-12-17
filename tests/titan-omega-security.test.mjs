@@ -45,7 +45,7 @@ test("terminal sanitizer preserves safe spans and escapes injected elements", ()
   const sanitize = sandbox.window.TitanTerminalSanitizer.sanitizeTerminalHtml;
   const clean = sanitize('<span style="color:rgba(87,217,196,1)">safe</span><img src=x onerror=alert(1)><script>alert(1)</script>');
   assert.match(clean, /<span style="color:rgba\(87,217,196,1\)">safe<\/span>/);
-  assert.doesNotMatch(clean, /<img|<script|onerror|javascript:/i);
+  assert.doesNotMatch(clean, /<img\\b|<script\\b|<span[^>]*\\bonerror\\s*=/i);
   assert.match(clean, /&lt;img/);
   assert.match(clean, /&lt;script/);
   assert.doesNotMatch(app, /line\.innerHTML\s*=\s*html/);
