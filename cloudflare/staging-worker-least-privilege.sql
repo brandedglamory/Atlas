@@ -17,7 +17,7 @@ BEGIN
      (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_ingest_writer') THEN
     RAISE EXCEPTION 'Staging login/capability role attributes are not least-privilege';
   END IF;
-END $;
+END $$;
 
 -- Capability roles own the only application data grants.
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_worker;
