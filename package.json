@@ -10,7 +10,7 @@
     "restore:staging": "bun workers/restore-staging-backup.mjs"
   },
   "dependencies": {
-    "postgres": "^3.4.7",
+    "postgres": "^4.3.0",
     "@aws-sdk/client-s3": "3.1189.0"
   }
 }
