@@ -457,3 +457,19 @@ describe("ATLAS free-tier staging API", () => {
   });
 
 });
+
+test("graph and ingestion status routes include every field required by the reader identity guard", async () => {
+  const source = await readFile(new URL("./atlas-api-staging.ts", import.meta.url), "utf8");
+  const graphStart = source.indexOf("async function databaseGraph");
+  const ingestionStart = source.indexOf("async function databaseIngestionStatus");
+  const graph = source.slice(graphStart, ingestionStart);
+  const ingestion = source.slice(ingestionStart, source.indexOf("async function ", ingestionStart + 20));
+  for (const query of [graph, ingestion]) {
+    assert.match(query, /login_can_write_graph/);
+    assert.match(query, /login_can_read_graph/);
+    assert.match(query, /login_can_read_users/);
+    assert.match(query, /login_can_read_sessions/);
+    assert.match(query, /login_can_write_source_checks/);
+    assert.match(query, /login_can_write_audit/);
+  }
+});
