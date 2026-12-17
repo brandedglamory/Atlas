@@ -1,0 +1,30 @@
+name: OMNIS Command candidate validation
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/omnis-command/**"
+      - "tests/omnis-command-security.test.mjs"
+      - "docs/OMNIS_COMMAND_ATLAS_CANDIDATE.md"
+      - ".github/workflows/omnis-command-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/omnis-command/**"
+      - "tests/omnis-command-security.test.mjs"
+      - "docs/OMNIS_COMMAND_ATLAS_CANDIDATE.md"
+      - ".github/workflows/omnis-command-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run origin and static security tests
+        run: node --test tests/omnis-command-security.test.mjs
