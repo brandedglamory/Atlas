@@ -1,0 +1,12 @@
+{
+  "importer_version": 5,
+  "project_id": "portfolio",
+  "source_repository": "Leonydis138/all-projects",
+  "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+  "source_path": "apps/sites/portfolio",
+  "disposition": "static_public_only_content_review",
+  "archive_group": "projects",
+  "execution_enabled": false,
+  "deployment_enabled": false,
+  "secrets_imported": false
+}

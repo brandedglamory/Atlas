@@ -1,0 +1,12 @@
+{
+  "importer_version": 5,
+  "project_id": "vantage-sentinel",
+  "source_repository": "Leonydis137/all-projects",
+  "source_commit": "a240464814c948ef19602cf78ea6f049b184e354",
+  "source_path": "apps/edge/vantage-sentinel",
+  "disposition": "blocked_production_coupling_and_public_data",
+  "archive_group": "quarantine",
+  "execution_enabled": false,
+  "deployment_enabled": false,
+  "secrets_imported": false
+}

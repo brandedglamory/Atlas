@@ -1,0 +1,12 @@
+{
+  "importer_version": 5,
+  "project_id": "uuma",
+  "source_repository": "Leonydis138/all-projects",
+  "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+  "source_path": "research/uuma",
+  "disposition": "research_only_not_production_crypto",
+  "archive_group": "quarantine",
+  "execution_enabled": false,
+  "deployment_enabled": false,
+  "secrets_imported": false
+}

@@ -1,0 +1,105 @@
+{
+  "name": "@quantum-flow/ethical-ontology",
+  "version": "15.4.0",
+  "description": "Self-constraining ethical framework with built-in governance and observer protection",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "build:dev": "tsc --sourceMap",
+    "build:prod": "tsc --declaration",
+    "build:watch": "tsc --watch",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "test:ethical": "jest --testPathPattern=ethical",
+    "lint": "eslint 'src/**/*.ts'",
+    "lint:fix": "eslint 'src/**/*.ts' --fix",
+    "format": "prettier --write 'src/**/*.ts'",
+    "start": "node dist/index.js",
+    "start:ethical": "node dist/index.js --ethical-mode=strict",
+    "dashboard": "ts-node src/start-dashboard.ts",
+    "start:dashboard": "node dist/start-dashboard.js",
+    "autonomous": "ts-node src/start-autonomous.ts",
+    "start:autonomous": "node dist/start-autonomous.js",
+    "validate": "npm run lint && npm run test",
+    "deploy": "npm run build:prod && node dist/start-dashboard.js",
+    "clean": "rm -rf dist coverage",
+    "prepare": "npm run build"
+  },
+  "keywords": [
+    "ethical-ai",
+    "self-constraining",
+    "observer-protection",
+    "reversibility",
+    "governance",
+    "typescript",
+    "framework"
+  ],
+  "author": "Juan-louw Greyling <juanlouw.greyling@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/quantum-flow/quantum-flow-os.git"
+  },
+  "bugs": {
+    "url": "https://github.com/quantum-flow/quantum-flow-os/issues"
+  },
+  "homepage": "https://github.com/quantum-flow/quantum-flow-os#readme",
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "dependencies": {
+    "eventemitter3": "^5.0.1",
+    "tslib": "^2.9.1",
+    "uuid": "^14.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.6",
+    "@types/uuid": "^9.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.73.0",
+    "@typescript-eslint/parser": "^8.60.0",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.7",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.1",
+    "ts-jest": "^29.4.15",
+    "ts-node": "^10.9.0",
+    "typescript": "~5.9.3"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/tests"
+    ],
+    "moduleNameMapper": {
+      "^uuid$": "<rootDir>/tests/uuid-mock.ts"
+    },
+    "testMatch": [
+      "**/__tests__/**/*.ts",
+      "**/?(*.)+(spec|test).ts"
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/**/*.d.ts",
+      "!src/**/index.ts"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "branches": 80,
+        "functions": 80,
+        "lines": 80,
+        "statements": 80
+      }
+    }
+  },
+  "overrides": {
+    "glob": "^14.0.2",
+    "minimatch": "^11.0.9"
+  }
+}
