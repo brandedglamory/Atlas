@@ -183,3 +183,30 @@ Do not merge the draft staging candidate or deploy it to production until the bl
 - API deployment run [49604516046](https://github.com/brandedglamory/Atlas/actions/runs/49604516046) completed successfully. Its smoke tests passed the dashboard root and `app.js`, staging `/healthz`, database identity/schema check (schema 6), knowledge-graph query, ingestion status, and live provider endpoints.
 - Live provider checks returned real records: USGS 228, NASA EONET 100, GDELT 10; Open-Meteo returned current conditions and forecast data. This resolves the earlier GDELT timeout and root 404 observed in older deployment runs.
 - `atlas-staging-ingest` is version 8 with `fetch` and `scheduled` handlers; its `*/5 * * * *` trigger remains configured. The first scheduled run on version 8 still needs to be observed in the audit table before automated ingestion can be marked verified.
+
+
+---
+
+## Evidence update — 2026-12-17 (supersedes older staging status above)
+
+### Verified live staging state
+
+- Render service `atlas-staging-app` is provisioned in Frankfurt on the Free plan, deployed from `atlas/tigris-staging-storage-2026-12-14`, with auto-deploy disabled and `/healthz` configured. It is live at https://atlas-staging-app.onrender.com. Free hosting is staging-only; it may sleep and is not approved as an always-on production runtime.
+- The one-shot B2 smoke test passed from the Render staging container: uploaded a disposable 93-byte object, read it back with matching SHA-256, confirmed `AES256` server-side encryption, deleted the exact object version and verified cleanup. `ATLAS_B2_SMOKE_TEST` was reset to `false`.
+- The one-shot encrypted restore drill passed from B2 object `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`. The object was verified, AES-256-GCM authenticated/decrypted, decompressed and validated against schema 7. The isolated Neon database `atlas_staging_restore_drill` restored **3,615 rows across 15 tables**. Row counts were verified, seven RLS-enabled tables were present, audit JSONB values were preserved, and all seven bigserial sequence targets were reset. `ATLAS_RESTORE_DRILL_ENABLED` was reset to `false`.
+- The restore exposed a Postgres.js JSONB parameter double-encoding issue. The staging restore now validates the bound JSON type and uses an explicit text-to-JSONB cast. A regression test was added.
+- The B2 smoke and restore one-shot flags are both disabled after successful runs. The subsequent Render deployment is live.
+- Cloudflare `atlas-api-staging` is deployed at Worker version 55 and `atlas-staging-ingest` at version 33. The ingestion Worker has a five-minute cron schedule. The live staging database recorded fresh successful USGS, NASA EONET and GDACS checks at 03:55:33 UTC on 2026-12-17, with the knowledge graph updated in the same run (1,578 nodes and 1,703 edges at that check).
+- Transactional RLS probes were executed as `atlas_api_runtime` against the isolated staging parent inside savepoints and rolled back. Two synthetic users could each see only their own watchlists, jobs, monitors, audit events, alerts, monitor checks and integration registrations. A cross-user insert was denied; no probe rows remain.
+- PR head `1e1021a966ec14ef51e662f81abc6163db0ab315` passed GitHub Actions runs [49971774592](https://github.com/brandedglamory/Atlas/actions/runs/49971774592) and [49971779959](https://github.com/brandedglamory/Atlas/actions/runs/49971779959), including deterministic tests, worker bundle checks, mobile validation, Synapse Android validation and PostgreSQL-backed app integration.
+
+### Remaining release blockers
+
+- The B2 smoke test verifies operations for the staging bucket and healthcheck prefix, but cross-bucket/prefix-boundary denial and a full version-retention drill remain unverified.
+- The live restore drill proves recovery from the tested encrypted B2 object; repeat restore on a second independent disposable branch and validate recovery-key custody/rotation procedures before production.
+- Verify the Cloudflare API and ingestion HTTP endpoints end-to-end against the live schema-7 staging database, including API health, UI assets, authentication boundaries and provider degradation reporting.
+- The Render Free service is staging-only and not an always-on production runtime. Select and verify an appropriate production hosting plan before public launch.
+- PR #56 remains a draft stacked on PR #55; its long-lived head branch must be reconciled with current `main` through reviewed integration. Do not force-merge the divergent branch.
+- Independent security review, South African legal/POPIA review, Information Officer and privacy/support contact, verified transactional email sender, production domain/TLS, monitoring/alert routing and rollback acceptance remain outstanding.
+
+No production resource, credential, database, deployment, DNS record or traffic was changed during these staging verifications. A successful staging restore or CI run is not production release approval.
