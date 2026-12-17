@@ -72,8 +72,8 @@ A successful CI run is not proof of production readiness. Live object storage, r
 
 | Gate | Current evidence | Still required |
 |---|---|---|
-| B2 staging storage | Live upload/read-back passed; SHA-256 matched; B2 returned AES256; exact version deletion and cleanup verified. | Cross-bucket/prefix-boundary denial and version-retention drill. |
-| Encrypted restore | B2 object authenticated/decrypted and restored transactionally to isolated schema-7 Neon restore database; 3,615 rows across 15 tables verified; sequences reset. | Second independent restore and recovery-key custody/rotation review. |
+| B2 staging storage | Live two-version upload/read-back passed; SHA-256 matched; B2 returned AES256; production retention function deleted both expired test versions via DeleteObjects and verified cleanup. | Cross-bucket/prefix-boundary denial and the real scheduled 30-day retention run on backup prefix. |
+| Encrypted restore | B2 object authenticated/decrypted and restored transactionally to isolated schema-7 Neon restore database; 3,615 rows across 15 tables verified; sequences reset. Latest backup_runs row records a successful 103,949-byte encrypted read-back. | Second independent restore and recovery-key custody/rotation review. |
 | Restore implementation | JSONB binding defect fixed with explicit `$1::text::jsonb`; regression test added and included in successful CI. One-shot restore flag is false. | Keep restore flag disabled outside deliberate disposable drills. |
 | Staging runtime | Render `atlas-staging-app` is live on Free plan in Frankfurt, auto-deploy disabled; health checks pass. | Free plan is staging-only; choose always-on production hosting before launch. |
 | Cloudflare Workers | API Worker v55, ingestion Worker v33; ingestion cron is every five minutes. Fresh successful USGS, NASA EONET and GDACS records persisted at 03:55:33 UTC on 2026-12-17. | Direct end-to-end API/UI/auth HTTP acceptance against current schema 7. |
