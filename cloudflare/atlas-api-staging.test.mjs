@@ -94,6 +94,40 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(body.items[0].coordinates.latitude, -33.9);
   });
 
+  test("provider fetches cache successful responses but bypass rate limits and server errors", async () => {
+    let cachePolicy;
+    globalThis.fetch = async (_url, init) => {
+      cachePolicy = init.cf;
+      return new Response(JSON.stringify({ features: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes"), { ATLAS_ENV: "staging" });
+    assert.equal(response.status, 200);
+    assert.equal(cachePolicy.cacheEverything, true);
+    assert.deepEqual(cachePolicy.cacheTtlByStatus, {
+      "200-299": 300,
+      "400-499": 0,
+      "500-599": 0
+    });
+  });
+
+  test("upstream HTTP 429 is not retried and remains explicitly unavailable", async () => {
+    let attempts = 0;
+    globalThis.fetch = async () => {
+      attempts += 1;
+      return new Response("rate limited", { status: 429, headers: { "content-type": "text/plain" } });
+    };
+    const response = await atlas.fetch(new Request("https://atlas.test/api/intelligence/earthquakes"), { ATLAS_ENV: "staging" });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(attempts, 1);
+    assert.equal(body.status, "unavailable");
+    assert.equal(body.reason, "upstream_http_error");
+    assert.equal(body.upstreamStatus, 429);
+  });
+
   test("transient upstream 503 is retried and recovers without fixture data", async () => {
     let attempts = 0;
     globalThis.fetch = async () => {
@@ -404,7 +438,7 @@ describe("ATLAS free-tier staging API", () => {
     assert.equal(target.searchParams.get("maxrecords"), "10");
     assert.equal(target.searchParams.get("sort"), "DateDesc");
     assert.equal(target.searchParams.get("timespan"), "6h");
-    assert.equal(requestInit.cf.cacheTtl, 300);
+    assert.deepEqual(requestInit.cf.cacheTtlByStatus, { "200-299": 300, "400-499": 0, "500-599": 0 });
     assert.equal(requestInit.cf.cacheEverything, true);
   });
 

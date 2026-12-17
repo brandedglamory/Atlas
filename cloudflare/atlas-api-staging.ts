@@ -34,12 +34,20 @@ async function getJson(url: string, source: string): Promise<any> {
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const requestedOrigin = new URL(url).origin;
-      const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
+      const init: RequestInit & { cf?: { cacheEverything: boolean; cacheTtlByStatus: Record<string, number> } } = {
         headers: { "user-agent": "ATLAS-Global-Intelligence/1.0", accept: "application/json" },
         redirect: "error",
         signal: AbortSignal.timeout(timeoutMs)
       };
-      if (isGdelt) init.cf = { cacheTtl: 300, cacheEverything: true };
+      // Cache only successful public provider responses; never cache throttling or failures.
+      init.cf = {
+        cacheEverything: true,
+        cacheTtlByStatus: {
+          "200-299": 300,
+          "400-499": 0,
+          "500-599": 0
+        }
+      };
       const response = await fetch(url, init);
       // Provider URLs are fixed constants. Allow canonical same-origin redirects only.
       if (new URL(response.url || url).origin !== requestedOrigin) {
