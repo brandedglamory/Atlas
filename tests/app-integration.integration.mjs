@@ -174,15 +174,48 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       });
       assert.deepEqual(ownerRows.map(row => row.id), [ownerWatchlistId]);
 
+      const ownerChildRows = await rlsSql.begin(async tx => {
+        await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
+        const alert = await tx.unsafe(
+          "INSERT INTO watchlist_alerts(watchlist_id,source_ref,title) VALUES($1,'ci-rls-alert','Owner-only alert') RETURNING id",
+          [ownerWatchlistId]
+        );
+        const monitor = await tx.unsafe(
+          "INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'Owner-only monitor','https://example.test/health') RETURNING id",
+          [ownerUserId]
+        );
+        const check = await tx.unsafe(
+          "INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,true,'CI fixture') RETURNING id",
+          [monitor[0].id]
+        );
+        return { alertId: alert[0].id, monitorId: monitor[0].id, checkId: check[0].id };
+      });
+      assert.ok(ownerChildRows.alertId);
+      assert.ok(ownerChildRows.monitorId);
+      assert.ok(ownerChildRows.checkId);
+
       const viewerRows = await rlsSql.begin(async tx => {
         await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [viewerUserId, "viewer"]);
-        return tx.unsafe("SELECT id FROM watchlists ORDER BY id");
+        const watchlists = await tx.unsafe("SELECT id FROM watchlists ORDER BY id");
+        const alerts = await tx.unsafe("SELECT id FROM watchlist_alerts WHERE watchlist_id=$1", [ownerWatchlistId]);
+        const monitors = await tx.unsafe("SELECT id FROM endpoint_monitors WHERE id=$1", [ownerChildRows.monitorId]);
+        const checks = await tx.unsafe("SELECT id FROM endpoint_monitor_checks WHERE monitor_id=$1", [ownerChildRows.monitorId]);
+        return { watchlists, alerts, monitors, checks };
       });
-      assert.equal(viewerRows.length, 0);
+      assert.equal(viewerRows.watchlists.length, 0);
+      assert.equal(viewerRows.alerts.length, 0);
+      assert.equal(viewerRows.monitors.length, 0);
+      assert.equal(viewerRows.checks.length, 0);
 
       // max:1 forces reuse of the same connection; SET LOCAL must have reset.
       const afterViewerTransaction = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
+      const afterViewerAlerts = await rlsSql.unsafe("SELECT id FROM watchlist_alerts WHERE watchlist_id=$1", [ownerWatchlistId]);
+      const afterViewerMonitors = await rlsSql.unsafe("SELECT id FROM endpoint_monitors WHERE id=$1", [ownerChildRows.monitorId]);
+      const afterViewerChecks = await rlsSql.unsafe("SELECT id FROM endpoint_monitor_checks WHERE monitor_id=$1", [ownerChildRows.monitorId]);
       assert.equal(afterViewerTransaction.length, 0);
+      assert.equal(afterViewerAlerts.length, 0);
+      assert.equal(afterViewerMonitors.length, 0);
+      assert.equal(afterViewerChecks.length, 0);
 
       await assert.rejects(
         rlsSql.begin(async tx => {
