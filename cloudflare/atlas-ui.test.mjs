@@ -52,7 +52,7 @@ test("dashboard labels and maps GDACS natural-event fallback records", () => {
   assert.match(app, /eventProvider=data\.events\?\.provider\|\|"NASA EONET"/);
   assert.match(app, /item\.coordinates&&Number\.isFinite/);
   assert.match(app, /provider==="GDACS"/);
-  assert.match(app, /link\.href=e\.url/);
+  assert.match(app, /safeExternalUrl\(e\.url\)/);
 });
 
 test("dashboard marks old ingestion records stale instead of showing false availability", () => {
