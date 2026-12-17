@@ -1,0 +1,74 @@
+# Production OMNIS API: PostgreSQL on Neon, OpenRouter inference, HTTPS via Caddy.
+# Run from this directory:
+#   docker compose -f docker-compose.production.yml config
+#   docker compose -f docker-compose.production.yml up -d --build
+services:
+  omnis:
+    build:
+      context: ..
+      dockerfile: platform/Dockerfile
+    env_file:
+      - .env.production
+    environment:
+      OMNIS_DATABASE_URL: ${OMNIS_DATABASE_URL:?Set OMNIS_DATABASE_URL to the omnis_app DSN}
+      OMNIS_API_KEY_PEPPER: ${OMNIS_API_KEY_PEPPER:?Set a 32+ character API pepper}
+      OMNIS_API_TOKEN: ${OMNIS_API_TOKEN:?Set a strong legacy API token}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?Set OPENROUTER_API_KEY in the secret environment}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openrouter/free}
+      OPENROUTER_TIMEOUT_SECONDS: ${OPENROUTER_TIMEOUT_SECONDS:-120}
+      OMNIS_EVIDENCE_DB: /data/evidence.sqlite3
+    expose:
+      - "8080"
+    volumes:
+      - omnis-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    networks:
+      - app-private
+
+  caddy:
+    image: caddy:2
+    environment:
+      OMNIS_DOMAIN: ${OMNIS_DOMAIN:?Set OMNIS_DOMAIN to a DNS name pointing to this host}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL for certificate registration}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    depends_on:
+      omnis:
+        condition: service_healthy
+    networks:
+      - app-private
+
+volumes:
+  omnis-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  app-private:
+    driver: bridge
