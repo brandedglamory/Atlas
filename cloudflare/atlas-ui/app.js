@@ -101,8 +101,9 @@ $("ai-briefing-button").addEventListener("click",async()=>{
     for(const item of data.observations||[]){const row=addText(output,"div","","ai-observation");addText(row,"p",item.text);addText(row,"small","Evidence records: "+(item.recordIds||[]).join(", "))}
     const used=new Set((data.observations||[]).flatMap(item=>item.recordIds||[]));
     for(const source of (data.sources||[]).filter(item=>used.has(item.id))){
-      const link=addText(sources,"a",(source.provider||"Source")+" · "+(source.title||source.id));
-      if(source.url){link.href=source.url;link.target="_blank";link.rel="noopener noreferrer"}
+      const href=safeExternalUrl(source.url);
+      if(href){const link=addText(sources,"a",(source.provider||"Source")+" · "+(source.title||source.id));link.href=href;link.target="_blank";link.rel="noopener noreferrer"}
+      else addText(sources,"span",(source.provider||"Source")+" · "+(source.title||source.id))
     }
     if(Array.isArray(data.limitations)&&data.limitations.length){const caveat=addText(output,"div","","ai-limitations");addText(caveat,"strong","Limitations");for(const item of data.limitations)addText(caveat,"small",item)}
     setText("ai-briefing-meta","Model "+data.model+" · generated "+fmtTime(data.generatedAt)+" · "+(data.cached?"cached":"fresh")+" · providers: "+(data.providers||[]).map(p=>p.provider+":"+p.status).join(", "));
