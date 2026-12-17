@@ -1,0 +1,51 @@
+name: OmniGPT Web candidate validation
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/omnigpt-web/**"
+      - "tests/omnigpt-integration-contract.test.mjs"
+      - "docs/OMNIGPT_WEB_ATLAS_CANDIDATE.md"
+      - ".github/workflows/omnigpt-web-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/omnigpt-web/**"
+      - "tests/omnigpt-integration-contract.test.mjs"
+      - "docs/OMNIGPT_WEB_ATLAS_CANDIDATE.md"
+      - ".github/workflows/omnigpt-web-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Detect candidate files
+        id: candidate
+        run: |
+          if [ -f apps/web/omnigpt-web/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run OmniGPT origin and credential contract tests
+        if: steps.candidate.outputs.present == 'true'
+        run: node --test tests/omnigpt-integration-contract.test.mjs
+      - name: Install locked dependencies without lifecycle scripts
+        if: steps.candidate.outputs.present == 'true'
+        working-directory: apps/web/omnigpt-web
+        run: npm ci --ignore-scripts
+      - name: Audit locked dependencies
+        if: steps.candidate.outputs.present == 'true'
+        working-directory: apps/web/omnigpt-web
+        run: npm audit --audit-level=low
+      - name: Build static client
+        if: steps.candidate.outputs.present == 'true'
+        working-directory: apps/web/omnigpt-web
+        run: npm run build
