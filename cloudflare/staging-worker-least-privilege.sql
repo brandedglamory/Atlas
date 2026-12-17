@@ -22,6 +22,10 @@ REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_ingest_runtim
 ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
   REVOKE ALL ON TABLES FROM atlas_worker;
 ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
+  REVOKE ALL ON TABLES FROM atlas_api_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
+  REVOKE ALL ON SEQUENCES FROM atlas_api_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM atlas_worker;
 ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public
   REVOKE ALL ON TABLES FROM atlas_ingest_runtime;
@@ -51,10 +55,6 @@ GRANT USAGE, SELECT ON SEQUENCE
 TO atlas_ingest_writer;
 
 -- The API login can assume only the reader capability; the ingestion login can assume only the writer capability.
-ALTER ROLE atlas_api_reader NOLOGIN;
-ALTER ROLE atlas_ingest_writer NOLOGIN;
-ALTER ROLE atlas_worker NOINHERIT;
-ALTER ROLE atlas_ingest_runtime NOINHERIT;
 GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE;
 GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE;
 
