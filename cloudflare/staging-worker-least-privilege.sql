@@ -63,6 +63,10 @@ GRANT USAGE, SELECT ON SEQUENCE
   audit_events_id_seq, knowledge_edges_id_seq, source_checks_id_seq
 TO atlas_ingest_writer;
 
+-- The Render application can read the global graph but cannot write ingestion-owned graph records.
+REVOKE INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges FROM atlas_api_runtime;
+REVOKE USAGE, SELECT ON SEQUENCE knowledge_edges_id_seq FROM atlas_api_runtime;
+
 -- The API login can assume only the reader capability; the ingestion login can assume only the writer capability.
 GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE;
 GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE;
