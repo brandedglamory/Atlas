@@ -81,3 +81,8 @@ A successful CI run is not proof of production readiness. Live object storage, r
 | CI | PR head `1e1021a966ec14ef51e662f81abc6163db0ab315` passed runs [49971774592](https://github.com/brandedglamory/Atlas/actions/runs/49971774592) and [49971779959](https://github.com/brandedglamory/Atlas/actions/runs/49971779959), all four jobs green. | Reconcile draft stacked PR with current `main`; do not force-merge. |
 
 The following remain hard production gates: independent security review; South African legal/POPIA review; registered operating entity and Information Officer; verified support/privacy contact; transactional email sender and deliverability; production domain/DNS/TLS; monitoring and alert routing; rollback rehearsal; and explicit production release approval. No production resource has been changed by the staging verification work above.
+## Email and domain status — 2026-12-17
+
+- Render staging variable inventory includes `ATLAS_PUBLIC_URL` but lacks `ATLAS_EMAIL_API_KEY`, `RESEND_API_KEY` and `ATLAS_EMAIL_FROM`; no live transactional email verification is possible yet.
+- No custom ATLAS production domain is attached. DNS, TLS, sender-domain verification and deliverability remain hard release gates.
+- CI run [49972578486](https://github.com/brandedglamory/Atlas/actions/runs/49972578486) passed all four validation jobs after the live B2 retention smoke test was added.
