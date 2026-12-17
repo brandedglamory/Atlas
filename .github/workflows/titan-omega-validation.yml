@@ -1,0 +1,35 @@
+name: TITAN Omega candidate validation
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/titan-omega/**"
+      - "tests/titan-omega-security.test.mjs"
+      - "docs/TITAN_OMEGA_ATLAS_CANDIDATE.md"
+      - ".github/workflows/titan-omega-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/titan-omega/**"
+      - "tests/titan-omega-security.test.mjs"
+      - "docs/TITAN_OMEGA_ATLAS_CANDIDATE.md"
+      - ".github/workflows/titan-omega-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run sanitizer and arithmetic regression tests
+        run: node --test tests/titan-omega-security.test.mjs
+      - name: Parse extracted JavaScript assets
+        run: |
+          node --check apps/web/titan-omega/terminal-sanitizer.js
+          node --check apps/web/titan-omega/safe-arithmetic.js
+          node --check apps/web/titan-omega/app.js

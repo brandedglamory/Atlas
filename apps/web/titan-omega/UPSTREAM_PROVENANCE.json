@@ -1,0 +1,19 @@
+{
+  "importer_version": 6,
+  "project_id": "titan-omega",
+  "source_repository": "Leonydis138/all-projects",
+  "source_commit": "fdc48f091284fdd61394f3a1556511d73a31c0be",
+  "source_path": "apps/web/titan-omega",
+  "disposition": "static_host_candidate",
+  "archive_group": "projects",
+  "execution_enabled": false,
+  "deployment_enabled": false,
+  "secrets_imported": false,
+  "promotion_stage": "local_static_candidate_pending_security_review",
+  "runtime_activation": false,
+  "local_storage_encrypted": false,
+  "original_project_repository": "Leonydis138/Titan",
+  "original_project_commit": "20fe33b5872b70707525602a1a6a704fc031f1a0",
+  "original_project_path": "artifacts/titan-omega/index.html",
+  "license": "MIT"
+}

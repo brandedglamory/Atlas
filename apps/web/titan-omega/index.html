@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<!-- Created by Juan louw Greyling (juanlouw.greyling@gmail.com) -->
+<!-- FIXED: CodeEditorApp reference error, added Fullscreen button -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Browser-local computational workspace. Simulated data only; no live feeds, account sync, or remote services.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#080B12">
+    <title>TITAN Ω — Local Simulation Workspace</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='none' stroke='%23C9A468' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%2357D9C4' stroke-width='3'/%3E%3Ccircle cx='50' cy='50' r='6' fill='%23E8C888'/%3E%3C/svg%3E">
+    
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+    <div id="titan-root">
+
+        <!-- ============================================================
+        BOOT SCREEN
+        ============================================================ -->
+        <div id="boot-screen" class="boot-screen">
+            <div class="boot-emblem">
+                <svg viewBox="0 0 150 150">
+                    <g class="boot-ring r1"><circle cx="75" cy="75" r="66" fill="none" stroke="var(--brass-dim)" stroke-width="1.5" stroke-dasharray="2 6" /></g>
+                    <g class="boot-ring r2"><circle cx="75" cy="75" r="50" fill="none" stroke="var(--brass)" stroke-width="1.5" /></g>
+                    <g class="boot-ring r3"><circle cx="75" cy="75" r="34" fill="none" stroke="var(--cyan)" stroke-width="1" stroke-dasharray="1 5" /></g>
+                    <circle class="boot-core" cx="75" cy="75" r="6" fill="var(--brass-bright)" style="color:var(--brass-bright)" />
+                </svg>
+            </div>
+            <div class="boot-wordmark">TITAN <span>Ω</span></div>
+            <div class="boot-tagline">Local Simulation · No Live Data or Services</div>
+            <div class="boot-progress"><div class="boot-progress-fill" id="boot-progress-fill"></div></div>
+            <div class="boot-status" id="boot-status">Initializing…</div>
+            <div class="boot-error" id="boot-error"></div>
+        </div>
+
+        <!-- ============================================================
+        DESKTOP
+        ============================================================ -->
+        <div id="desktop" class="desktop">
+            <canvas id="wallpaper-canvas" class="wallpaper-canvas"></canvas>
+            <div id="desktop-icons" class="desktop-icons"></div>
+        </div>
+
+        <!-- ============================================================
+        TOPBAR
+        ============================================================ -->
+        <header id="topbar" class="topbar">
+            <div class="topbar-section" id="topbar-left">
+                <button class="tb-btn tb-logo" id="titan-menu-btn">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>
+                    <span>TITAN Ω</span>
+                </button>
+                <div class="tb-dropdown glass-solid" id="titan-menu-dropdown"></div>
+            </div>
+            <div class="topbar-section" id="topbar-center">
+                <span class="tb-clock font-mono" id="topbar-clock">--:--:--</span>
+                <span class="titan-local-badge" role="status" aria-label="Local browser simulation. No live data or services.">LOCAL SIMULATION · BROWSER ONLY</span>
+            </div>
+            <div class="topbar-section" id="topbar-right"></div>
+        </header>
+
+        <!-- ============================================================
+        WINDOW LAYER
+        ============================================================ -->
+        <div id="window-layer" class="window-layer"></div>
+        <div class="snap-preview" id="snap-preview"></div>
+
+        <!-- ============================================================
+        WINDOW OVERVIEW
+        ============================================================ -->
+        <div class="window-overview-overlay" id="window-overview">
+            <div class="window-overview-panel glass-solid" id="window-overview-panel"></div>
+        </div>
+
+        <!-- ============================================================
+        DOCK
+        ============================================================ -->
+        <nav class="dock glass-solid" id="dock">
+            <div class="dock-inner" id="dock-inner"></div>
+        </nav>
+
+        <!-- ============================================================
+        COMMAND PALETTE
+        ============================================================ -->
+        <div class="command-palette-overlay" id="command-palette">
+            <div class="command-palette-panel glass-solid" id="command-palette-panel">
+                <div class="cp-input-row">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input id="cp-input" placeholder="Search apps, commands, nodes…" autocomplete="off" spellcheck="false" />
+                    <span class="kbd-tag">ESC</span>
+                </div>
+                <div class="cp-results" id="cp-results"></div>
+                <div class="cp-footer">
+                    <span><span class="kbd-tag">↑↓</span> Navigate</span>
+                    <span><span class="kbd-tag">↵</span> Select</span>
+                    <span><span class="kbd-tag">Ctrl K</span> Toggle</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================
+        CONTEXT MENU / NOTIFICATIONS / TOOLTIP
+        ============================================================ -->
+        <div id="context-menu-root"></div>
+        <div class="notification-stack" id="notification-stack"></div>
+        <div class="global-tooltip glass-solid" id="global-tooltip"></div>
+
+    </div>
+    
+    <script src="./terminal-sanitizer.js" defer></script>
+    <script src="./safe-arithmetic.js" defer></script>
+    <script src="./app.js" defer></script>
+</body>
+</html>
