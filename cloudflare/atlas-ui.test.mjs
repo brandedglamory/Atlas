@@ -73,3 +73,14 @@ test("static dashboard headers restrict content and browser permissions", () => 
   assert.match(headers, /X-Frame-Options: DENY/);
   assert.match(headers, /X-Robots-Tag: noindex, nofollow/);
 });
+
+test("dashboard external URL validator rejects script schemes and credential-bearing URLs", () => {
+  const definition = app.match(/function safeExternalUrl\\(value\\)\\{.*?\\}/)?.[0];
+  assert.ok(definition, "safeExternalUrl helper is present");
+  const safeExternalUrl = new Function(definition + "; return safeExternalUrl;")();
+  assert.equal(safeExternalUrl("javascript:alert(1)"), null);
+  assert.equal(safeExternalUrl("data:text/html,<script>alert(1)</script>"), null);
+  assert.equal(safeExternalUrl("https://user:pass@example.com/article"), null);
+  assert.equal(safeExternalUrl("https://example.com/article"), "https://example.com/article");
+  assert.equal(safeExternalUrl("http://example.com/article"), "http://example.com/article");
+});
