@@ -72,3 +72,6 @@ The dedicated ingestion runtime is active. Cloudflare deployed `atlas-staging-in
 The `atlas_worker` API login now has no direct table or sequence privileges and assumes only `atlas_api_reader`. The `atlas_ingest_runtime` login has no direct table or sequence privileges and assumes only `atlas_ingest_writer`. The Render application and backup reader remain on their separate database identities.
 
 The API Worker was updated to version `1f877432-6630-4681-af55-b7748da9eebc`; live health, graph, ingestion-status and intelligence endpoints returned HTTP 200 after all reader-identity projections were aligned. This rollout is staging-only; production remains untouched.
+## Render runtime graph write boundary — 2026-12-17
+
+The Render application login `atlas_api_runtime` is now `NOINHERIT`, can read the global graph, but cannot insert/update graph nodes or edges and cannot use the graph edge sequence. Its account/tenant CRUD, audit append and backup-run privileges remain intact. A live read-only check as this role confirmed the graph is readable (1,578 nodes / 1,703 edges) while graph insert/update are false. All global graph mutations are now reserved for `atlas_ingest_writer`.
