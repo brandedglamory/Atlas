@@ -2,9 +2,10 @@
 
 This branch combines the ATLAS source recovered read-only from Railway with review-only hardening and test changes. It is **not** the source currently running in production and is not approved for deployment.
 
-A separate **pre-production staging dashboard** is now deployed on Cloudflare Workers with an isolated Neon PostgreSQL database. It is not production and must not be used for operational reliance.
+A separate **pre-production staging stack** is deployed across Cloudflare Workers, an isolated Neon PostgreSQL database, and a Render staging application. It is not production and must not be used for operational reliance.
 
-- **Staging UI:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/
+- **Staging API/dashboard:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/
+- **Render staging application:** https://atlas-staging-app.onrender.com
 - **API health:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/health
 - **Ingestion status:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/system/ingestion
 - **Knowledge graph:** https://atlas-api-staging.brandedglamory-atlas.workers.dev/api/knowledge/graph
@@ -12,7 +13,7 @@ A separate **pre-production staging dashboard** is now deployed on Cloudflare Wo
 - **Isolation Worker health:** https://atlas-staging.brandedglamory-atlas.workers.dev/healthz
 - **Authenticated database-isolation evidence:** [successful GitHub Actions run](https://github.com/brandedglamory/Atlas/actions/runs/49604769539)
 
-The Cloudflare Workers deployment is separate from the recovered Railway application. No production Railway service, production database, production credential, or DNS cutover was changed.
+The Cloudflare Workers and Render application are isolated staging deployments, separate from the recovered Railway production application. No production Railway service, production database, production credential, or DNS cutover was changed.
 
 ## Runtime and reproducible install
 
@@ -45,11 +46,11 @@ Optional:
 
 The application uses an advisory-lock-protected, transactional migration runner. Migration versions 1–5 cover the baseline schema, monitoring telemetry, email verification, retention indexes, and agent-job leases. The runner records applied versions in `schema_migrations`.\n\nFor isolated staging, apply schema changes through the manual GitHub Actions migration workflow using the dedicated `atlas_owner` migration credential. The application runtime must use the restricted `atlas_worker` credential with `ATLAS_RUN_MIGRATIONS=false`; startup then verifies that the migration ledger is current and fails closed if it is not. The migration workflow grants only the table/sequence DML privileges required by the application and sets matching default privileges for future objects. Never give the runtime role schema CREATE or migration-owner credentials.
 
-The integration workflow verifies a clean PostgreSQL 16 installation and checks the recorded migration versions. Do not connect this branch to a production database until a separate staging environment, restorable backup, migration review, and deployment plan are approved.
+The integration workflow verifies a clean PostgreSQL 16 installation and checks the recorded migration versions. The isolated staging database has reached schema version 7, including tenant RLS migration 0007. Do not connect this branch to a production database until a separate staging environment, independently restorable backup, migration review, and deployment plan are approved.
 
 ## Monitoring worker
 
-`workers/atlas-monitor-worker.ts` validates USGS GeoJSON and NASA EONET responses before writing intelligence records. It records provider checks and distinguishes an empty valid feed from unavailable, malformed, or rejected responses. User-configured HTTPS endpoint checks use DNS-pinned connections, strict address filtering, hostname TLS verification, no redirects, and a response-size limit.
+`workers/atlas-monitor-worker.ts` validates live USGS GeoJSON, NASA EONET, and GDACS disaster-feed responses before writing intelligence records. It records provider checks and distinguishes an empty valid feed from unavailable, malformed, or rejected responses. User-configured HTTPS endpoint checks use DNS-pinned connections, strict address filtering, hostname TLS verification, no redirects, and a response-size limit.
 
 The CI integration job runs the worker against local deterministic fixtures and a disposable database. It verifies both successful ingestion and degraded reporting after an HTTP 503. These fixtures are test-only and are not production intelligence.
 
@@ -67,7 +68,8 @@ The launch-readiness endpoint deliberately keeps incomplete controls blocked. Do
 
 ## Production safety
 
-- No production deployment, merge, database migration, DNS change, Cloudflare resource creation, or traffic switch has been performed by this review.
+- Isolated staging Cloudflare Workers, Hyperdrive bindings, Neon PostgreSQL and the Render staging application have been deployed and verified.
+- No production deployment, production database migration, DNS change, production credential change, or traffic switch has been performed.
 - Railway's current inline Bun Function image and start-command packaging still need to be reproduced in isolated staging.
 - The current staged Railway source patch is not approved to commit; inspect and replace it only after a verified release artifact exists.
 - Do not commit API keys, passwords, tokens, production database URLs, or backup credentials.
