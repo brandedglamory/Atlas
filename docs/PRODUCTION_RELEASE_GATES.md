@@ -76,7 +76,7 @@ A successful CI run is not proof of production readiness. Live object storage, r
 | Encrypted restore | B2 object authenticated/decrypted and restored transactionally to isolated schema-7 Neon restore database; 3,615 rows across 15 tables verified; sequences reset. Latest backup_runs row records a successful 103,949-byte encrypted read-back. | Second independent restore and recovery-key custody/rotation review. |
 | Restore implementation | JSONB binding defect fixed with explicit `$1::text::jsonb`; regression test added and included in successful CI. One-shot restore flag is false. | Keep restore flag disabled outside deliberate disposable drills. |
 | Staging runtime | Render `atlas-staging-app` is live on Free plan in Frankfurt, auto-deploy disabled; health checks pass. | Free plan is staging-only; choose always-on production hosting before launch. |
-| Cloudflare Workers | API Worker v55, ingestion Worker v33; ingestion cron is every five minutes. Fresh successful USGS, NASA EONET and GDACS records persisted at 03:55:33 UTC on 2026-12-17. | Direct end-to-end API/UI/auth HTTP acceptance against current schema 7. |
+| Cloudflare Workers | API Worker v1f877432, ingestion Worker v89390ff8; five-minute cron. The 04:20:30 UTC run committed USGS (201), GDACS (14) and NASA EONET (100) accepted records and graph updates. Health, graph, ingestion-status, weather and natural-events endpoints return HTTP 200. | UI asset delivery, Render auth/email verification and full provider-degradation acceptance. |
 | Tenant isolation | Savepoint-based live probes as `atlas_api_runtime` verified user separation across watchlists, jobs, monitors, audit events, alerts, monitor checks and integration registrations; cross-user insert denied; all test rows rolled back. | Independent security review and production acceptance. |
 | CI | PR head `1e1021a966ec14ef51e662f81abc6163db0ab315` passed runs [49971774592](https://github.com/brandedglamory/Atlas/actions/runs/49971774592) and [49971779959](https://github.com/brandedglamory/Atlas/actions/runs/49971779959), all four jobs green. | Reconcile draft stacked PR with current `main`; do not force-merge. |
 
@@ -86,3 +86,12 @@ The following remain hard production gates: independent security review; South A
 - Render staging variable inventory includes `ATLAS_PUBLIC_URL` but lacks `ATLAS_EMAIL_API_KEY`, `RESEND_API_KEY` and `ATLAS_EMAIL_FROM`; no live transactional email verification is possible yet.
 - No custom ATLAS production domain is attached. DNS, TLS, sender-domain verification and deliverability remain hard release gates.
 - CI run [49972578486](https://github.com/brandedglamory/Atlas/actions/runs/49972578486) passed all four validation jobs after the live B2 retention smoke test was added.
+## Database identity separation — 2026-12-17
+
+| Runtime | Verified boundary | Status |
+|---|---|---|
+| API Worker | `atlas_worker` login has no direct table/sequence grants; assumes only `atlas_api_reader` (`NOLOGIN`, read-only). | Verified live; API health/graph/ingestion endpoints HTTP 200. |
+| Ingestion Worker | `atlas_ingest_runtime` login has no direct grants; assumes only `atlas_ingest_writer` (`NOLOGIN`, limited graph upsert + source/audit append). | Verified live by successful scheduled run and completion audit event. |
+| Render application | `atlas_api_runtime` is `NOINHERIT`, can read the global graph but cannot insert/update graph nodes/edges or use the graph sequence; user/tenant, audit and backup-run operations remain. | Verified live by SQL privilege check and read-only graph query. |
+
+Production still requires an independent security review, South African POPIA/legal review, verified transactional email and sender domain, production domain/DNS/TLS, always-on hosting, second independent restore, recovery-key custody/rotation, actual scheduled 30-day retention on the backup prefix, cross-bucket/prefix-boundary denial, monitoring/alert routing and rollback rehearsal.
