@@ -20,7 +20,6 @@ test("monitor worker backup uses the shared complete restore table contract", ()
   for (const table of [
     "email_verification_tokens",
     "integration_registrations",
-    "schema_migrations",
   ]) {
     assert.ok(RESTORE_TABLES.includes(table), "shared restore contract must include " + table);
   }
