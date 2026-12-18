@@ -60,6 +60,27 @@ test("mobile API client enforces the staging-only read contract", async () => {
 
 
 
+test("mobile API client forwards request cancellation to fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  const controller = new AbortController();
+  let receivedSignal;
+
+  globalThis.fetch = async (_input, init = {}) => {
+    receivedSignal = init.signal;
+    return new Response(JSON.stringify({ status: "ok" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  try {
+    await apiGet("/api/system/health", controller.signal);
+    expect(receivedSignal).toBe(controller.signal);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("knowledge graph path is approved and retains its bounded query", async () => {
   const originalFetch = globalThis.fetch;
   let requested = "";
