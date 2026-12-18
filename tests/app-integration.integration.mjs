@@ -87,6 +87,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.match(homepageHtml, /USGS CONNECTED/);
     assert.doesNotMatch(homepageHtml, /PUBLIC SOURCES CONNECTED/,
       "a successful USGS request must not imply every public source is available");
+    assert.match(homepageHtml, /NEWS SOURCE · /);
+    assert.match(homepageHtml, /GDELT Project \/ Google News RSS fallback/);
 
     const openApiResponse = await fetch(base + "/api/openapi.json");
     assert.equal(openApiResponse.status, 200);
