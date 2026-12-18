@@ -10,6 +10,7 @@ import { RESTORE_TABLES } from "./restore-safety.mjs";
 if(!Bun.env.DATABASE_URL){console.error("DATABASE_URL is required; refusing to run the monitor worker.");process.exit(1)}
 const atlasEnv=Bun.env.ATLAS_ENV;
 const expectedDatabase=Bun.env.ATLAS_DATABASE_NAME;
+if(atlasEnv==="production"&&Bun.env.ATLAS_TEST_MODE==="true"){console.error("ATLAS_TEST_MODE is forbidden in production.");process.exit(1)}
 if(Bun.env.ATLAS_TEST_MODE!=="true"&&(!["staging","production"].includes(atlasEnv)||!expectedDatabase)){console.error("ATLAS_ENV and ATLAS_DATABASE_NAME must be explicitly configured.");process.exit(1)}
 if(Bun.env.ATLAS_TEST_MODE!=="true"&&((atlasEnv==="staging"&&expectedDatabase!=="atlas_staging")||(atlasEnv==="production"&&expectedDatabase==="atlas_staging"))){console.error("ATLAS_ENV does not match the configured database name.");process.exit(1)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
