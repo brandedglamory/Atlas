@@ -65,7 +65,7 @@ test("B2 smoke test uploads two versions, verifies AES256/read-back, then prunes
     throw new Error("Unexpected command");
   };
 
-  const result = await runB2SmokeTest({ env, sdk, now: Date.parse("2026-12-17T04:00:00.000Z") });
+  const result = await runB2SmokeTest({ env, sdk, now: Date.now() });
   assert.equal(result.status, "passed");
   assert.equal(result.encryption, "AES256");
   assert.equal(result.retention.listedVersions, 2);
