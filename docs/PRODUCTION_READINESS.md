@@ -435,6 +435,7 @@ This section is the newest evidence snapshot and supersedes older statements abo
 - Render `atlas-staging-app` is live on old branch `atlas/tigris-staging-storage-2026-12-14`, commit `82f6203f5a5e0420b61154940b0d5a568e666754`, with auto-deploy disabled. The latest GitHub main changes have not been deployed to this Render staging service.
 - Railway `ATLAS` production currently contains the running production app, monitor, command interface, restore-drill service and Postgres. The separate Railway `ATLAS-staging` project has an empty staging environment. No Railway production service or database was modified.
 - The browser command UI currently uses a Leaflet 2D map. A true 3D globe is not implemented; do not describe it as available.
+- The unified import registry contains 27 catalogued projects plus one supplemental component. Every catalogued entry and the supplemental component has `execution_enabled: false` and `publicly_exposed: false`; registry policy also disables upstream execution, automatic deployment, production access and secret import. This verifies quarantine metadata, not a completed security review of every upstream project.
 
 ### Immediate staging-only work
 
