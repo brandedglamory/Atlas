@@ -8,6 +8,11 @@ const worker = await readFile(new URL("./atlas-monitor-worker.ts", import.meta.u
 test("monitor worker backup requires client-side AES-256-GCM and an encryption key", () => {
   assert.match(worker, /ATLAS_BACKUP_ENCRYPTION_KEY/);
   assert.match(worker, /BACKUP_DATABASE_URL/);
+  assert.match(worker, /ATLAS_ENV/);
+  assert.match(worker, /ATLAS_DATABASE_NAME/);
+  assert.match(worker, /DATABASE_URL does not match ATLAS_DATABASE_NAME/);
+  assert.match(worker, /BACKUP_DATABASE_URL does not match ATLAS_DATABASE_NAME/);
+  assert.match(worker, /ATLAS_ENV does not match the configured database name/);
   assert.match(worker, /backupSql\.begin/);
   assert.match(worker, /atlas_backup_reader/);
   assert.match(worker, /rolsuper/);
