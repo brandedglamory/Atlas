@@ -134,10 +134,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const readinessResponse = await fetch(base + "/api/admin/launch-readiness", {
       headers: { cookie: ownerCookie }
     });
-    assert.equal(readinessResponse.status, 200);
+    assert.equal(readinessResponse.status, 200, "Launch-readiness failed: " + await readinessResponse.clone().text() + "\nATLAS test-mode server logs:\n" + appLogs);
     const readiness = await readinessResponse.json();
     assert.equal(readiness.readyForProduction, false);
     assert.equal(readiness.operations.lastBackupAt, null);
+    assert.equal(readiness.operations.lastBackupStatus, null);
+    assert.equal(readiness.operations.knowledgeGraphNodes, 0);
 
     const registrationPayload = {
       service_id: "omnis-platform",
@@ -250,6 +252,23 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
 
     const viewerAuditBeforePromotion = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
     assert.equal(viewerAuditBeforePromotion.status, 403);
+
+    const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
+    assert.equal(noSession.status, 401);
+
+    const viewerIngest = await fetch(base + "/api/knowledge/archive-ingest", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
+      body: JSON.stringify({ items: [{ identifier: "viewer-forbidden" }] })
+    });
+    assert.equal(viewerIngest.status, 403);
+
+    const crossOriginWrite = await fetch(base + "/api/knowledge/archive-ingest", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: "https://attacker.example" },
+      body: JSON.stringify({ items: [{ identifier: "cross-origin-forbidden" }] })
+    });
+    assert.equal(crossOriginWrite.status, 403);
 
     const promoteReviewer = await fetch(base + "/api/admin/users/" + viewerUserId + "/role", {
       method: "PATCH",
@@ -389,23 +408,6 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal((await ownerJobs.json()).items.length, 1);
     const viewerJobs = await fetch(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
     assert.deepEqual((await viewerJobs.json()).items, []);
-
-    const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
-    assert.equal(noSession.status, 401);
-
-    const viewerIngest = await fetch(base + "/api/knowledge/archive-ingest", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
-      body: JSON.stringify({ items: [{ identifier: "viewer-forbidden" }] })
-    });
-    assert.equal(viewerIngest.status, 403);
-
-    const crossOriginWrite = await fetch(base + "/api/knowledge/archive-ingest", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: ownerCookie, origin: "https://attacker.example" },
-      body: JSON.stringify({ items: [{ identifier: "cross-origin-forbidden" }] })
-    });
-    assert.equal(crossOriginWrite.status, 403);
 
     const invalidJson = await fetch(base + "/api/knowledge/archive-ingest", {
       method: "POST",
