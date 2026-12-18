@@ -17,6 +17,9 @@ on:
       - ".github/workflows/runtime-image-validation.yml"
   pull_request:
     paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "render.yaml"
       - "Dockerfile.jarvis"
       - "Dockerfile.monitor-worker"
       - "jarvis/**"
