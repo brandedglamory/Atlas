@@ -81,6 +81,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   try {
     await waitForApp();
 
+    const homepageResponse = await fetch(base + "/");
+    assert.equal(homepageResponse.status, 200);
+    const homepageHtml = await homepageResponse.text();
+    assert.match(homepageHtml, /USGS CONNECTED/);
+    assert.doesNotMatch(homepageHtml, /PUBLIC SOURCES CONNECTED/,
+      "a successful USGS request must not imply every public source is available");
+
     const openApiResponse = await fetch(base + "/api/openapi.json");
     assert.equal(openApiResponse.status, 200);
     const openApi = await openApiResponse.json();
