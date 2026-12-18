@@ -39,7 +39,7 @@ The active pre-production path is **Cloudflare Workers + Neon**, not the empty R
 - The staging dashboard is public and read-only; production authentication, admin access policy, MFA and authorization review remain open.
 - One encrypted Backblaze B2 backup/read-back and one disposable schema-7 restore drill are verified for staging. Automated backup scheduling is currently paused; a fresh backup, schedule reactivation, retention and alerting verification remain open.
 - No independent security review/penetration test, alerting/on-call process, or disaster-recovery exercise is complete.
-- The requested 3D globe/visualization layer is not implemented; current map/graph presentation is 2D.
+- Historical assessment (superseded 2026-12-18): the earlier deployment was considered 2D-only. The deployed production commit now includes the interactive 3D Earth Observatory globe; see the dated verification below.
 - South African legal and POPIA review, operator/Information Officer details, CIPC status, privacy/terms/support contacts and cross-border processing review remain open.
 - Native mobile authentication/device builds and accessibility review remain open.
 - Production Railway services and production data remain untouched. No production release is approved.
@@ -219,7 +219,7 @@ This section supersedes older staging observations above where they conflict. It
 6. Configure alert routing, an on-call owner, incident response and disaster-recovery procedures; test them.
 7. Complete production authentication, MFA and admin authorization review, verified email sender and account recovery tests.
 8. Complete South African legal/POPIA and cross-border processing review, operator/Information Officer details, CIPC status, privacy/terms/support contacts.
-9. Complete domain/TLS, accessibility, native mobile authentication/device builds and the requested 3D globe/visualization layer.
+9. Complete domain/TLS, accessibility and native mobile authentication/device builds. The 3D Earth Observatory globe is implemented in the deployed production commit; verify its CDN fallback and live-source freshness.
 10. Attach current live provider freshness evidence and a reviewed, restorable production release plan before any production cutover.
 
 Production remains isolated and is not approved for deployment.
@@ -418,7 +418,7 @@ This dated snapshot supersedes older staging statements above where they conflic
 - Configure and test a verified Resend sender and real email-verification delivery.
 - Supply the registered operator identity/address, privacy/support contact and Information Officer; obtain South African POPIA and cross-border processing review.
 - Complete independent security review/penetration testing, production authentication/MFA/access-policy review, alert routing/on-call ownership, accessibility and mobile-device verification.
-- Implement the requested 3D globe/visualization layer; current presentation remains 2D.
+- The 3D globe is implemented in the deployed production commit; verify the external CDN fallback and live USGS source freshness.
 - No production release or cutover is approved.
 
 
@@ -434,7 +434,7 @@ This section is the newest evidence snapshot and supersedes older statements abo
 - The latest successful encrypted B2 backup remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc` (103,949 bytes). No newer successful backup ledger row exists.
 - Render `atlas-staging-app` is live on old branch `atlas/tigris-staging-storage-2026-12-14`, commit `82f6203f5a5e0420b61154940b0d5a568e666754`, with auto-deploy disabled. The latest GitHub main changes have not been deployed to this Render staging service.
 - Railway `ATLAS` production currently contains the running production app, monitor, command interface, restore-drill service and Postgres. The separate Railway `ATLAS-staging` project has an empty staging environment. No Railway production service or database was modified.
-- The browser command UI currently uses a Leaflet 2D map. A true 3D globe is not implemented; do not describe it as available.
+- Historical assessment (superseded 2026-12-18): the earlier browser deployment was assessed as 2D-only. The successful production deployment now serves the interactive 3D globe described in the dated correction below.
 - The unified import registry contains 27 catalogued projects plus one supplemental component. Every catalogued entry and the supplemental component has `execution_enabled: false` and `publicly_exposed: false`; registry policy also disables upstream execution, automatic deployment, production access and secret import. This verifies quarantine metadata, not a completed security review of every upstream project.
 - The latest persisted ingestion at 2026-12-18 01:00:34 UTC recorded USGS 224 accepted and GDACS 20 accepted, while NASA EONET returned HTTP 429. The ingestion continues with attributable GDACS data; NASA is marked unavailable rather than replaced with synthetic records. The persisted graph contains 2,479 nodes and 2,683 edges.
 
@@ -459,3 +459,15 @@ Read-only Railway inspection found two live production services whose executable
 The inline monitor worker's backup path applies gzip and S3 server-side AES256 only. It has no client-side AES-256-GCM key binding or client-side encryption code, and its snapshot table list omits `email_verification_tokens`, `integration_registrations` and `schema_migrations`. It also executes repeated `CREATE TABLE/INDEX IF NOT EXISTS` DDL every five-minute run; production PostgreSQL query statistics and Railway logs confirm recurring DDL and PostgreSQL `42P07` NOTICE messages.
 
 This is a production release blocker. Keep both existing services running while a repository-backed replacement is built, validated against isolated staging, and proven to preserve ingestion, watchlists, monitors, agent jobs, complete backup/restore and client-side encryption. Do not replace, disable or redeploy these production services before a verified cutover and rollback plan. No production resources were changed during this audit.
+
+
+## Correction — 3D Earth Observatory verified in production — 2026-12-18
+
+The earlier snapshot's statement that the current visualization was 2D is superseded by direct source/deployment verification. Railway production service `atlas-command-centre` has a successful deployment (`6d65a653-0bd1-4e86-b66e-140fb8b0b949`) from commit `816dff7cd85efda0512216edbd578bc24e07d0d7` (2026-12-14). That deployed commit's root route returns `finalHtmlWithArchive`, built from the active enhanced HTML chain that includes:
+
+- An interactive `globe.gl@2.46.2` 3D Earth Observatory globe, with drag/zoom/auto-rotation and real USGS earthquake coordinates fetched from `/api/earthquakes`.
+- Source timestamp and plotted-point count in the UI; no substitute/demo points are shown if the library or data is unavailable.
+- A five-minute refresh interval for the USGS points.
+- An Open-Meteo current conditions and seven-day weather panel with editable coordinates. Cape Town coordinates are labeled as editable defaults, not detected user location.
+
+The 3D globe is therefore not an outstanding implementation blocker. Remaining verification is operational: confirm the external `unpkg.com` globe library/texture availability and keep the live USGS source timestamp/fallback truthful.
