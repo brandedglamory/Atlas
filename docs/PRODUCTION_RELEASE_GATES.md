@@ -391,5 +391,6 @@ Newest evidence snapshot; supersedes older entries where they conflict.
 - Render staging is still deployed from the older `atlas/tigris-staging-storage-2026-12-14` branch/commit `82f6203f5a5e0420b61154940b0d5a568e666754`. Auto-deploy is disabled, and main has not yet been deployed there.
 - Railway production services are live and untouched. The separate Railway staging environment has no services.
 - The current web map is 2D Leaflet; 3D globe visualization remains a development item.
+- The latest persisted ingestion at 2026-12-18 01:00:34 UTC recorded USGS 224 accepted and GDACS 20 accepted; NASA EONET returned HTTP 429 and is explicitly marked unavailable. The persisted graph contained 2,479 nodes and 2,683 edges at that check. No synthetic records were introduced.
 
 No production deployment, data migration, DNS change, role/ACL change or traffic cutover was performed during this verification.
