@@ -1,0 +1,41 @@
+name: ATLAS runtime image validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile.jarvis"
+      - "Dockerfile.monitor-worker"
+      - "jarvis/**"
+      - "workers/**"
+      - "src/request-body.mjs"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/runtime-image-validation.yml"
+  pull_request:
+    paths:
+      - "Dockerfile.jarvis"
+      - "Dockerfile.monitor-worker"
+      - "jarvis/**"
+      - "workers/**"
+      - "src/request-body.mjs"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/runtime-image-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-runtime-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out validated source
+        uses: actions/checkout@v7
+
+      - name: Build J.A.R.V.I.S. runtime image
+        run: docker build --file Dockerfile.jarvis --tag atlas-jarvis:ci .
+
+      - name: Build monitor-worker runtime image
+        run: docker build --file Dockerfile.monitor-worker --tag atlas-monitor-worker:ci .
