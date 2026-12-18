@@ -430,3 +430,14 @@ Do not deploy current main directly to production. First deploy a pinned main co
 The monitor-worker Docker image is build-validated, not runtime-approved. Issue [#236](https://github.com/brandedglamory/Atlas/issues/236) is a high-severity blocker: the current worker uses `DATABASE_URL` for cross-tenant reads, writes and retention deletes, but the existing least-privilege role contract has no dedicated monitor capability role. It does not currently issue `SET ROLE` or verify a constrained runtime identity. Do not deploy this image with `atlas_owner`, `atlas_api_runtime`, `atlas_worker` or `atlas_ingest_runtime`.
 
 The intended design is a no-login `atlas_monitor_writer` capability role and a `atlas_monitor_runtime` login with SET-only membership, a narrowly scoped table/sequence grant set, explicit RLS system-worker policies, and a separate read-only `atlas_backup_reader` connection. The worker must require `ATLAS_MONITOR_DATABASE_URL` and verify `session_user=atlas_monitor_runtime` and `current_user=atlas_monitor_writer` before work begins. Provisioning and validation on staging `atlas_staging` must precede deployment.
+
+
+## Render staging sync plan prepared — 2026-12-18
+
+- Main now contains the isolated API Dockerfile, Docker ignore rules that exclude quarantined upstream source from the runtime image, and the free Render Blueprint.
+- Current main commit at this snapshot: 38db8ae70156761185370e696f59936a56aaf028.
+- Render Blueprint exs-dci8t3ss728c738319eg has a pending adopt plan exe-dci8t7avcj2c73cdba50 for the existing atlas-staging-app. It proposes only: branch main; health check /api/system/health; clear the stale static publish path; add ATLAS_DATABASE_NAME=atlas_staging.
+- The plan adopts the existing free service, creates no additional service, requires no manual secret values, and leaves auto-sync disabled. It has NOT been approved or applied; no staging deployment has occurred.
+- The plan requires explicit user approval before applying: https://dashboard.render.com/blueprint/exs-dci8t3ss728c738319eg/sync/exe-dci8t7avcj2c73cdba50
+- Production Railway remains on commit 816dff7cd85efda0512216edbd578bc24e07d0d7; no production deployment or traffic change has been made.
+- The backup-trigger schedule remains paused after a scheduled HTTP 401; the Render/Cloudflare secret parity issue remains unresolved. The monitor-worker image is build-validated only and blocked by issue #236 until its dedicated least-privilege role and RLS scope are implemented.
