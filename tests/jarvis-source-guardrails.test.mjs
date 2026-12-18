@@ -23,3 +23,14 @@ test("J.A.R.V.I.S. intelligence endpoint has an operator-scoped request limit", 
   assert.match(source, /intelligenceRate\(operator\.id\|\|operator\.email/);
   assert.match(source, /status:429/);
 });
+
+test("J.A.R.V.I.S. generates a fresh CSP nonce for each request", () => {
+  assert.match(source, /function createCsp\(nonce\)/);
+  assert.match(source, /function renderPage\(nonce\)/);
+  assert.match(source, /new Response\(renderPage\(nonce\)/);
+  assert.match(source, /frame-ancestors 'none'/);
+  assert.match(source, /object-src 'none'/);
+  const serveIndex = source.indexOf("Bun.serve(");
+  const nonceIndex = source.indexOf('const nonce=crypto.randomUUID().replaceAll("-","")', serveIndex);
+  assert.ok(serveIndex >= 0 && nonceIndex > serveIndex, "CSP nonce must be created inside the request handler, not at process startup");
+});
