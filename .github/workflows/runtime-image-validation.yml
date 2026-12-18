@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "render.yaml"
       - "Dockerfile.jarvis"
       - "Dockerfile.monitor-worker"
       - "jarvis/**"
@@ -14,6 +17,9 @@ on:
       - ".github/workflows/runtime-image-validation.yml"
   pull_request:
     paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "render.yaml"
       - "Dockerfile.jarvis"
       - "Dockerfile.monitor-worker"
       - "jarvis/**"
@@ -33,6 +39,9 @@ jobs:
     steps:
       - name: Check out validated source
         uses: actions/checkout@v7
+
+      - name: Build ATLAS API runtime image
+        run: docker build --file Dockerfile --tag atlas-api:ci .
 
       - name: Build J.A.R.V.I.S. runtime image
         run: docker build --file Dockerfile.jarvis --tag atlas-jarvis:ci .
