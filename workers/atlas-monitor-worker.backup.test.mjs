@@ -40,6 +40,7 @@ test("monitor worker backup read-back is bounded and verifies metadata and encry
   assert.match(worker, /readBoundedObjectBody\(/);
   assert.match(worker, /MAX_BACKUP_OBJECT_BYTES/);
   assert.match(worker, /pruneExpiredObjectVersions\(/);
+  assert.match(worker, /if\(backupResult\.status===\"failed\"\)process\.exitCode=1/);
   assert.doesNotMatch(worker, /transformToByteArray/);
   assert.match(worker, /ServerSideEncryption:"AES256"/);
 });
