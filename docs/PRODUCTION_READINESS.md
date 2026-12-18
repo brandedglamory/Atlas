@@ -37,7 +37,7 @@ The active pre-production path is **Cloudflare Workers + Neon**, not the empty R
 
 - No active custom domain/Cloudflare zone is configured; the staging UI is workers.dev only.
 - The staging dashboard is public and read-only; production authentication, admin access policy, MFA and authorization review remain open.
-- Automated backups and a current restore drill for the Neon staging database are not verified. Backblaze B2/R2 storage must not be treated as production-ready until upload, integrity, retention and restore tests pass.
+- One encrypted Backblaze B2 backup/read-back and one disposable schema-7 restore drill are verified for staging. Automated backup scheduling is currently paused; a fresh backup, schedule reactivation, retention and alerting verification remain open.
 - No independent security review/penetration test, alerting/on-call process, or disaster-recovery exercise is complete.
 - The requested 3D globe/visualization layer is not implemented; current map/graph presentation is 2D.
 - South African legal and POPIA review, operator/Information Officer details, CIPC status, privacy/terms/support contacts and cross-border processing review remain open.
@@ -398,3 +398,25 @@ This audit supersedes earlier staging statements only where the facts below are 
 4. Prove tenant RLS with at least two real test users and negative cross-tenant assertions; keep all tests synthetic and confined to staging.
 5. Complete a production-specific infrastructure inventory; the connected Neon inventory currently contains only the staging project.
 6. Complete alert routing/on-call, email sender/domain verification, custom domain/TLS, independent security testing, South African POPIA/legal/operator requirements and mobile device/accessibility testing.
+
+
+## Current staging verification — 2026-12-18
+
+This dated snapshot supersedes older staging statements above where they conflict. Historical entries below are retained as an audit trail.
+
+- Main branch is at `7b2978466d8e16b2fc5b4d384edb2e7b2fb4f17c`. PRs #219 (launch-readiness empty-table handling), #220 (relative OpenAPI server URL), and #221 (source-specific dashboard status) are merged. PR #221 validation passed; the main-branch post-merge workflow was still running when this snapshot was recorded.
+- The isolated Neon staging database `atlas_staging` is schema version 7. The latest persisted provider check at 00:40:30 UTC reported USGS 225 accepted, NASA EONET 100 accepted, and GDACS 20 accepted; all three source checks were successful. The live graph contained 2,475 nodes and 2,679 edges.
+- The independent restore drill is complete on the separate Neon branch `ATLAS staging restore drill 2026-12-15`, database `atlas_staging_restore_drill`. It has schema version 7 and 3,615 restored application rows: 185 audit events, 546 source checks, 1,385 knowledge nodes, 1,489 knowledge edges, and 10 backup records. User/session tables are empty. This verifies the disposable staging restore only, not production disaster recovery.
+- The latest successful encrypted B2 backup remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes, with client-side AES-256-GCM and encrypted read-back verification. No newer successful backup row exists.
+- The Cloudflare `atlas-staging-backup-trigger` schedule is currently empty. A temporary five-minute schedule test did not produce a new successful backup row and was reverted. The Cloudflare secret binding and Render variable names exist, but their write-only values have not been independently compared in this audit; do not reactivate the schedule until synchronization and a controlled backup are verified.
+- Render staging app `atlas-staging-app` remains on branch `atlas/tigris-staging-storage-2026-12-14`, deployed commit `82f6203f5a5e0420b61154940b0d5a568e666754`. Main-branch changes have not been deployed to that staging service. Production Railway services, databases, credentials, DNS and traffic remain untouched.
+
+### Remaining release blockers
+
+- Verify secret synchronization without exposing values, complete a controlled fresh encrypted backup/read-back, restore the daily schedule only after success, and verify the next scheduled run.
+- Complete B2 retention, prefix/cross-bucket denial and alerting tests; define RPO/RTO and recovery-key custody.
+- Configure and test a verified Resend sender and real email-verification delivery.
+- Supply the registered operator identity/address, privacy/support contact and Information Officer; obtain South African POPIA and cross-border processing review.
+- Complete independent security review/penetration testing, production authentication/MFA/access-policy review, alert routing/on-call ownership, accessibility and mobile-device verification.
+- Implement the requested 3D globe/visualization layer; current presentation remains 2D.
+- No production release or cutover is approved.

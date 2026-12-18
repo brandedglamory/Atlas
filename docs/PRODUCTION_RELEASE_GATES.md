@@ -353,3 +353,26 @@ This section records the completed archive/candidate promotion work and supersed
 7. **Production environment:** the connected Neon organization still exposes only the staging project. Reconcile Render's historical staging branch before any deployment; establish production-specific infrastructure, custom domain/TLS, email sender verification, alerting/on-call, rollback rehearsal, independent security review, and South African POPIA/legal/operator requirements.
 
 ATLAS remains pre-production. No production traffic, production credentials, imported backend service, autonomous agent, or upstream migration is enabled by this refresh.
+
+
+## Current verified staging status — 2026-12-18
+
+This section supersedes older staging statements above where they conflict; earlier entries are retained as historical audit records.
+
+- Main branch: `7b2978466d8e16b2fc5b4d384edb2e7b2fb4f17c`. PRs #219, #220 and #221 are merged. Their PR validation passed; post-merge main CI for #221 was still running at the time of this audit.
+- Neon staging parent `atlas_staging`: schema version 7. Latest persisted checks at 00:40:30 UTC: USGS 225 accepted, NASA EONET 100 accepted, GDACS 20 accepted; all three successful. Current graph: 2,475 nodes and 2,679 edges.
+- Disposable restore evidence: branch `ATLAS staging restore drill 2026-12-15`, database `atlas_staging_restore_drill`, schema version 7. Verified application row counts: audit_events 185, source_checks 546, knowledge_nodes 1,385, knowledge_edges 1,489, backup_runs 10; total 3,615 application rows. User and session tables are empty. This closes the isolated staging restore drill only.
+- Latest successful B2 backup remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes, client-side AES-256-GCM and encrypted read-back verified. No newer successful backup row exists.
+- Cloudflare `atlas-staging-backup-trigger` currently has an empty cron schedule. A temporary five-minute schedule test produced no new successful backup row and was reverted. The Render and Cloudflare secret binding names exist, but write-only values were not independently compared in this audit. Keep the schedule paused until parity and a controlled fresh backup are verified.
+- Render `atlas-staging-app` remains on `atlas/tigris-staging-storage-2026-12-14`, deployed commit `82f6203f5a5e0420b61154940b0d5a568e666754`. Main-branch fixes have not been deployed to that staging service. Production Railway services, databases, credentials, DNS and traffic remain untouched.
+
+### Immediate remaining gates
+
+1. Verify the backup trigger secret match without exposing either value; perform a controlled fresh backup and encrypted read-back before restoring the daily schedule.
+2. Verify the next scheduled backup, retention, prefix/cross-bucket denial, alerting, RPO/RTO and recovery-key custody.
+3. Configure and test real Resend verification email delivery with a verified sender.
+4. Complete operator identity, Information Officer, South African POPIA/cross-border processing and legal review.
+5. Complete independent security/penetration testing, production auth/MFA/access review, alert routing/on-call, accessibility and mobile-device verification.
+6. Implement the requested 3D globe; the current visualization remains 2D.
+
+ATLAS remains pre-production. No production deploy, migration, DNS change or traffic cutover is approved.
