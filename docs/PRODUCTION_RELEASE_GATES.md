@@ -408,3 +408,18 @@ Keep these production services running until versioned replacements have been te
 ## Correction — 3D Earth Observatory gate closed — 2026-12-18
 
 The 3D globe is already present in the successful production Railway deployment `6d65a653-0bd1-4e86-b66e-140fb8b0b949`, commit `816dff7cd85efda0512216edbd578bc24e07d0d7`. The deployed root route serves the enhanced HTML containing `globe.gl@2.46.2`, real USGS points from `/api/earthquakes`, visible source timestamp/count, and an Open-Meteo current/seven-day forecast panel. The previous 2D-only blocker is closed. Continue checking the external globe CDN fallback and live source freshness; do not fabricate points when data is unavailable.
+
+
+## Current deployment synchronization gate — 2026-12-18 01:25 UTC
+
+Issue [#232](https://github.com/brandedglamory/Atlas/issues/232) tracks the remaining release blocker: current main is not deployed to the isolated staging runtime.
+
+- Current main after PRs #230 and #231: `4a52e5502dd522f351cad3340bbc8e1c0d0d259c`.
+- Production Railway `atlas-command-centre`: deployment `6d65a653-0bd1-4e86-b66e-140fb8b0b949`, commit `816dff7cd85efda0512216edbd578bc24e07d0d7`, successful, created 2026-12-14 15:59 UTC.
+- Render `atlas-staging-app`: live deployment `dep-dci86bmgekts73furic0`, commit `82f6203f5a5e0420b61154940b0d5a568e666754`, branch `atlas/tigris-staging-storage-2026-12-14`, created 2026-12-18 00:49 UTC.
+
+The production and staging runtimes therefore do not validate the current main commit. The production commit does include the 3D Earth Observatory globe and Open-Meteo panel (see the 2026-12-18 correction above), but it predates the latest merged API, mobile, backup and J.A.R.V.I.S. hardening.
+
+Main now contains repository-backed Dockerfiles for J.A.R.V.I.S. and the monitor worker, explicit staging/production origin and database identity guards, encrypted backup/read-back, and CI image builds. Those artifacts have passed CI but are not deployed. The current production Railway J.A.R.V.I.S. and monitor worker remain inline programs; the Render staging app remains on its separate 2026-12-14 branch.
+
+Do not deploy current main directly to production. First deploy a pinned main commit to a separate staging runtime using only Neon `atlas_staging`, staging B2 credentials, `ATLAS_ENV=staging`, `ATLAS_DATABASE_NAME=atlas_staging`, the explicit staging `ATLAS_ORIGIN`, and the read-only `atlas_backup_reader` connection. Run full app/mobile/provider/backup/restore tests and retain rollback artifacts. Production services, databases, credentials, DNS and traffic remain untouched until staging passes and a separate cutover is explicitly approved.
