@@ -55,3 +55,20 @@ services:
         sync: false
       - key: ATLAS_PUBLIC_URL
         sync: false
+
+  - type: web
+    name: atlas-staging-jarvis
+    runtime: docker
+    plan: free
+    region: frankfurt
+    repo: https://github.com/brandedglamory/Atlas
+    branch: main
+    dockerfilePath: ./Dockerfile.jarvis
+    dockerContext: .
+    autoDeploy: false
+    healthCheckPath: /healthz
+    envVars:
+      - key: ATLAS_ENV
+        value: staging
+      - key: ATLAS_ORIGIN
+        value: https://atlas-api-staging.brandedglamory-atlas.workers.dev
