@@ -420,3 +420,26 @@ This dated snapshot supersedes older staging statements above where they conflic
 - Complete independent security review/penetration testing, production authentication/MFA/access-policy review, alert routing/on-call ownership, accessibility and mobile-device verification.
 - Implement the requested 3D globe/visualization layer; current presentation remains 2D.
 - No production release or cutover is approved.
+
+
+## Live verification update — 2026-12-18 00:58 UTC
+
+This section is the newest evidence snapshot and supersedes older statements above where they conflict. Earlier entries remain as historical audit records.
+
+- GitHub main is at `6a89bca686d51f5005c447de2788f53db072fa49`; the latest main-commit validation checks `app-integration`, `ingestion-validation` and `mobile-validation` all passed.
+- Neon isolated staging database `atlas_staging` still has all seven expected tenant RLS tables enabled and all nine expected policies. The live database contains zero users, watchlists and sessions; live two-user acceptance is still unproven.
+- A fresh catalog inspection confirms `atlas_api_runtime` has a **direct** `USAGE` and `SELECT` ACL on `public.knowledge_edges_id_seq` (`rU`). This is not inherited access. The current migration script contains a revoke and assertion, but the live ACL has not converged; the reviewed staging migration workflow still needs to be run and read back.
+- `atlas_owner` remains a member of Neon-managed `neon_superuser`. No role attributes, membership or ACLs were changed in this audit.
+- The backup-trigger schedule is empty. Cloudflare telemetry identified HTTP 401 from the temporary scheduled trigger test. Both services have an `ATLAS_BACKUP_TRIGGER_SECRET` binding, but the values are write-only and parity is not proven. Keep the trigger paused until a controlled authorized invocation succeeds.
+- The latest successful encrypted B2 backup remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc` (103,949 bytes). No newer successful backup ledger row exists.
+- Render `atlas-staging-app` is live on old branch `atlas/tigris-staging-storage-2026-12-14`, commit `82f6203f5a5e0420b61154940b0d5a568e666754`, with auto-deploy disabled. The latest GitHub main changes have not been deployed to this Render staging service.
+- Railway `ATLAS` production currently contains the running production app, monitor, command interface, restore-drill service and Postgres. The separate Railway `ATLAS-staging` project has an empty staging environment. No Railway production service or database was modified.
+- The browser command UI currently uses a Leaflet 2D map. A true 3D globe is not implemented; do not describe it as available.
+
+### Immediate staging-only work
+
+1. Run the reviewed manual staging migration workflow against the guarded `atlas_owner` / `atlas_staging` target, then verify both `knowledge_edges_id_seq` privileges are false.
+2. Safely synchronize the Cloudflare and Render backup-trigger secrets without exposing either value; perform one controlled staging backup and encrypted read-back; only then restore daily cron.
+3. Deploy the validated main commit to an isolated staging service and run post-deploy smoke checks before considering any production rollout.
+4. Seed two controlled test identities only through an approved staging fixture flow and complete live cross-user acceptance.
+5. Keep production untouched; complete the remaining legal, security, operational and 3D visualization gates before any release.
