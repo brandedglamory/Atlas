@@ -81,6 +81,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   try {
     await waitForApp();
 
+    const openApiResponse = await fetch(base + "/api/openapi.json");
+    assert.equal(openApiResponse.status, 200);
+    const openApi = await openApiResponse.json();
+    assert.equal(openApi.servers[0].url, new URL(base).origin,
+      "OpenAPI server must follow the current deployment origin, never a hard-coded production host");
+
     const register = await post("/api/auth/register", {
       email: "owner@example.test",
       password: "StrongPassword123!",
