@@ -11,6 +11,7 @@ if(!Bun.env.DATABASE_URL){console.error("DATABASE_URL is required; refusing to r
 const atlasEnv=Bun.env.ATLAS_ENV;
 const expectedDatabase=Bun.env.ATLAS_DATABASE_NAME;
 if(Bun.env.ATLAS_TEST_MODE!=="true"&&(!["staging","production"].includes(atlasEnv)||!expectedDatabase)){console.error("ATLAS_ENV and ATLAS_DATABASE_NAME must be explicitly configured.");process.exit(1)}
+if(Bun.env.ATLAS_TEST_MODE!=="true"&&((atlasEnv==="staging"&&expectedDatabase!=="atlas_staging")||(atlasEnv==="production"&&expectedDatabase==="atlas_staging"))){console.error("ATLAS_ENV does not match the configured database name.");process.exit(1)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
 if(Bun.env.ATLAS_TEST_MODE!=="true"){
