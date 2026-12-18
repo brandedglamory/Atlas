@@ -1,0 +1,57 @@
+services:
+  - type: web
+    name: atlas-staging-app
+    runtime: docker
+    plan: free
+    region: frankfurt
+    repo: https://github.com/brandedglamory/Atlas
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: false
+    healthCheckPath: /api/system/health
+    envVars:
+      - key: ATLAS_ENV
+        value: staging
+      - key: ATLAS_RUN_MIGRATIONS
+        value: "false"
+      - key: ATLAS_DATABASE_NAME
+        value: atlas_staging
+      - key: ATLAS_B2_SMOKE_TEST
+        value: "false"
+      - key: ATLAS_RESTORE_DRILL_ENABLED
+        value: "false"
+      - key: ATLAS_RESTORE_TESTED
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: BACKUP_DATABASE_URL
+        sync: false
+      - key: ATLAS_BACKUP_ENCRYPTION_KEY
+        sync: false
+      - key: ATLAS_BACKUP_TRIGGER_SECRET
+        sync: false
+      - key: ATLAS_BOOTSTRAP_SECRET
+        sync: false
+      - key: ATLAS_RESTORE_ALLOWED_HOST
+        sync: false
+      - key: ATLAS_RESTORE_CONFIRM
+        sync: false
+      - key: ATLAS_RESTORE_DATABASE_URL
+        sync: false
+      - key: ATLAS_RESTORE_OBJECT_KEY
+        sync: false
+      - key: ATLAS_RESTORE_TRIGGER_SECRET
+        sync: false
+      - key: S3_ENDPOINT
+        value: https://s3.us-east-005.backblazeb2.com
+      - key: S3_BUCKET
+        value: atlas-staging-objects
+      - key: S3_REGION
+        value: us-east-005
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: ATLAS_PUBLIC_URL
+        sync: false
