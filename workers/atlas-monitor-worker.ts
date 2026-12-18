@@ -163,5 +163,6 @@ await sql.unsafe("DELETE FROM source_checks WHERE id IN (SELECT id FROM source_c
 const sourceChecks={usgs:{ok:usgsCheck.ok,httpStatus:usgsCheck.statusCode,latencyMs:usgsCheck.latencyMs,accepted:usgsCheck.accepted,rejected:usgsCheck.rejected,error:usgsCheck.error},nasaEonet:{ok:eonetCheck.ok,httpStatus:eonetCheck.statusCode,latencyMs:eonetCheck.latencyMs,accepted:eonetCheck.accepted,rejected:eonetCheck.rejected,error:eonetCheck.error}};
 const runStatus=failed===0?"healthy":"degraded";
 console.log(JSON.stringify({worker:"atlas-monitor-worker",status:runStatus,checkedMonitors:monitors.length,healthyMonitors:ok,failed,watchlists:watchlists.length,watchlistFailures,newAlerts:alertCount,agentJobsCompleted,agentJobsFailed,sourceChecks,acceptedUsgsRecords:usgsCheck.accepted,acceptedEonetRecords:eonetCheck.accepted,intelligenceNodeUpsertAttempts,intelligenceEdgeUpsertAttempts,sourceMetadataUpsertAttempts:2,completedAt:new Date().toISOString(),backup:backupResult}));
+if(backupResult.status==="failed")process.exitCode=1;
 if(backupSql)await backupSql.end();
 await sql.end();
