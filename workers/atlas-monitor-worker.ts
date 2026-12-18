@@ -2,9 +2,14 @@ import postgres from "postgres";
 import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { readBoundedText } from "./bounded-response.mjs";
-import { countBackupFailure } from "./backup-outcome.mjs";
+import { countBackupFailure, safeBackupErrorCode } from "./backup-outcome.mjs";
+import { decodeBackupEncryptionKey, decryptBackupPayload, encryptBackupPayload } from "./backup-encryption.mjs";
+import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
+import { pruneExpiredObjectVersions } from "./s3-version-retention.mjs";
+import { RESTORE_TABLES } from "./restore-safety.mjs";
 if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
+const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
 const usgsUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_USGS_URL?Bun.env.ATLAS_TEST_USGS_URL:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const eonetUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_EONET_URL?Bun.env.ATLAS_TEST_EONET_URL:"https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
 function validateUsgsFeed(payload){
@@ -85,27 +90,47 @@ for(const w of watchlists){try{let records=[];
 await sql.unsafe("DELETE FROM watchlist_alerts WHERE detected_at<now()-interval '90 days'");
 let ok=0,failed=(usgsCheck.ok?0:1)+(eonetCheck.ok?0:1)+watchlistFailures+agentJobsFailed;
 for(const m of monitors){try{const target=await validateMonitorTarget(m.url),t=Date.now(),r=await requestPinned(target,{timeoutMs:8000,maxResponseBytes:1024*1024,headers:{"User-Agent":"ATLAS-Authorized-Endpoint-Monitor/1.0","Accept":"*/*"}}),latency=Date.now()-t,healthy=r.statusCode>=200&&r.statusCode<300;await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,status_code,ok,latency_ms,detail) VALUES($1,$2,$3,$4,$5)",[m.id,r.statusCode,healthy,latency,healthy?"HTTP "+r.statusCode:"Unexpected HTTP "+r.statusCode]);if(healthy)ok++;else failed++}catch(e){await sql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,false,$2)",[m.id,String(e).slice(0,300)]);failed++}}
-let backupResult=Bun.env.ATLAS_TEST_MODE==="true"?{status:"skipped",reason:"Test mode"}:{status:"failed",error:"Backup bucket credentials are not configured"};
-if(Bun.env.ATLAS_TEST_MODE!=="true"&&Bun.env.S3_ENDPOINT&&Bun.env.S3_BUCKET&&Bun.env.S3_ACCESS_KEY_ID&&Bun.env.S3_SECRET_ACCESS_KEY){
+let backupResult=Bun.env.ATLAS_TEST_MODE==="true"?{status:"skipped",reason:"Test mode"}:{status:"failed",error:"Backup configuration is incomplete"};
+const backupRequired=["BACKUP_DATABASE_URL","S3_ENDPOINT","S3_BUCKET","S3_REGION","S3_ACCESS_KEY_ID","S3_SECRET_ACCESS_KEY","ATLAS_BACKUP_ENCRYPTION_KEY"];
+if(Bun.env.ATLAS_TEST_MODE!=="true"&&backupRequired.every(name=>Boolean(Bun.env[name]))){
+ let client;
  try{
-  const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectsV2Command,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
-  const last=await sql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
+  const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectVersionsCommand,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
+  const encryptionKey=decodeBackupEncryptionKey(Bun.env.ATLAS_BACKUP_ENCRYPTION_KEY);
+  const backupIdentity=await backupSql.unsafe("SELECT current_user AS role, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname=current_user");
+  if(backupIdentity[0]?.role!=="atlas_backup_reader"||backupIdentity[0].rolsuper||backupIdentity[0].rolbypassrls)throw new Error("Backup connection must use least-privilege atlas_backup_reader");
+  const last=await backupSql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
   if(!last[0].last_at||Date.now()-new Date(last[0].last_at).getTime()>24*60*60*1000||(Bun.env.FORCE_BACKUP_BEFORE&&new Date(last[0].last_at).getTime()<new Date(Bun.env.FORCE_BACKUP_BEFORE).getTime())){
-   const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs"];
-   const snapshot=await sql.begin(async tx=>{const data={};for(const table of tables)data[table]=await tx.unsafe("SELECT * FROM "+table);return {format:"ATLAS-DB-JSON-SNAPSHOT",schemaVersion:1,createdAt:new Date().toISOString(),tables:data}});
-   const payload=gzipSync(Buffer.from(JSON.stringify(snapshot)));
-   const key="atlas/db/"+new Date().toISOString().replace(/[:.]/g,"-")+".json.gz";
-   const client=new S3Client({region:Bun.env.S3_REGION||"auto",endpoint:Bun.env.S3_ENDPOINT,forcePathStyle:false,credentials:{accessKeyId:Bun.env.S3_ACCESS_KEY_ID,secretAccessKey:Bun.env.S3_SECRET_ACCESS_KEY}});
-   await client.send(new PutObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key,Body:payload,ContentType:"application/gzip",ServerSideEncryption:"AES256"}));
-   const stored=await client.send(new GetObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key}));const roundTrip=Buffer.from(await stored.Body.transformToByteArray());const verified=JSON.parse(gunzipSync(roundTrip).toString("utf8"));if(verified.format!=="ATLAS-DB-JSON-SNAPSHOT"||verified.schemaVersion!==1||!verified.tables||tables.some(name=>!Array.isArray(verified.tables[name])))throw Error("Backup round-trip verification failed");
-   await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,$2,'success',$3)",[key,payload.byteLength,"Logical JSON snapshot; gzip; server-side AES256"]);
-   backupResult={status:"success",key,bytes:payload.byteLength};
-   const listed=await client.send(new ListObjectsV2Command({Bucket:Bun.env.S3_BUCKET,Prefix:"atlas/db/"}));
-   const expired=(listed.Contents||[]).filter(x=>x.Key&&x.LastModified&&Date.now()-x.LastModified.getTime()>30*24*60*60*1000);
-   if(expired.length)await client.send(new DeleteObjectsCommand({Bucket:Bun.env.S3_BUCKET,Delete:{Objects:expired.map(x=>({Key:x.Key})),Quiet:true}}));
-   await client.destroy();
+   const tables=[...RESTORE_TABLES,"schema_migrations"];
+   const snapshot=await backupSql.begin(async tx=>{
+    await tx.unsafe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const data={};
+    for(const table of tables)data[table]=await tx.unsafe("SELECT * FROM "+table);
+    return {format:"ATLAS-DB-JSON-SNAPSHOT",schemaVersion:1,createdAt:new Date().toISOString(),tables:data};
+   });
+   const payload=encryptBackupPayload(gzipSync(Buffer.from(JSON.stringify(snapshot))),encryptionKey);
+   if(payload.byteLength>MAX_BACKUP_OBJECT_BYTES)throw new Error("Backup exceeds maximum object size");
+   const key="atlas/db/"+new Date().toISOString().replace(/[:.]/g,"-")+".json.gz.enc";
+   client=new S3Client({region:Bun.env.S3_REGION,endpoint:Bun.env.S3_ENDPOINT,forcePathStyle:false,credentials:{accessKeyId:Bun.env.S3_ACCESS_KEY_ID,secretAccessKey:Bun.env.S3_SECRET_ACCESS_KEY}});
+   await client.send(new PutObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key,Body:payload,ContentType:"application/octet-stream",Metadata:{"atlas-encryption":"AES-256-GCM","atlas-format":"ATLAS-DB-JSON-SNAPSHOT"},ServerSideEncryption:"AES256"}));
+   const stored=await client.send(new GetObjectCommand({Bucket:Bun.env.S3_BUCKET,Key:key}));
+   assertBackupObjectResponse(stored,payload.byteLength);
+   const roundTrip=await readBoundedObjectBody(stored.Body,MAX_BACKUP_OBJECT_BYTES,stored.ContentLength);
+   const plaintext=decryptBackupPayload(roundTrip,encryptionKey);
+   const verified=JSON.parse(gunzipSync(plaintext).toString("utf8"));
+   if(verified.format!=="ATLAS-DB-JSON-SNAPSHOT"||verified.schemaVersion!==1||!verified.tables||tables.some(name=>!Array.isArray(verified.tables[name])))throw new Error("Backup read-back validation failed");
+   await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,$2,'success',$3)",[key,payload.byteLength,"Logical JSON snapshot; gzip; client-side AES-256-GCM; server-side AES256; encrypted read-back verified"]);
+   const retention=await pruneExpiredObjectVersions({client,bucket:Bun.env.S3_BUCKET,prefix:"atlas/db/",ListObjectVersionsCommand,DeleteObjectsCommand,retentionDays:30});
+   backupResult={status:"success",key,bytes:payload.byteLength,verified:true,retention};
   }else backupResult={status:"skipped",reason:"Daily backup is not due"};
- }catch(err){backupResult={status:"failed",error:String(err)};await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),String(err)])}
+ }catch(err){
+  const code=safeBackupErrorCode(err);
+  backupResult={status:"failed",error:"Backup failed: "+code};
+  await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),"Backup failed: "+code]);
+ }finally{if(client)client.destroy()}
+}else if(Bun.env.ATLAS_TEST_MODE!=="true"){
+ backupResult={status:"failed",error:"Backup configuration is incomplete"};
+ await sql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["unconfigured-"+Date.now(),"Backup configuration is incomplete"]);
 }
 failed=countBackupFailure(failed,backupResult);
 if(backupResult.status==="failed"&&backupResult.error==="Backup bucket credentials are not configured"){
@@ -128,4 +153,5 @@ await sql.unsafe("DELETE FROM source_checks WHERE id IN (SELECT id FROM source_c
 const sourceChecks={usgs:{ok:usgsCheck.ok,httpStatus:usgsCheck.statusCode,latencyMs:usgsCheck.latencyMs,accepted:usgsCheck.accepted,rejected:usgsCheck.rejected,error:usgsCheck.error},nasaEonet:{ok:eonetCheck.ok,httpStatus:eonetCheck.statusCode,latencyMs:eonetCheck.latencyMs,accepted:eonetCheck.accepted,rejected:eonetCheck.rejected,error:eonetCheck.error}};
 const runStatus=failed===0?"healthy":"degraded";
 console.log(JSON.stringify({worker:"atlas-monitor-worker",status:runStatus,checkedMonitors:monitors.length,healthyMonitors:ok,failed,watchlists:watchlists.length,watchlistFailures,newAlerts:alertCount,agentJobsCompleted,agentJobsFailed,sourceChecks,acceptedUsgsRecords:usgsCheck.accepted,acceptedEonetRecords:eonetCheck.accepted,intelligenceNodeUpsertAttempts,intelligenceEdgeUpsertAttempts,sourceMetadataUpsertAttempts:2,completedAt:new Date().toISOString(),backup:backupResult}));
+if(backupSql)await backupSql.end();
 await sql.end();
