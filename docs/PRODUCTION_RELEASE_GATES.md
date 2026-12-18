@@ -373,7 +373,7 @@ This section supersedes older staging statements above where they conflict; earl
 3. Configure and test real Resend verification email delivery with a verified sender.
 4. Complete operator identity, Information Officer, South African POPIA/cross-border processing and legal review.
 5. Complete independent security/penetration testing, production auth/MFA/access review, alert routing/on-call, accessibility and mobile-device verification.
-6. Implement the requested 3D globe; the current visualization remains 2D.
+6. 3D Earth Observatory is verified in the successful production deployment (see the dated correction below); monitor the external globe CDN fallback and live USGS source freshness.
 
 ATLAS remains pre-production. No production deploy, migration, DNS change or traffic cutover is approved.
 
@@ -403,3 +403,8 @@ Issue [#226](https://github.com/brandedglamory/Atlas/issues/226) is a high-prior
 The inline monitor backup uses gzip plus S3 server-side AES256 only; it does not perform the client-side AES-256-GCM encryption required by the versioned backup design. Its table list omits email-verification tokens, integration registrations and schema migration records. It also repeats table/index DDL on every cron run.
 
 Keep these production services running until versioned replacements have been tested on isolated staging. Require ingestion and feature parity, complete encrypted backup/read-back, restore, commit pinning, CI validation, and a rollback plan before cutover. This audit made no production changes.
+
+
+## Correction — 3D Earth Observatory gate closed — 2026-12-18
+
+The 3D globe is already present in the successful production Railway deployment `6d65a653-0bd1-4e86-b66e-140fb8b0b949`, commit `816dff7cd85efda0512216edbd578bc24e07d0d7`. The deployed root route serves the enhanced HTML containing `globe.gl@2.46.2`, real USGS points from `/api/earthquakes`, visible source timestamp/count, and an Open-Meteo current/seven-day forecast panel. The previous 2D-only blocker is closed. Continue checking the external globe CDN fallback and live source freshness; do not fabricate points when data is unavailable.
