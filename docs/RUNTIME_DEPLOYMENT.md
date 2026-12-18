@@ -34,7 +34,7 @@ Required:
 
 Optional: `OPENROUTER_API_KEY` for agent jobs and `FORCE_BACKUP_BEFORE` for an explicitly controlled backup refresh.
 
-The worker refuses to record backup success unless the read-only role check passes, the full restore table set is snapshotted in a repeatable-read/read-only transaction, the payload is client-side AES-256-GCM encrypted, B2 metadata is validated, and a bounded encrypted read-back successfully decrypts and parses. It also applies version-aware 30-day retention. A failed or unconfigured backup sets a nonzero process exit code so the Railway cron run is visibly failed rather than silently successful.
+The worker refuses to record backup success unless the read-only role check passes, the full restore table set is snapshotted in a repeatable-read/read-only transaction, the payload is client-side AES-256-GCM encrypted, B2 metadata is validated, and a bounded encrypted read-back successfully decrypts and parses. `ATLAS_TEST_MODE=true` is rejected when `ATLAS_ENV=production`. It also applies version-aware 30-day retention. A failed or unconfigured backup sets a nonzero process exit code so the Railway cron run is visibly failed rather than silently successful.
 
 ## Staging-first cutover
 
