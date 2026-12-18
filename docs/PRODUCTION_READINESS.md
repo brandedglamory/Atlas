@@ -459,3 +459,15 @@ Read-only Railway inspection found two live production services whose executable
 The inline monitor worker's backup path applies gzip and S3 server-side AES256 only. It has no client-side AES-256-GCM key binding or client-side encryption code, and its snapshot table list omits `email_verification_tokens`, `integration_registrations` and `schema_migrations`. It also executes repeated `CREATE TABLE/INDEX IF NOT EXISTS` DDL every five-minute run; production PostgreSQL query statistics and Railway logs confirm recurring DDL and PostgreSQL `42P07` NOTICE messages.
 
 This is a production release blocker. Keep both existing services running while a repository-backed replacement is built, validated against isolated staging, and proven to preserve ingestion, watchlists, monitors, agent jobs, complete backup/restore and client-side encryption. Do not replace, disable or redeploy these production services before a verified cutover and rollback plan. No production resources were changed during this audit.
+
+
+## Correction — 3D Earth Observatory verified in production — 2026-12-18
+
+The earlier snapshot's statement that the current visualization was 2D is superseded by direct source/deployment verification. Railway production service `atlas-command-centre` has a successful deployment (`6d65a653-0bd1-4e86-b66e-140fb8b0b949`) from commit `816dff7cd85efda0512216edbd578bc24e07d0d7` (2026-12-14). That deployed commit's root route returns `finalHtmlWithArchive`, built from the active enhanced HTML chain that includes:
+
+- An interactive `globe.gl@2.46.2` 3D Earth Observatory globe, with drag/zoom/auto-rotation and real USGS earthquake coordinates fetched from `/api/earthquakes`.
+- Source timestamp and plotted-point count in the UI; no substitute/demo points are shown if the library or data is unavailable.
+- A five-minute refresh interval for the USGS points.
+- An Open-Meteo current conditions and seven-day weather panel with editable coordinates. Cape Town coordinates are labeled as editable defaults, not detected user location.
+
+The 3D globe is therefore not an outstanding implementation blocker. Remaining verification is operational: confirm the external `unpkg.com` globe library/texture availability and keep the live USGS source timestamp/fallback truthful.
