@@ -394,3 +394,12 @@ Newest evidence snapshot; supersedes older entries where they conflict.
 - The latest persisted ingestion at 2026-12-18 01:00:34 UTC recorded USGS 224 accepted and GDACS 20 accepted; NASA EONET returned HTTP 429 and is explicitly marked unavailable. The persisted graph contained 2,479 nodes and 2,683 edges at that check. No synthetic records were introduced.
 
 No production deployment, data migration, DNS change, role/ACL change or traffic cutover was performed during this verification.
+
+
+## Production worker provenance gate — 2026-12-18 01:06 UTC
+
+Issue [#226](https://github.com/brandedglamory/Atlas/issues/226) is a high-priority release blocker. The live Railway `atlas-monitor-worker` and `jarvis-command-interface` are generic Bun function containers executing base64-embedded start commands, not repository-pinned builds. The monitor worker runs every five minutes and uses production database/B2 credentials.
+
+The inline monitor backup uses gzip plus S3 server-side AES256 only; it does not perform the client-side AES-256-GCM encryption required by the versioned backup design. Its table list omits email-verification tokens, integration registrations and schema migration records. It also repeats table/index DDL on every cron run.
+
+Keep these production services running until versioned replacements have been tested on isolated staging. Require ingestion and feature parity, complete encrypted backup/read-back, restore, commit pinning, CI validation, and a rollback plan before cutover. This audit made no production changes.
