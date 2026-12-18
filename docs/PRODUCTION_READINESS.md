@@ -445,3 +445,17 @@ This section is the newest evidence snapshot and supersedes older statements abo
 3. Deploy the validated main commit to an isolated staging service and run post-deploy smoke checks before considering any production rollout.
 4. Seed two controlled test identities only through an approved staging fixture flow and complete live cross-user acceptance.
 5. Keep production untouched; complete the remaining legal, security, operational and 3D visualization gates before any release.
+
+
+## Production runtime provenance finding — 2026-12-18 01:06 UTC
+
+High-priority issue: [#226 — migrate inline Railway production workers into reviewed, versioned releases](https://github.com/brandedglamory/Atlas/issues/226).
+
+Read-only Railway inspection found two live production services whose executable programs are embedded as base64 in their Railway start commands, rather than built from reviewed repository commits:
+
+- `atlas-monitor-worker`: generic `ghcr.io/railwayapp/function-bun:1.4.4` image, `*/5 * * * *` cron, 24,729-character inline start command, latest successful deployment 2026-12-17 19:55:09 UTC. It has production database and B2 credentials.
+- `jarvis-command-interface`: same generic function image and inline program; no GitHub repository source is configured. `jarvis/index.ts` exists in the repository, but runtime parity has not been proven.
+
+The inline monitor worker's backup path applies gzip and S3 server-side AES256 only. It has no client-side AES-256-GCM key binding or client-side encryption code, and its snapshot table list omits `email_verification_tokens`, `integration_registrations` and `schema_migrations`. It also executes repeated `CREATE TABLE/INDEX IF NOT EXISTS` DDL every five-minute run; production PostgreSQL query statistics and Railway logs confirm recurring DDL and PostgreSQL `42P07` NOTICE messages.
+
+This is a production release blocker. Keep both existing services running while a repository-backed replacement is built, validated against isolated staging, and proven to preserve ingestion, watchlists, monitors, agent jobs, complete backup/restore and client-side encryption. Do not replace, disable or redeploy these production services before a verified cutover and rollback plan. No production resources were changed during this audit.
