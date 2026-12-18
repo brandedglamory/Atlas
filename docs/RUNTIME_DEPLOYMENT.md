@@ -26,7 +26,7 @@ Any other environment/origin combination, non-HTTPS URL, URL path, query, fragme
 
 Required:
 
-- `ATLAS_ENV` identifying the intended environment.
+- `ATLAS_ENV` identifying the intended environment and `ATLAS_DATABASE_NAME` naming the expected database. The worker verifies the connected database matches; `staging` is hard-pinned to `atlas_staging` and cannot be configured to target that database as `production`.
 - `DATABASE_URL`: the worker's write-capable runtime connection, scoped to that environment.
 - `BACKUP_DATABASE_URL`: a separate login for `atlas_backup_reader`, with SELECT access to the complete snapshot table set, no write grants, no superuser/BYPASSRLS, and no inherited role memberships.
 - `ATLAS_BACKUP_ENCRYPTION_KEY`: client-side AES-256-GCM key in an encoding accepted by `workers/backup-encryption.mjs`.
