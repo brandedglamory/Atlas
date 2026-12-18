@@ -27,7 +27,7 @@ Any other environment/origin combination, non-HTTPS URL, URL path, query, fragme
 Required:
 
 - `ATLAS_ENV` identifying the intended environment and `ATLAS_DATABASE_NAME` naming the expected database. The worker verifies the connected database matches; `staging` is hard-pinned to `atlas_staging` and cannot be configured to target that database as `production`.
-- `DATABASE_URL`: the worker's write-capable runtime connection, scoped to that environment.
+- **Do not deploy the monitor worker yet.** Current source still reads `DATABASE_URL` and lacks its dedicated least-privilege role/SET ROLE guard; issue #236 is a deployment blocker. After that remediation, the intended connection variable is `ATLAS_MONITOR_DATABASE_URL` for `atlas_monitor_runtime` → `atlas_monitor_writer`.
 - `BACKUP_DATABASE_URL`: a separate login for `atlas_backup_reader`, with SELECT access to the complete snapshot table set, no write grants, no superuser/BYPASSRLS, and no inherited role memberships.
 - `ATLAS_BACKUP_ENCRYPTION_KEY`: client-side AES-256-GCM key in an encoding accepted by `workers/backup-encryption.mjs`.
 - `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.
@@ -46,3 +46,10 @@ The worker refuses to record backup success unless the read-only role check pass
 6. Pin the deployed commit SHA, retain the previous service as a rollback target, and obtain explicit approval before any production cutover.
 
 Never copy production database credentials, B2 keys, model keys or session secrets into staging. The currently deployed Railway monitor and J.A.R.V.I.S. services still use inline start-command programs; they are not changed by these Dockerfiles.
+
+
+## Monitor-worker deployment hold — 2026-12-18
+
+The monitor-worker Docker image is build-validated, not runtime-approved. Issue [#236](https://github.com/brandedglamory/Atlas/issues/236) is a high-severity blocker: the current worker uses `DATABASE_URL` for cross-tenant reads, writes and retention deletes, but the existing least-privilege role contract has no dedicated monitor capability role. It does not currently issue `SET ROLE` or verify a constrained runtime identity. Do not deploy this image with `atlas_owner`, `atlas_api_runtime`, `atlas_worker` or `atlas_ingest_runtime`.
+
+The intended design is a no-login `atlas_monitor_writer` capability role and a `atlas_monitor_runtime` login with SET-only membership, a narrowly scoped table/sequence grant set, explicit RLS system-worker policies, and a separate read-only `atlas_backup_reader` connection. The worker must require `ATLAS_MONITOR_DATABASE_URL` and verify `session_user=atlas_monitor_runtime` and `current_user=atlas_monitor_writer` before work begins. Provisioning and validation on staging `atlas_staging` must precede deployment.

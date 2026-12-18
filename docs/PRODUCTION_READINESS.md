@@ -486,3 +486,10 @@ The production and staging runtimes therefore do not validate the current main c
 Main now contains repository-backed Dockerfiles for J.A.R.V.I.S. and the monitor worker, explicit staging/production origin and database identity guards, encrypted backup/read-back, and CI image builds. Those artifacts have passed CI but are not deployed. The current production Railway J.A.R.V.I.S. and monitor worker remain inline programs; the Render staging app remains on its separate 2026-12-14 branch.
 
 Do not deploy current main directly to production. First deploy a pinned main commit to a separate staging runtime using only Neon `atlas_staging`, staging B2 credentials, `ATLAS_ENV=staging`, `ATLAS_DATABASE_NAME=atlas_staging`, the explicit staging `ATLAS_ORIGIN`, and the read-only `atlas_backup_reader` connection. Run full app/mobile/provider/backup/restore tests and retain rollback artifacts. Production services, databases, credentials, DNS and traffic remain untouched until staging passes and a separate cutover is explicitly approved.
+
+
+## Monitor-worker deployment hold — 2026-12-18
+
+The monitor-worker Docker image is build-validated, not runtime-approved. Issue [#236](https://github.com/brandedglamory/Atlas/issues/236) is a high-severity blocker: the current worker uses `DATABASE_URL` for cross-tenant reads, writes and retention deletes, but the existing least-privilege role contract has no dedicated monitor capability role. It does not currently issue `SET ROLE` or verify a constrained runtime identity. Do not deploy this image with `atlas_owner`, `atlas_api_runtime`, `atlas_worker` or `atlas_ingest_runtime`.
+
+The intended design is a no-login `atlas_monitor_writer` capability role and a `atlas_monitor_runtime` login with SET-only membership, a narrowly scoped table/sequence grant set, explicit RLS system-worker policies, and a separate read-only `atlas_backup_reader` connection. The worker must require `ATLAS_MONITOR_DATABASE_URL` and verify `session_user=atlas_monitor_runtime` and `current_user=atlas_monitor_writer` before work begins. Provisioning and validation on staging `atlas_staging` must precede deployment.
