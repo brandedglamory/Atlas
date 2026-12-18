@@ -43,13 +43,17 @@ function useLiveResource<T>(path: string) {
     activeRequest.current = controller;
     if (manual) setRefreshing(true); else setLoading(true);
     setError("");
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
     try {
       const next = await apiGet<T>(path, controller.signal);
       if (activeRequest.current === controller && !controller.signal.aborted) setData(next);
     } catch (e) {
-      if (!controller.signal.aborted && activeRequest.current === controller) {
-        setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Unable to reach ATLAS.");
+      if (activeRequest.current === controller && (timedOut || !controller.signal.aborted)) {
+        setError(timedOut ? "ATLAS request timed out after 15 seconds." : e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Unable to reach ATLAS.");
       }
     } finally {
       clearTimeout(timeout);
