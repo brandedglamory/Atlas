@@ -34,3 +34,8 @@ test("J.A.R.V.I.S. generates a fresh CSP nonce for each request", () => {
   const nonceIndex = source.indexOf('const nonce=crypto.randomUUID().replaceAll("-","")', serveIndex);
   assert.ok(serveIndex >= 0 && nonceIndex > serveIndex, "CSP nonce must be created inside the request handler, not at process startup");
 });
+
+test("J.A.R.V.I.S. requires an explicit environment-pinned ATLAS origin", () => {
+  assert.match(source, /resolveAtlasOrigin\(Bun\.env\.ATLAS_ENV,Bun\.env\.ATLAS_ORIGIN\)/);
+  assert.doesNotMatch(source, /ATLAS_ORIGIN\|\|\"https:\/\/atlas-command-centre-production/);
+});
