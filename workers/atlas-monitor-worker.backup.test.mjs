@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { RESTORE_TABLES } from "./restore-safety.mjs";
 
 const worker = await readFile(new URL("./atlas-monitor-worker.ts", import.meta.url), "utf8");
 
@@ -21,7 +22,7 @@ test("monitor worker backup uses the shared complete restore table contract", ()
     "integration_registrations",
     "schema_migrations",
   ]) {
-    assert.ok(worker.includes(table), "worker backup contract must include " + table);
+    assert.ok(RESTORE_TABLES.includes(table), "shared restore contract must include " + table);
   }
 });
 
