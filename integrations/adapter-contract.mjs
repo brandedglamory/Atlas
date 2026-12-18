@@ -64,21 +64,34 @@ export function validateAdapterRegistration(registration, registry, context = {}
   }
 
   onlyKeys(registration, ["service_id", "contract_version", "source", "environment", "audience", "health", "capabilities", "data", "required_permissions", "human_approval_required", "contract_test"], "registration");
+  fail(registry.policy?.source_repositories_read_only === true, "registry policy must keep source repositories read-only");
+  fail(registry.policy?.upstream_code_execution_enabled === false, "upstream code execution must remain disabled");
+  fail(registry.policy?.automatic_deployment_enabled === false, "automatic deployment must remain disabled");
+  fail(registry.policy?.production_access === false, "production access must remain disabled");
+  fail(registry.policy?.secrets_imported === false, "upstream secrets must not be imported");
+
   const project = registry.projects.find((item) => item?.id === registration.service_id);
   fail(Boolean(project), "service_id must match a reviewed registry project");
   const projectStatus = project?.atlas_integration?.status;
   fail(SUBMITTABLE_PROJECT_STATUSES.has(projectStatus) || projectStatus === "candidate_ready_for_staging",
     "project disposition is blocked, quarantined, research-only, or not eligible for adapter submission");
+  fail(project?.atlas_integration?.execution_enabled === false,
+    "project execution must remain disabled");
+  fail(project?.atlas_integration?.publicly_exposed === false,
+    "project public exposure must remain disabled");
+  fail(
+    typeof project?.atlas_integration?.review_document === "string" &&
+      project.atlas_integration.review_document.startsWith("docs/") &&
+      !project.atlas_integration.review_document.includes(".."),
+    "project must reference a repository-local review document",
+  );
   stagingGateFail(projectStatus === "candidate_ready_for_staging",
     "project disposition must be candidate_ready_for_staging before independent approval");
-  stagingGateFail(project?.atlas_integration?.execution_enabled === false,
-    "project execution must remain disabled");
-  stagingGateFail(project?.atlas_integration?.publicly_exposed === false,
-    "project public exposure must remain disabled");
   fail(registration.contract_version === "1.0", "contract_version must be 1.0");
   fail(["local", "staging"].includes(registration.environment),
     "only local or staging environments are permitted; production is disabled");
   fail(safeLabel(registration.audience), "audience must be a bounded identifier");
+  stagingGateFail(registration.audience === "atlas-staging", "audience must be atlas-staging");
 
   const source = registration.source;
   fail(isRecord(source), "source must identify a pinned repository and commit");
@@ -86,6 +99,8 @@ export function validateAdapterRegistration(registration, registry, context = {}
     onlyKeys(source, ["repository", "commit"], "source");
     const repository = registry.repositories.find((item) => item?.full_name === source.repository);
     fail(Boolean(repository), "source.repository must be an allowlisted upstream repository");
+    fail(Boolean(repository && repository.write_access_from_connected_account === false),
+      "source repository must remain read-only");
     fail(SHA.test(source.commit || ""), "source.commit must be a full 40-character commit SHA");
     fail(Boolean(repository && source.commit === repository.snapshot_commit),
       "source.commit must match the registry's pinned snapshot");
@@ -127,6 +142,7 @@ export function validateAdapterRegistration(registration, registry, context = {}
     fail(["public", "internal", "confidential", "restricted"].includes(data.classification),
       "data.classification is invalid");
     fail(safeLabel(data.tenant_scope), "data.tenant_scope must be a bounded identifier");
+    stagingGateFail(data.tenant_scope === "server-verified", "tenant scope must be server-verified");
     fail(Number.isInteger(data.retention_days) && data.retention_days >= 0 && data.retention_days <= 3650,
       "data.retention_days must be an integer from 0 to 3650");
     fail(Array.isArray(data.external_processors) && data.external_processors.length <= 20,
@@ -144,6 +160,8 @@ export function validateAdapterRegistration(registration, registry, context = {}
     for (const permission of registration.required_permissions) {
       fail(typeof permission === "string" && /^[a-z][a-z0-9:_-]{0,79}$/.test(permission),
         "required_permissions entries must be bounded lower-case identifiers");
+      fail(typeof permission === "string" && /^[a-z][a-z0-9._-]*:read$/.test(permission),
+        "required permissions must be read-only");
       if (nonEmpty(permission)) {
         fail(!permissions.has(permission), "required_permissions entries must be unique");
         permissions.add(permission);

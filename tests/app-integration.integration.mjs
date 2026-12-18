@@ -130,6 +130,89 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const ownerProfile = await me.json();
     assert.equal(ownerProfile.role, "admin");
     const ownerUserId = ownerProfile.id;
+    
+    const readinessResponse = await fetch(base + "/api/admin/launch-readiness", {
+      headers: { cookie: ownerCookie }
+    });
+    assert.equal(readinessResponse.status, 200);
+    const readiness = await readinessResponse.json();
+    assert.equal(readiness.readyForProduction, false);
+    assert.equal(readiness.operations.lastBackupAt, null);
+
+    const registrationPayload = {
+      service_id: "omnis-platform",
+      contract_version: "1.0",
+      source: {
+        repository: integrations.sourceRepositories[0].full_name,
+        commit: integrations.sourceRepositories[0].snapshot_commit
+      },
+      environment: "staging",
+      audience: "atlas-staging",
+      health: {
+        state: "operational",
+        observed_at: "2026-12-14T00:00:00Z",
+        evidence_source: "isolated-ci-test"
+      },
+      capabilities: [{ name: "catalog.read", access: "read" }],
+      data: {
+        classification: "internal",
+        tenant_scope: "server-verified",
+        retention_days: 30,
+        external_processors: []
+      },
+      required_permissions: ["integration:read"],
+      human_approval_required: true,
+      contract_test: {
+        status: "passed",
+        last_success_at: "2026-12-14T00:00:00Z",
+        artifact_ref: "ci://atlas/adapter-contract"
+      }
+    };
+    const unauthenticatedRegistration = await post("/api/integrations/registrations", registrationPayload);
+    assert.equal(unauthenticatedRegistration.status, 401);
+
+    const invalidRegistration = await post("/api/integrations/registrations", {
+      ...registrationPayload,
+      unexpected_field: "must-be-rejected"
+    }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
+    assert.equal(invalidRegistration.status, 400);
+
+    const quarantinedRegistration = await fetch(base + "/api/integrations/registrations", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify({ ...registrationPayload, service_id: "autonomous-ai" })
+    });
+    assert.equal(quarantinedRegistration.status, 400);
+
+    const submittedRegistration = await fetch(base + "/api/integrations/registrations", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify(registrationPayload)
+    });
+    assert.equal(submittedRegistration.status, 201, await submittedRegistration.clone().text());
+    const submitted = await submittedRegistration.json();
+    assert.equal(submitted.status, "submitted");
+    assert.equal(submitted.stagingEligible, false);
+    const registrationId = submitted.id;
+
+    const duplicateRegistration = await fetch(base + "/api/integrations/registrations", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify(registrationPayload)
+    });
+    assert.equal(duplicateRegistration.status, 409);
+
+    const selfApproval = await post("/api/integrations/registrations/" + registrationId + "/approve", {}, {
+      "content-type": "application/json", cookie: ownerCookie, origin: base
+    });
+    assert.equal(selfApproval.status, 403);
+
+    const ownRegistrations = await fetch(base + "/api/integrations/registrations", {
+      headers: { cookie: ownerCookie }
+    });
+    assert.equal(ownRegistrations.status, 200);
+    assert.equal((await ownRegistrations.json()).items.length, 1);
+
 
     const replay = await post("/api/auth/verify", { token });
     assert.equal(replay.status, 400);
@@ -153,6 +236,57 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const viewerProfile = await viewerMe.json();
     assert.equal(viewerProfile.role, "viewer");
     const viewerUserId = viewerProfile.id;
+    
+    const viewerRegistrations = await fetch(base + "/api/integrations/registrations", {
+      headers: { cookie: viewerCookie }
+    });
+    assert.equal(viewerRegistrations.status, 200);
+    assert.equal((await viewerRegistrations.json()).items.length, 0);
+
+    const viewerApproval = await post("/api/integrations/registrations/" + registrationId + "/approve", {}, {
+      "content-type": "application/json", cookie: viewerCookie, origin: base
+    });
+    assert.equal(viewerApproval.status, 403);
+
+    const viewerAuditBeforePromotion = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    assert.equal(viewerAuditBeforePromotion.status, 403);
+
+    const promoteReviewer = await fetch(base + "/api/admin/users/" + viewerUserId + "/role", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify({ role: "admin" })
+    });
+    assert.equal(promoteReviewer.status, 200);
+
+    const adminRegistrations = await fetch(base + "/api/integrations/registrations", {
+      headers: { cookie: viewerCookie }
+    });
+    assert.equal(adminRegistrations.status, 200);
+    assert.equal((await adminRegistrations.json()).items.length, 1);
+
+    const blockedApproval = await post("/api/integrations/registrations/" + registrationId + "/approve", {}, {
+      "content-type": "application/json", cookie: viewerCookie, origin: base
+    });
+    assert.equal(blockedApproval.status, 409);
+    const blocked = await blockedApproval.json();
+    assert.ok(blocked.stagingGateErrors.some(error => error.includes("candidate_ready_for_staging")));
+
+    const rejectedRegistration = await post("/api/integrations/registrations/" + registrationId + "/reject", {
+      reason: "OMNIS security gates remain open"
+    }, {
+      "content-type": "application/json", cookie: viewerCookie, origin: base
+    });
+    assert.equal(rejectedRegistration.status, 200, await rejectedRegistration.clone().text());
+    assert.equal((await rejectedRegistration.json()).status, "rejected");
+
+    const registrationAudit = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    assert.equal(registrationAudit.status, 200);
+    const auditEvents = (await registrationAudit.json()).items.filter(event => event.entity_id === registrationId);
+    assert.deepEqual(auditEvents.map(event => event.action).sort(), [
+      "integration.registration.rejected",
+      "integration.registration.submitted"
+    ]);
+
 
     // Personal records must remain scoped to the authenticated owner.
     const ownerWatchlist = await post("/api/watchlists", {
