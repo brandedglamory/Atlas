@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, StyleSheet,
   Text, View, useWindowDimensions,
@@ -35,25 +35,43 @@ function useLiveResource<T>(path: string) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
 
   const load = useCallback(async (manual = false) => {
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
     if (manual) setRefreshing(true); else setLoading(true);
     setError("");
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
     try {
       const next = await apiGet<T>(path, controller.signal);
-      setData(next);
+      if (activeRequest.current === controller && !controller.signal.aborted) setData(next);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Unable to reach ATLAS.");
+      if (activeRequest.current === controller && (timedOut || !controller.signal.aborted)) {
+        setError(timedOut ? "ATLAS request timed out after 15 seconds." : e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Unable to reach ATLAS.");
+      }
     } finally {
       clearTimeout(timeout);
-      setLoading(false);
-      setRefreshing(false);
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [path]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+    };
+  }, [load]);
   return { data, error, loading, refreshing, refresh: () => load(true) };
 }
 
