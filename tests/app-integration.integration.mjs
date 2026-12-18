@@ -134,7 +134,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const readinessResponse = await fetch(base + "/api/admin/launch-readiness", {
       headers: { cookie: ownerCookie }
     });
-    assert.equal(readinessResponse.status, 200);
+    assert.equal(readinessResponse.status, 200, "Launch-readiness failed: " + await readinessResponse.clone().text() + "\\nATLAS test-mode server logs:\\n" + appLogs);
     const readiness = await readinessResponse.json();
     assert.equal(readiness.readyForProduction, false);
     assert.equal(readiness.operations.lastBackupAt, null);
