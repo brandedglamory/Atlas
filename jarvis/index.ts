@@ -1,6 +1,7 @@
 import { readJson } from "../src/request-body.mjs";
 import { requestOriginAllowed, createFixedWindowLimiter, readBoundedBody } from "./security.mjs";
-const ORIGIN=Bun.env.ATLAS_ORIGIN||"https://atlas-command-centre-production-1a1a37f6.up.railway.app";
+import { resolveAtlasOrigin } from "./origin.mjs";
+const ORIGIN=resolveAtlasOrigin(Bun.env.ATLAS_ENV,Bun.env.ATLAS_ORIGIN);
 const PORT=Number(Bun.env.PORT||8080);
 
 const archiveRate = new Map();
