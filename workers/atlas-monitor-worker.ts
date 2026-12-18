@@ -7,18 +7,22 @@ import { decodeBackupEncryptionKey, decryptBackupPayload, encryptBackupPayload }
 import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 import { pruneExpiredObjectVersions } from "./s3-version-retention.mjs";
 import { RESTORE_TABLES } from "./restore-safety.mjs";
-if(!Bun.env.DATABASE_URL){console.error("DATABASE_URL is required; refusing to run the monitor worker.");process.exit(1)}
+if(!Bun.env.ATLAS_MONITOR_DATABASE_URL){console.error("ATLAS_MONITOR_DATABASE_URL is required; refusing to run the monitor worker.");process.exit(1)}
 const atlasEnv=Bun.env.ATLAS_ENV;
 const expectedDatabase=Bun.env.ATLAS_DATABASE_NAME;
 if(atlasEnv==="production"&&Bun.env.ATLAS_TEST_MODE==="true"){console.error("ATLAS_TEST_MODE is forbidden in production.");process.exit(1)}
 if(Bun.env.ATLAS_TEST_MODE!=="true"&&(!["staging","production"].includes(atlasEnv)||!expectedDatabase)){console.error("ATLAS_ENV and ATLAS_DATABASE_NAME must be explicitly configured.");process.exit(1)}
 if(Bun.env.ATLAS_TEST_MODE!=="true"&&((atlasEnv==="staging"&&expectedDatabase!=="atlas_staging")||(atlasEnv==="production"&&expectedDatabase==="atlas_staging"))){console.error("ATLAS_ENV does not match the configured database name.");process.exit(1)}
-const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
+const sql=postgres(Bun.env.ATLAS_MONITOR_DATABASE_URL,{max:1,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
-if(Bun.env.ATLAS_TEST_MODE!=="true"){
- const databaseIdentity=await sql.unsafe("SELECT current_database() AS database");
- if(databaseIdentity[0]?.database!==expectedDatabase)throw new Error("DATABASE_URL does not match ATLAS_DATABASE_NAME");
-}
+await sql.unsafe("SET ROLE atlas_monitor_writer");
+const monitorIdentity=await sql.unsafe(`SELECT current_database() AS database,session_user AS login_role,current_user AS capability_role,
+ (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolbypassrls FROM pg_roles WHERE rolname=session_user) AS login_safe,
+ (SELECT NOT rolcanlogin AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolbypassrls FROM pg_roles WHERE rolname=current_user) AS capability_safe,
+ (SELECT m.inherit_option=false AND m.set_option=true FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid JOIN pg_roles member ON member.oid=m.member WHERE member.rolname=session_user AND granted.rolname=current_user) AS can_set_role`);
+const monitorIdentityRow=monitorIdentity[0]||{};
+if(monitorIdentityRow.login_role!=="atlas_monitor_runtime"||monitorIdentityRow.capability_role!=="atlas_monitor_writer"||monitorIdentityRow.login_safe!==true||monitorIdentityRow.capability_safe!==true||monitorIdentityRow.can_set_role!==true)throw new Error("Monitor database role identity or least-privilege membership verification failed");
+if(Bun.env.ATLAS_TEST_MODE!=="true"&&monitorIdentityRow.database!==expectedDatabase)throw new Error("ATLAS_MONITOR_DATABASE_URL does not match ATLAS_DATABASE_NAME");
 const usgsUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_USGS_URL?Bun.env.ATLAS_TEST_USGS_URL:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const eonetUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_EONET_URL?Bun.env.ATLAS_TEST_EONET_URL:"https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
 function validateUsgsFeed(payload){
