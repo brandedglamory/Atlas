@@ -11,7 +11,15 @@ test("monitor worker backup requires client-side AES-256-GCM and an encryption k
   assert.match(worker, /ATLAS_ENV/);
   assert.match(worker, /ATLAS_TEST_MODE is forbidden in production/);
   assert.match(worker, /ATLAS_DATABASE_NAME/);
-  assert.match(worker, /DATABASE_URL does not match ATLAS_DATABASE_NAME/);
+  assert.match(worker, /ATLAS_MONITOR_DATABASE_URL/);
+  assert.match(worker, /SET ROLE atlas_monitor_writer/);
+  assert.match(worker, /session_user AS login_role/);
+  assert.match(worker, /current_user AS capability_role/);
+  assert.match(worker, /atlas_monitor_runtime/);
+  assert.match(worker, /atlas_monitor_writer/);
+  assert.match(worker, /max:1/);
+  assert.doesNotMatch(worker, /Bun\.env\.DATABASE_URL/);
+  assert.match(worker, /ATLAS_MONITOR_DATABASE_URL does not match ATLAS_DATABASE_NAME/);
   assert.match(worker, /BACKUP_DATABASE_URL does not match ATLAS_DATABASE_NAME/);
   assert.match(worker, /ATLAS_ENV does not match the configured database name/);
   assert.match(worker, /backupSql\.begin/);
