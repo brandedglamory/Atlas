@@ -376,3 +376,20 @@ This section supersedes older staging statements above where they conflict; earl
 6. Implement the requested 3D globe; the current visualization remains 2D.
 
 ATLAS remains pre-production. No production deploy, migration, DNS change or traffic cutover is approved.
+
+
+## Live infrastructure verification — 2026-12-18 00:58 UTC
+
+Newest evidence snapshot; supersedes older entries where they conflict.
+
+- Main commit `6a89bca686d51f5005c447de2788f53db072fa49` passed all three validation checks: app integration, ingestion validation and mobile validation.
+- Neon staging still has the seven tenant RLS tables and nine expected policies enabled, but zero users/watchlists/sessions. Live two-user acceptance remains outstanding.
+- The `atlas_api_runtime` account has a direct ACL grant on `public.knowledge_edges_id_seq` for `USAGE` and `SELECT`. The script has a REVOKE/assertion, but the live grant remains; run the guarded staging migration workflow and verify the live catalog before closing the finding.
+- `atlas_owner` remains a member of Neon-managed `neon_superuser`; this migration identity requires separate privilege-scope review.
+- Cloudflare backup cron is empty after a temporary trigger test returned HTTP 401. Render and Cloudflare trigger secret values are write-only and synchronization is unverified. Do not enable cron until a controlled authorized backup and encrypted read-back pass.
+- Latest successful B2 backup is still the 2026-12-16 encrypted object; no newer success exists.
+- Render staging is still deployed from the older `atlas/tigris-staging-storage-2026-12-14` branch/commit `82f6203f5a5e0420b61154940b0d5a568e666754`. Auto-deploy is disabled, and main has not yet been deployed there.
+- Railway production services are live and untouched. The separate Railway staging environment has no services.
+- The current web map is 2D Leaflet; 3D globe visualization remains a development item.
+
+No production deployment, data migration, DNS change, role/ACL change or traffic cutover was performed during this verification.
