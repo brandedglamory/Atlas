@@ -7,9 +7,16 @@ import { decodeBackupEncryptionKey, decryptBackupPayload, encryptBackupPayload }
 import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 import { pruneExpiredObjectVersions } from "./s3-version-retention.mjs";
 import { RESTORE_TABLES } from "./restore-safety.mjs";
-if(!Bun.env.DATABASE_URL){console.log("DATABASE_URL not configured yet; scheduled worker will activate after service configuration.");process.exit(0)}
+if(!Bun.env.DATABASE_URL){console.error("DATABASE_URL is required; refusing to run the monitor worker.");process.exit(1)}
+const atlasEnv=Bun.env.ATLAS_ENV;
+const expectedDatabase=Bun.env.ATLAS_DATABASE_NAME;
+if(Bun.env.ATLAS_TEST_MODE!=="true"&&(!["staging","production"].includes(atlasEnv)||!expectedDatabase)){console.error("ATLAS_ENV and ATLAS_DATABASE_NAME must be explicitly configured.");process.exit(1)}
 const sql=postgres(Bun.env.DATABASE_URL,{max:3,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
+if(Bun.env.ATLAS_TEST_MODE!=="true"){
+ const databaseIdentity=await sql.unsafe("SELECT current_database() AS database");
+ if(databaseIdentity[0]?.database!==expectedDatabase)throw new Error("DATABASE_URL does not match ATLAS_DATABASE_NAME");
+}
 const usgsUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_USGS_URL?Bun.env.ATLAS_TEST_USGS_URL:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const eonetUrl=Bun.env.ATLAS_TEST_MODE==="true"&&Bun.env.ATLAS_TEST_EONET_URL?Bun.env.ATLAS_TEST_EONET_URL:"https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
 function validateUsgsFeed(payload){
@@ -99,6 +106,8 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&backupRequired.every(name=>Boolean(Bun.env[
   const encryptionKey=decodeBackupEncryptionKey(Bun.env.ATLAS_BACKUP_ENCRYPTION_KEY);
   const backupIdentity=await backupSql.unsafe("SELECT current_user AS role, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname=current_user");
   if(backupIdentity[0]?.role!=="atlas_backup_reader"||backupIdentity[0].rolsuper||backupIdentity[0].rolbypassrls)throw new Error("Backup connection must use least-privilege atlas_backup_reader");
+  const backupDatabase=await backupSql.unsafe("SELECT current_database() AS database");
+  if(backupDatabase[0]?.database!==expectedDatabase)throw new Error("BACKUP_DATABASE_URL does not match ATLAS_DATABASE_NAME");
   const last=await backupSql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
   if(!last[0].last_at||Date.now()-new Date(last[0].last_at).getTime()>24*60*60*1000||(Bun.env.FORCE_BACKUP_BEFORE&&new Date(last[0].last_at).getTime()<new Date(Bun.env.FORCE_BACKUP_BEFORE).getTime())){
    const tables=[...RESTORE_TABLES,"schema_migrations"];
