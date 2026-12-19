@@ -264,6 +264,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
 
     const verified = await post("/api/auth/verify", { token });
     assert.equal(verified.status, 200);
+    const replayedVerification = await post("/api/auth/verify", { token });
+    assert.equal(replayedVerification.status, 400, "verification token must be single-use");
     const ownerCookie = cookieFrom(verified);
     const unauthenticatedIntegrations = await fetchWithTimeout(base + "/api/integrations");
     assert.equal(unauthenticatedIntegrations.status, 401);
