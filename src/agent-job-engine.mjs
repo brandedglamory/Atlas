@@ -247,7 +247,7 @@ export async function failAgentJobForWorker(sql, { jobId, workerId, error, retry
     const exhausted = job.attempts >= job.max_attempts;
     const delay = retryDelaySeconds(id, job.attempts, retryBaseSeconds);
     const rows = await tx.unsafe(
-      "UPDATE agent_jobs SET status=$3,error=$4::jsonb,next_run_at=CASE WHEN $3='queued' THEN now()+($5::int * interval '1 second') ELSE next_run_at END,completed_at=CASE WHEN $3='dead_letter' THEN now() ELSE NULL END,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND lease_owner=$2 AND status='running' RETURNING id,user_id,status,attempts,max_attempts,next_run_at,error",
+      "UPDATE agent_jobs SET status=$3,error=$4::jsonb,next_run_at=CASE WHEN $3='queued' THEN now()+($5::int * interval '1 second') ELSE next_run_at END,completed_at=CASE WHEN $3='dead_letter' THEN now() ELSE NULL END,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_expires_at>now() RETURNING id,user_id,status,attempts,max_attempts,next_run_at,error",
       [id, owner, exhausted ? "dead_letter" : "queued", JSON.stringify({ code: "agent_execution_failed", message: safeError }), delay]
     );
     if (!rows[0]) return null;
