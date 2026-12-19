@@ -235,9 +235,9 @@ try {
       ('watchlists_tenant_isolation','agent_jobs_tenant_isolation','endpoint_monitors_tenant_isolation',
        'integration_registrations_tenant_isolation','audit_events_tenant_isolation','audit_events_system_reader',
        'audit_events_worker_insert','endpoint_monitor_checks_tenant_isolation','watchlist_alerts_tenant_isolation',
-       'release_gate_definitions_read','release_gate_evidence_read')) AS expected_policies`);
+       'release_gate_definitions_read','release_gate_evidence_read','release_gate_evidence_restore_insert')) AS expected_policies`);
   const rls = rlsRows[0] || {};
-  if (Number(rls.protected_tables) !== 9 || Number(rls.expected_policies) !== 11) {
+  if (Number(rls.protected_tables) !== 9 || Number(rls.expected_policies) !== 12) {
     throw new Error("Tenant RLS policy verification failed");
   }
 
