@@ -36,18 +36,19 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [4, "retention_query_indexes"],
     [5, "agent_job_leases"],
     [6, "governed_integration_registrations"],
-    [7, "tenant_row_level_security"]
+    [7, "tenant_row_level_security"],
+    [8, "fair_monitor_scheduling"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 51);
+  assert.equal(ddl.length, 54);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 7);
+  assert.equal(db.applied.size, 8);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -59,6 +60,7 @@ test("versioned SQL files document the executable migration statements", async (
   const leases = await readFile(new URL("../migrations/0005_agent_job_leases.sql", import.meta.url), "utf8");
   const integrations = await readFile(new URL("../migrations/0006_governed_integration_registrations.sql", import.meta.url), "utf8");
   const tenantRls = await readFile(new URL("../migrations/0007_tenant_row_level_security.sql", import.meta.url), "utf8");
+  const fairScheduling = await readFile(new URL("../migrations/0008_fair_monitor_scheduling.sql", import.meta.url), "utf8");
   assert.match(module, /version: 1, name: "initial_atlas_schema"/);
   assert.match(module, /version: 2, name: "monitoring_source_telemetry"/);
   assert.match(module, /version: 3, name: "email_verification"/);
@@ -66,6 +68,7 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(module, /version: 5, name: "agent_job_leases"/);
   assert.match(module, /version: 6, name: "governed_integration_registrations"/);
   assert.match(module, /version: 7, name: "tenant_row_level_security"/);
+  assert.match(module, /version: 8, name: "fair_monitor_scheduling"/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
@@ -81,6 +84,8 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(integrations, /CREATE TABLE IF NOT EXISTS integration_registrations/);
   assert.match(integrations, /integration_registrations_status_created_idx/);
   assert.match(integrations, /integration_registrations_service_idx/);
+  assert.match(fairScheduling, /endpoint_monitors_due_idx/);
+  assert.match(fairScheduling, /watchlists_due_idx/);
   assert.match(tenantRls, /ALTER TABLE watchlists ENABLE ROW LEVEL SECURITY/);
   assert.match(tenantRls, /CREATE POLICY audit_events_system_reader ON audit_events FOR SELECT/);
   assert.match(tenantRls, /user_id IS NULL AND current_user IN \(\x27atlas_api_reader\x27,\x27atlas_worker\x27\)/);
@@ -98,7 +103,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "retention_indexes",
       "agent_job_leases",
       "governed_integration_registrations",
-      "tenant_row_level_security"
+      "tenant_row_level_security",
+      "fair_monitor_scheduling"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = sql.replace(/^\s*--.*$/gm, "")
       .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -114,16 +120,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 7 }];
+      return [{ version: 8 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 7, expectedVersion: 7 });
+  assert.deepEqual(result, { appliedVersion: 8, expectedVersion: 8 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 7, found 5/
+    /expected version 8, found 5/
   );
 });
 
