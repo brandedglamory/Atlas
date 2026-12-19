@@ -105,8 +105,6 @@ BEGIN
 END
 $function$;
 
-REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence
-  FROM PUBLIC, atlas_release_evidence_runtime, atlas_release_evidence_writer;
 REVOKE ALL ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
   FROM PUBLIC, atlas_release_evidence_runtime;
 GRANT EXECUTE ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
