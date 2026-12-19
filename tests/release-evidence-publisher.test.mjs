@@ -67,12 +67,15 @@ test("publisher writes one immutable ledger row per gate and closes its connecti
     databaseUrl: "postgres://test-only",
     payload: payload.artifact,
     evidenceDigest: payload.evidenceDigest,
-    sqlFactory(url, options) {
-      assert.equal(url, "postgres://test-only");
-      assert.equal(options.max, 1);
+    roleScopedSqlFactory(options) {
+      assert.equal(options.url, "postgres://test-only");
+      assert.equal(options.loginRole, "atlas_release_evidence_runtime");
+      assert.equal(options.capabilityRole, "atlas_release_evidence_writer");
+      assert.equal(options.ssl, "require");
       return {
+        async verify() { return true; },
         async unsafe(query, args) { calls.push({ query, args }); return [{ id: "fixture" }]; },
-        async end(options) { assert.equal(options.timeout, 5); ended = true; }
+        async end() { ended = true; }
       };
     }
   });
@@ -93,7 +96,7 @@ test("missing writer credential produces an artifact-only result without databas
     databaseUrl: "",
     payload: payload.artifact,
     evidenceDigest: payload.evidenceDigest,
-    sqlFactory() { throw new Error("must not connect"); }
+    roleScopedSqlFactory() { throw new Error("must not connect"); }
   });
   assert.deepEqual(result, { published: false, reason: "missing_writer_database_url", rows: 0 });
 });
