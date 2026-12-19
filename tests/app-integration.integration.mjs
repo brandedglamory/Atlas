@@ -132,15 +132,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(claimed.length, 1);
     await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)", [owner[0].id]);
     await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [owner[0].id, job[0].id]);
-    await tx.unsafe("SAVEPOINT invalid_owner_audit");
-    let deniedWrongOwner = false;
-    try {
-      await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [other[0].id, job[0].id]);
-    } catch {
-      deniedWrongOwner = true;
-      await tx.unsafe("ROLLBACK TO SAVEPOINT invalid_owner_audit");
-    }
-    assert.equal(deniedWrongOwner, true, "queue capability must not write audit events under another job owner's identity");
+    await tx.unsafe("SELECT set_config('atlas.test_other_user_id',$1,true),set_config('atlas.test_job_id',$2,true)", [other[0].id, job[0].id]);
+    await tx.unsafe("DO $ BEGIN BEGIN INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES(current_setting('atlas.test_other_user_id')::uuid,'agent_job.completed','agent_job',current_setting('atlas.test_job_id'),'{}'::jsonb); RAISE EXCEPTION 'wrong-owner audit insert unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $");
     console.log("ACL integration: RLS parent/owner attribution checks verified");
     await tx.unsafe("ROLLBACK TO SAVEPOINT rollback_acl_fixtures");
   });
