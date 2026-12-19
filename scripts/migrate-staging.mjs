@@ -49,6 +49,8 @@ try {
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_ingest_runtime");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_ingest_writer");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_ingest_writer");
+  await sql.unsafe("ALTER ROLE atlas_api_reader NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
+  await sql.unsafe("ALTER ROLE atlas_ingest_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
   await sql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_reader, atlas_ingest_writer");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_reader");
   await sql.unsafe("GRANT SELECT ON TABLE public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.audit_events, public.schema_migrations, public.release_gate_definitions, public.release_gate_evidence TO atlas_api_reader");
