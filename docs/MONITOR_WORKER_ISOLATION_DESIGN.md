@@ -86,3 +86,15 @@ Do not give the monitor capability broad delete access to all operational tables
 - Backup run writes and backup snapshot reads are different privilege domains; do not accidentally place either in the monitor or queue capability.
 - Worker-level self-health probes currently write to `source_checks`; classify these explicitly as telemetry rather than granting general graph/ingestion permissions to the monitor role.
 
+
+
+## Prepared monitor/queue ACL contract (PR #246)
+
+A staging-only SQL contract now exists at `cloudflare/staging-monitor-queue-runtime-least-privilege.sql`. It assumes separate Neon-managed login roles and creates only NOLOGIN capability roles:
+
+- `atlas_monitor_runtime` → `atlas_monitor_writer`: cross-tenant scheduler SELECT on monitor/watchlist parents; INSERT/SELECT on monitor checks and watchlist alerts, with parent-existence RLS checks. No queue, audit, user, auth, or delete access.
+- `atlas_queue_runtime` → `atlas_queue_writer`: SELECT on `agent_jobs`, column-scoped UPDATE only for status/lease/result/completion fields, and INSERT on owner-attributed `audit_events` only when the audit row matches the job owner. No monitor, watchlist, session, or user reads.
+
+Both runtime logins are required to be NOINHERIT, non-superuser, non-CREATEDB, non-CREATEROLE, non-replication and non-BYPASSRLS, with SET-only membership and no direct table/sequence grants. The script adds explicit permissive scheduler policies while retaining existing tenant policies; it does not enable BYPASSRLS or change production.
+
+The script is tested in disposable PostgreSQL by the app integration suite, but it has not been applied to Neon staging and no monitor/queue logins or secrets have been created. The worker source refactor is still required: route monitor/watchlist SQL to the monitor connection, queue claim/result/audit SQL to the queue connection, provider/graph SQL to the existing ingestion capability, backup status to a dedicated backup-status capability, and remove retention deletes from this worker until a separate maintenance capability exists.
