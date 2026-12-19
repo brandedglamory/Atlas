@@ -51,6 +51,21 @@ test("enqueue validates tenant and returns the existing row for an idempotency c
   await assert.rejects(() => enqueueAgentJob(sql,{userId:"",agent:"analysis",prompt:"brief"}),/userId/);
 });
 
+test("parent job references cannot cross tenant boundaries", async () => {
+  let checked = false;
+  const sql = mockSql(async (query, args) => {
+    assert.match(query, /SELECT id FROM agent_jobs WHERE id=\\$1 AND user_id=\\$2/);
+    assert.deepEqual(args, ["foreign-parent", "tenant-1"]);
+    checked = true;
+    return [];
+  });
+  await assert.rejects(
+    () => enqueueAgentJob(sql, { userId:"tenant-1", agent:"analysis", prompt:"child", parentJobId:"foreign-parent" }),
+    /same tenant/
+  );
+  assert.equal(checked, true);
+});
+
 test("claim uses tenant-scoped SKIP LOCKED and increments attempts under a lease", async () => {
   let captured;
   const sql=mockSql(async (query,args)=>{captured={query,args};return [{id:"job-1",attempts:1}];});
