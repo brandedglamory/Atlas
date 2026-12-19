@@ -2,7 +2,7 @@ import { test, describe, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
-import atlas, { parseJsonColumn } from "./atlas-api-staging.ts";
+import atlas, { parseJsonColumn, API_MINIMUM_SCHEMA_VERSION } from "./atlas-api-staging.ts";
 
 describe("ATLAS free-tier staging API", () => {
   test("API database access assumes the read-only role for every query path", async () => {
@@ -27,11 +27,12 @@ describe("ATLAS free-tier staging API", () => {
     assert.match(source, /pgBooleanIs\(identity\.login_can_read_sessions, false\)/);
     assert.match(source, /pgBooleanIs\(identity\.login_can_write_source_checks, false\)/);
     assert.match(source, /pgBooleanIs\(identity\.login_can_write_audit, false\)/);
-    assert.match(source, /Number\(identity\.schema_version\) === LATEST_MIGRATION_VERSION/);
+    assert.match(source, /Number\(identity\.schema_version\) >= API_MINIMUM_SCHEMA_VERSION/);
   });
 
-  test("staging schema guard tracks the latest source migration", () => {
-    assert.equal(LATEST_MIGRATION_VERSION, 7);
+  test("read-only API accepts additive migrations without requiring worker-only schema changes", () => {
+    assert.equal(API_MINIMUM_SCHEMA_VERSION, 7);
+    assert.ok(LATEST_MIGRATION_VERSION >= API_MINIMUM_SCHEMA_VERSION);
   });
 
   let originalFetch;

@@ -16,7 +16,7 @@ test("monitor capability is restricted to monitoring and watchlist tables", () =
 
 test("queue capability can atomically claim jobs and append owner-attributed audit events only", () => {
   assert.match(acl, /GRANT SELECT ON TABLE public\.agent_jobs TO atlas_queue_writer/);
-  assert.match(acl, /GRANT UPDATE\(status, started_at, result, completed_at\) ON TABLE public\.agent_jobs TO atlas_queue_writer/);
+  assert.match(acl, /GRANT UPDATE\(status, started_at, attempts, lease_owner, lease_expires_at, heartbeat_at, next_run_at, error, result, completed_at, tokens_in, tokens_out, cost_micros\) ON TABLE public\.agent_jobs TO atlas_queue_writer/);
   assert.match(acl, /GRANT INSERT ON TABLE public\.audit_events TO atlas_queue_writer/);
   assert.match(acl, /audit_events_queue_insert/);
   assert.match(acl, /CREATE POLICY audit_events_queue_insert[\s\S]*FOR INSERT TO atlas_queue_writer/);

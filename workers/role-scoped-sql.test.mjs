@@ -37,9 +37,9 @@ function fakeFactory({
         };
         return callback(tx);
       },
-      async end() {
+      async end(options) {
         ended = true;
-        calls.push({ type: "end" });
+        calls.push({ type: "end", options });
       },
     };
   };
@@ -68,6 +68,23 @@ test("role-scoped SQL verifies login/database and activates SET LOCAL ROLE befor
   assert.equal(fake.calls[0].options.ssl, "require");
   await sql.end();
   assert.equal(fake.isEnded(), true);
+  assert.deepEqual(fake.calls.find(x => x.type === "end").options, { timeout: 5 });
+});
+
+test("role-scoped SQL normalizes PostgreSQL bigint membership counts", async () => {
+  const fake = fakeFactory({
+    loginFlags: { login_memberships: "1" },
+    capabilityFlags: { parent_members: "0" }
+  });
+  const sql = createRoleScopedSql({
+    url: "postgres://atlas_monitor_runtime:secret@db.example.test/atlas_staging",
+    loginRole: "atlas_monitor_runtime",
+    capabilityRole: "atlas_monitor_writer",
+    expectedDatabase: "atlas_staging",
+    postgresFactory: fake.factory,
+  });
+  assert.equal(await sql.verify(), true);
+  await sql.end();
 });
 
 test("role-scoped SQL verifies its login and capability before worker startup", async () => {

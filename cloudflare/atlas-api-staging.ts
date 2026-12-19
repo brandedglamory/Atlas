@@ -1,8 +1,11 @@
 import postgres from "postgres";
 import { readBoundedText } from "../workers/bounded-response.mjs";
-import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import { parseGdacsRss } from "./gdacs-rss";
 import { parseNewsRss } from "./google-news-rss";
+
+// This read-only API uses only schema objects introduced by migration 7.
+// Additive worker/job migrations must not block an otherwise compatible API deployment.
+export const API_MINIMUM_SCHEMA_VERSION = 7;
 
 const SOURCES = {
   earthquakes: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
@@ -261,7 +264,7 @@ function isExpectedReaderIdentity(identity: Record<string, unknown> | undefined)
     pgBooleanIs(identity.login_can_write_source_checks, false) &&
     pgBooleanIs(identity.login_can_write_audit, false) &&
     identity.database_name === "atlas_staging" &&
-    Number(identity.schema_version) === LATEST_MIGRATION_VERSION;
+    Number(identity.schema_version) >= API_MINIMUM_SCHEMA_VERSION;
 }
 
 async function databaseHealth(env: Env) {

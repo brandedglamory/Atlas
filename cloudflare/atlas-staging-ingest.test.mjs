@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 
 describe("ATLAS isolated staging ingestion worker", () => {
   test("staging schema guard tracks the latest source migration", () => {
-    assert.equal(LATEST_MIGRATION_VERSION, 7);
+    assert.equal(LATEST_MIGRATION_VERSION, 9);
   });
 
   test("ingestion uses a separate non-inheriting login and the restricted writer capability role", async () => {

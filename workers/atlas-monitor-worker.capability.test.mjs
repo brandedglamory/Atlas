@@ -24,8 +24,8 @@ test("monitor, queue, ingestion, backup status and retention SQL route to their 
   assert.match(worker, /ingestSql\.unsafe\("INSERT INTO source_checks/);
   assert.match(worker, /ingestSql\.unsafe\("INSERT INTO knowledge_nodes/);
   assert.match(worker, /ingestSql\.unsafe\("INSERT INTO knowledge_edges/);
-  assert.match(worker, /monitorSql\.unsafe\("SELECT id,url FROM endpoint_monitors/);
-  assert.match(worker, /monitorSql\.unsafe\("SELECT id,query,kind FROM watchlists/);
+  assert.match(worker, /monitorSql\.unsafe\("WITH due AS/);
+  assert.match(worker, /monitorSql\.unsafe\("WITH due AS/);
   assert.match(worker, /monitorSql\.unsafe\("INSERT INTO endpoint_monitor_checks/);
   assert.match(worker, /monitorSql\.unsafe\("INSERT INTO watchlist_alerts/);
   assert.match(worker, /queueSql\.unsafe\("WITH picked AS/);

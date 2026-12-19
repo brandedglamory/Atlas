@@ -44,7 +44,7 @@ GRANT USAGE ON SCHEMA public TO atlas_queue_writer;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_queue_writer;
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_queue_writer;
 GRANT SELECT ON TABLE public.agent_jobs TO atlas_queue_writer;
-GRANT UPDATE(status, started_at, result, completed_at) ON TABLE public.agent_jobs TO atlas_queue_writer;
+GRANT UPDATE(status, started_at, attempts, lease_owner, lease_expires_at, heartbeat_at, next_run_at, error, result, completed_at, tokens_in, tokens_out, cost_micros) ON TABLE public.agent_jobs TO atlas_queue_writer;
 GRANT INSERT ON TABLE public.audit_events TO atlas_queue_writer;
 GRANT USAGE ON SEQUENCE public.audit_events_id_seq TO atlas_queue_writer;
 
@@ -175,6 +175,15 @@ BEGIN
      OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','started_at','UPDATE')
      OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','result','UPDATE')
      OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','completed_at','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','attempts','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','lease_owner','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','lease_expires_at','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','heartbeat_at','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','next_run_at','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','error','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','tokens_in','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','tokens_out','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','cost_micros','UPDATE')
      OR has_column_privilege('atlas_queue_writer','public.agent_jobs','user_id','UPDATE')
      OR NOT has_table_privilege('atlas_queue_writer','public.audit_events','INSERT')
      OR has_table_privilege('atlas_queue_writer','public.watchlists','SELECT')
