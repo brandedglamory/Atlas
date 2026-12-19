@@ -86,6 +86,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     expectedDatabase: "atlas_test",
     applicationName: "ATLAS integration durable queue",
     postgresFactory: postgres,
+    max: 2,
     ssl: false
   });
   let queueOwnerId;
