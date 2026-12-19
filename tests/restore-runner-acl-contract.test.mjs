@@ -13,9 +13,10 @@ test("restore ACL script uses valid dollar-quoted PL/pgSQL blocks", () => {
 test("restore runner is a SET-only capability limited to disposable staging", () => {
   assert.match(sql, /current_database\(\) !~\* '\(restore\|disposable\)'/);
   assert.match(sql, /current_database\(\) !~\* 'staging'/);
-  assert.match(sql, /CREATE ROLE atlas_restore_runner NOLOGIN/);
-  assert.match(sql, /GRANT atlas_restore_runner TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE/);
-  assert.match(sql, /REVOKE atlas_restore_runner FROM atlas_owner/);
+  assert.match(sql, /Provision atlas_restore_runner as a NOLOGIN Neon capability role/);
+  assert.match(sql, /member[.]rolname='atlas_owner'/);
+  assert.match(sql, /capability_total_members<>2/);
+  assert.match(sql, /capability_runtime_members<>1/);
   assert.match(sql, /ALTER ROLE atlas_restore_runtime LOGIN NOINHERIT;/);
   assert.doesNotMatch(sql, /ALTER ROLE atlas_restore_runtime[^;]*NOSUPERUSER/);
   assert.match(sql, /GRANT atlas_restore_runner TO atlas_restore_runtime WITH INHERIT FALSE, SET TRUE/);
