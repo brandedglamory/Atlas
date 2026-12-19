@@ -5,11 +5,9 @@ BEGIN;
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_release_evidence_writer') THEN
-    EXECUTE 'CREATE ROLE atlas_release_evidence_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_release_evidence_owner') THEN
-    EXECUTE 'CREATE ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_release_evidence_writer')
+     OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_release_evidence_owner') THEN
+    RAISE EXCEPTION 'Provision release evidence writer and owner as NOLOGIN Neon roles before applying this ACL';
   END IF;
 END
 $$;
@@ -23,6 +21,7 @@ GRANT CREATE ON SCHEMA public TO atlas_release_evidence_owner;
 GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHERIT FALSE, SET TRUE;
 -- Temporary SET-only membership lets the migration owner assume the function owner while creating its SECURITY DEFINER function.
 GRANT atlas_release_evidence_owner TO atlas_owner WITH INHERIT FALSE, SET TRUE;
+REVOKE ADMIN OPTION FOR atlas_release_evidence_owner FROM atlas_owner;
 GRANT SELECT ON TABLE public.release_gate_definitions TO atlas_release_evidence_owner;
 GRANT SELECT, INSERT ON TABLE public.release_gate_evidence TO atlas_release_evidence_owner;
 
