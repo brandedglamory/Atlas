@@ -34,10 +34,11 @@ test("logical backup covers every migrated application table and restore exclusi
   const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
   const restoreSafety = await readFile(new URL("./restore-safety.mjs", import.meta.url), "utf8");
   const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
+  const releaseMigration = await readFile(new URL("../src/migrations/010-release-gate-evidence.mjs", import.meta.url), "utf8");
   const tableBlock = app.match(/const tables=\[([^\]]+)\]/);
   assert.ok(tableBlock, "staging API must declare its backup table allowlist");
   const backedUp = new Set([...tableBlock[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
-  const migrated = new Set([...migrations.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/g)].map((match) => match[1]));
+  const migrated = new Set([...`${migrations}\\n${releaseMigration}`.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/g)].map((match) => match[1]));
   migrated.add("schema_migrations");
   assert.deepEqual([...migrated].filter((table) => !backedUp.has(table)), []);
   const restoreBlock = restoreSafety.match(/export const RESTORE_TABLES = \[([\s\S]*?)\]/);
