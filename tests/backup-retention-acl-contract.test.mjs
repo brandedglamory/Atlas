@@ -27,6 +27,7 @@ test("retention function contains fixed age-bounded predicates for every cleanup
   assert.match(retention, /status IN \('completed','failed'\)/);
   assert.match(retention, /observed_at < now\(\)-interval '90 days'/);
   assert.match(retention, /type <> 'source'/);
+  assert.match(retention, /NOT EXISTS \([\s\S]*FROM public\.knowledge_edges e[\s\S]*e\.from_id=n\.id OR e\.to_id=n\.id/);
 });
 
 test("retention is execute-only through a fixed SECURITY DEFINER function", () => {
