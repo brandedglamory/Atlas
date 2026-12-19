@@ -488,15 +488,21 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       });
       assert.deepEqual(ownerRows.map(row => row.id), [ownerWatchlistId]);
 
-      const ownerChildRows = await rlsSql.begin(async tx => {
+      // The API owns parent creation; the isolated monitor capability owns scheduler-generated child rows.
+      const monitor = await rlsSql.begin(async tx => {
+        await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
+        return tx.unsafe(
+          "INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'Owner-only monitor','https://example.test/health') RETURNING id",
+          [ownerUserId]
+        );
+      });
+      const monitorRlsSql = postgres("postgres://atlas_monitor_runtime:atlas_monitor_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+      const ownerChildRows = await monitorRlsSql.begin(async tx => {
+        await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
         await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
         const alert = await tx.unsafe(
           "INSERT INTO watchlist_alerts(watchlist_id,source_ref,title) VALUES($1,'ci-rls-alert','Owner-only alert') RETURNING id",
           [ownerWatchlistId]
-        );
-        const monitor = await tx.unsafe(
-          "INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'Owner-only monitor','https://example.test/health') RETURNING id",
-          [ownerUserId]
         );
         const check = await tx.unsafe(
           "INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,true,'CI fixture') RETURNING id",
@@ -545,6 +551,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       const afterDeniedWrite = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
       assert.equal(afterDeniedWrite.length, 0);
     } finally {
+      await monitorRlsSql.end();
       await rlsSql.end();
     }
 
