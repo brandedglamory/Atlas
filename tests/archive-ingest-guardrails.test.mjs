@@ -11,13 +11,13 @@ test("archive ingest delegates persistence to a separate database capability", (
   assert.match(app, /persistArchiveBatch\(archiveSql,me\.id,items,b\.items\.length\)/);
   assert.match(app, /if\(!archiveSql\)return Response\.json\(\{error:"Archive ingestion capability is not configured"\},\{status:503,headers\}\)/);
   assert.match(app, /session_user AS login,current_user AS active_role,current_database\(\) AS database/);
-  assert.match(app, /active_role!=="atlas_ingest_writer"/);
+  assert.match(app, /active_role!=="atlas_archive_writer"/);
   assert.doesNotMatch(app, /persistArchiveBatch\(sql,me\.id/);
 });
 
 test("archive writes assume the ingestion capability and set tenant audit context transaction-locally", () => {
   assert.match(helper, /return sql\.begin\(async tx =>/);
-  assert.match(helper, /SET LOCAL ROLE atlas_ingest_writer/);
+  assert.match(helper, /SET LOCAL ROLE atlas_archive_writer/);
   assert.match(helper, /set_config\('atlas\.user_id',\$1,true\)/);
   assert.match(helper, /INSERT INTO audit_events/);
 });
@@ -26,7 +26,7 @@ test("archive runtime login is non-inheriting and has no direct data grants", ()
   assert.match(roleAcl, /ALTER ROLE atlas_archive_runtime NOINHERIT/);
   assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON SCHEMA public FROM atlas_archive_runtime/);\n  assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_archive_runtime/);
   assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_archive_runtime/);
-  assert.match(roleAcl, /GRANT atlas_ingest_writer TO atlas_archive_runtime WITH INHERIT FALSE, SET TRUE/);
+  assert.match(roleAcl, /GRANT atlas_archive_writer TO atlas_archive_runtime WITH INHERIT FALSE, SET TRUE/);
   assert.match(roleAcl, /direct_table_privileges <> 0 OR direct_sequence_privileges <> 0/);
   assert.match(roleAcl, /membership_count <> 1/);
 });
