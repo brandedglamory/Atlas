@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
 import { createRoleScopedSql } from "../workers/role-scoped-sql.mjs";
+import { RELEASE_GATES, RELEASE_GATE_MANIFEST_VERSION } from "../src/release-gates.mjs";
 import { enqueueAgentJob, claimAgentJobs, heartbeatAgentJob, completeAgentJob, failAgentJob, reclaimExpiredAgentJobs, claimAgentJobsForWorker, heartbeatAgentJobForWorker, completeAgentJobForWorker, failAgentJobForWorker, reclaimExpiredAgentJobsForWorker } from "../src/agent-job-engine.mjs";
 
 const base = "http://127.0.0.1:8080";
@@ -41,6 +42,25 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(archiveRoleCheck[0].login_graph_insert, false);
   assert.equal(archiveRoleCheck[0].writer_graph_insert, true);
   assert.equal(archiveRoleCheck[0].writer_user_read, false);
+  await adminSql.unsafe("CREATE ROLE atlas_release_evidence_runtime LOGIN PASSWORD 'atlas_release_evidence_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_release_evidence_runtime");
+  await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime");
+  const releaseEvidenceAcl = await readFile(new URL("../cloudflare/staging-release-evidence-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(releaseEvidenceAcl);
+  const releaseEvidenceSql = createRoleScopedSql({
+    url: "postgres://atlas_release_evidence_runtime:atlas_release_evidence_test_password@127.0.0.1:5432/atlas_test",
+    loginRole: "atlas_release_evidence_runtime",
+    capabilityRole: "atlas_release_evidence_writer",
+    expectedDatabase: "atlas_test",
+    applicationName: "ATLAS integration release evidence writer",
+    postgresFactory: postgres,
+    ssl: false
+  });
+  assert.equal(await releaseEvidenceSql.verify(), true);
+  const releaseWriterRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_release_evidence_runtime','public.release_gate_evidence','SELECT') AS login_read, has_table_privilege('atlas_release_evidence_writer','public.release_gate_evidence','INSERT') AS writer_insert, has_function_privilege('atlas_release_evidence_writer','public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)','EXECUTE') AS writer_execute");
+  assert.equal(releaseWriterRoleCheck[0].login_read, false);
+  assert.equal(releaseWriterRoleCheck[0].writer_insert, false);
+  assert.equal(releaseWriterRoleCheck[0].writer_execute, true);
   await adminSql.unsafe("CREATE ROLE atlas_monitor_runtime LOGIN PASSWORD 'atlas_monitor_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("CREATE ROLE atlas_queue_runtime LOGIN PASSWORD 'atlas_queue_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   for (const role of ["atlas_monitor_runtime", "atlas_queue_runtime"]) {
