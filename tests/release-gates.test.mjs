@@ -16,6 +16,7 @@ const definitions = RELEASE_GATES.map(gate => ({
 function evidenceFor(gate, overrides = {}) {
   const verifiedAt = new Date(now.getTime() - 1000);
   return {
+    manifest_version: RELEASE_GATE_MANIFEST_VERSION,
     gate_id: gate.id,
     result: "passed",
     commit_sha: commit,
