@@ -1,0 +1,83 @@
+name: ATLAS isolated staging restore drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_object_key:
+        description: "Exact encrypted B2 object key (atlas/db/*.json.gz.enc)"
+        required: true
+        type: string
+      confirm_restore:
+        description: "Confirm restore into the dedicated disposable staging database"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-restore:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_restore == true
+    runs-on: ubuntu-latest
+    environment: test
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install restore dependencies
+        run: bun install --frozen-lockfile
+      - name: Validate staging-only restore configuration
+        env:
+          ATLAS_RESTORE_DATABASE_URL: ${{ secrets.ATLAS_RESTORE_DATABASE_URL }}
+          ATLAS_RESTORE_ALLOWED_HOST: ${{ vars.ATLAS_RESTORE_ALLOWED_HOST }}
+          ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+          ATLAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.ATLAS_BACKUP_ENCRYPTION_KEY }}
+          S3_ENDPOINT: ${{ vars.ATLAS_STAGING_B2_ENDPOINT }}
+          S3_BUCKET: ${{ vars.ATLAS_STAGING_B2_BUCKET }}
+          S3_REGION: ${{ vars.ATLAS_STAGING_B2_REGION }}
+          S3_ACCESS_KEY_ID: ${{ secrets.ATLAS_STAGING_B2_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.ATLAS_STAGING_B2_SECRET_ACCESS_KEY }}
+          BACKUP_OBJECT_KEY: ${{ inputs.backup_object_key }}
+        run: |
+          test -n "$ATLAS_RESTORE_DATABASE_URL"
+          test -n "$ATLAS_RESTORE_ALLOWED_HOST"
+          test -n "$ATLAS_RELEASE_EVIDENCE_DATABASE_URL"
+          test -n "$ATLAS_BACKUP_ENCRYPTION_KEY"
+          test -n "$S3_ENDPOINT"
+          test -n "$S3_BUCKET"
+          test -n "$S3_REGION"
+          test -n "$S3_ACCESS_KEY_ID"
+          test -n "$S3_SECRET_ACCESS_KEY"
+          case "$BACKUP_OBJECT_KEY" in
+            atlas/db/*.json.gz.enc) ;;
+            *) echo "Refusing non-ATLAS encrypted backup object key" >&2; exit 1 ;;
+          esac
+      - name: Restore and verify isolated database, then publish evidence
+        env:
+          ATLAS_ENV: staging
+          ATLAS_RESTORE_CONFIRM: RESTORE_TO_DISPOSABLE_STAGING
+          ATLAS_RESTORE_DATABASE_URL: ${{ secrets.ATLAS_RESTORE_DATABASE_URL }}
+          ATLAS_RESTORE_ALLOWED_HOST: ${{ vars.ATLAS_RESTORE_ALLOWED_HOST }}
+          ATLAS_RESTORE_OBJECT_KEY: ${{ inputs.backup_object_key }}
+          ATLAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.ATLAS_BACKUP_ENCRYPTION_KEY }}
+          ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+          ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
+          ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/restore-drill-evidence.json
+          S3_ENDPOINT: ${{ vars.ATLAS_STAGING_B2_ENDPOINT }}
+          S3_BUCKET: ${{ vars.ATLAS_STAGING_B2_BUCKET }}
+          S3_REGION: ${{ vars.ATLAS_STAGING_B2_REGION }}
+          S3_ACCESS_KEY_ID: ${{ secrets.ATLAS_STAGING_B2_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.ATLAS_STAGING_B2_SECRET_ACCESS_KEY }}
+        run: bun workers/restore-staging-backup.mjs
+      - name: Upload verified restore evidence artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-restore-drill-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/restore-drill-evidence.json
+          if-no-files-found: error
+          retention-days: 90
