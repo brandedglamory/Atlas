@@ -18,7 +18,7 @@ const requiredGrantStatements = [
 test("staging migration rebuilds API grants from an explicit table allowlist", () => {
   assert.match(migration, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(migration, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
-  assert.match(migration, /GRANT SELECT ON TABLE public\.users,[\s\S]*public\.schema_migrations TO atlas_api_runtime/);
+  assert.match(migration, /GRANT SELECT ON TABLE public\.users,[\s\S]*public\\.schema_migrations,[\\s\\S]*public\\.release_gate_definitions,[\\s\\S]*public\\.release_gate_evidence TO atlas_api_runtime/);
   for (const pattern of requiredGrantStatements) assert.match(migration, pattern);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_api_runtime/);
@@ -39,6 +39,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
   ]) assert.match(migration, new RegExp(key));
   for (const key of [
+    "api_runtime_insert_release_evidence", "api_runtime_update_release_evidence", "api_runtime_delete_release_evidence",
     "api_runtime_update_sessions", "api_runtime_update_verification_tokens",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
