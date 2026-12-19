@@ -24,7 +24,7 @@ The Cloudflare Workers and Render application are isolated staging deployments, 
 - Install: `bun install --frozen-lockfile`
 - Start: `bun run start`
 - Tests: `npm test` (Node.js 22); Cloudflare edge tests: `bun test cloudflare/worker.test.mjs`
-- CI compiles the application, monitoring worker and Cloudflare gateway with Bun 1.4.4; runs 48 Node tests and 9 Cloudflare Bun tests; and starts the app/worker against disposable PostgreSQL 16 with local USGS/EONET fixtures and an email stub.
+- CI compiles the application, monitoring worker and Cloudflare gateway with Bun 1.4.4; runs the repository's Node and Cloudflare worker test suites; and exercises application/worker database behavior against disposable PostgreSQL 16 with local USGS/EONET fixtures and an email stub. Treat the GitHub Actions run for the exact commit as the source of truth for pass/fail status and test counts.
 
 ## Application configuration
 
@@ -45,9 +45,11 @@ Optional:
 
 ## Database migrations
 
-The application uses an advisory-lock-protected, transactional migration runner. Migration versions 1–5 cover the baseline schema, monitoring telemetry, email verification, retention indexes, and agent-job leases; version 6 adds governed integration registrations; version 7 enables tenant row-level security for user-owned data and integration registrations. The runner records applied versions in `schema_migrations`.\n\nFor isolated staging, apply schema changes through the manual GitHub Actions migration workflow using the dedicated `atlas_owner` migration credential. The application runtime must use the restricted `atlas_worker` credential with `ATLAS_RUN_MIGRATIONS=false`; startup then verifies that the migration ledger is current and fails closed if it is not. The migration workflow grants only the table/sequence DML privileges required by the application and sets matching default privileges for future objects. Never give the runtime role schema CREATE or migration-owner credentials.
+The application uses an advisory-lock-protected, transactional migration runner. Migration versions 1–5 cover the baseline schema, monitoring telemetry, email verification, retention indexes, and agent-job leases; version 6 adds governed integration registrations; version 7 enables tenant row-level security; version 8 adds fair monitor/watchlist scheduling; and version 9 adds durable tenant-scoped agent jobs, leases, retries, and audit attribution. The runner records applied versions in `schema_migrations` and the current source migration head is version 9.
 
-The integration workflow verifies a clean PostgreSQL 16 installation and checks the recorded migration versions. The isolated staging database has reached schema version 7, including tenant RLS migration 0007. Do not connect this branch to a production database until a separate staging environment, independently restorable backup, migration review, and deployment plan are approved.
+For isolated staging, apply schema changes through the manual GitHub Actions migration workflow using the dedicated `atlas_owner` migration credential. The application runtime must use the restricted `atlas_worker` credential with `ATLAS_RUN_MIGRATIONS=false`; startup then verifies that the migration ledger is current and fails closed if it is not. The migration workflow grants only the table/sequence DML privileges required by the application and sets matching default privileges for future objects. Never give the runtime role schema CREATE or migration-owner credentials.
+
+The integration workflow verifies a clean PostgreSQL 16 installation and checks the recorded migration versions. The last staging-ledger version documented in this README was 7; staging must be independently checked and advanced through migrations 8–9 before any runtime depending on those migrations is deployed. Do not infer staging schema state from source or CI success. Do not connect this branch to production until an independently restorable staging backup, migration review, and deployment plan are approved.
 
 ## Governed imported-project registry
 
