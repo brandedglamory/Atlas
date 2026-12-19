@@ -79,6 +79,15 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(queueRoleCheck[0].session_read, false);
   console.log("ACL integration: queue capability boundary verified");
 
+  const monitorSql = createRoleScopedSql({
+    url: "postgres://atlas_monitor_runtime:atlas_monitor_test_password@127.0.0.1:5432/atlas_test",
+    loginRole: "atlas_monitor_runtime",
+    capabilityRole: "atlas_monitor_writer",
+    expectedDatabase: "atlas_test",
+    applicationName: "ATLAS integration monitor scheduler",
+    postgresFactory: postgres,
+    ssl: false
+  });
   const queueSql = createRoleScopedSql({
     url: "postgres://atlas_queue_runtime:atlas_queue_test_password@127.0.0.1:5432/atlas_test",
     loginRole: "atlas_queue_runtime",
@@ -92,11 +101,44 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   let queueOwnerId;
   let foreignOwnerId;
   try {
+    assert.equal(await monitorSql.verify(), true);
     assert.equal(await queueSql.verify(), true);
     const queueOwner = await adminSql.unsafe(
       "INSERT INTO users(email,display_name,password_hash) VALUES('durable-queue-acl@example.test','Durable Queue Fixture','not-a-real-password-hash') RETURNING id"
     );
     queueOwnerId = queueOwner[0].id;
+    const monitorFixture = await adminSql.unsafe(
+      "INSERT INTO endpoint_monitors(user_id,name,url,next_check_at) VALUES($1,'Monitor ACL fixture','https://example.test',now()-interval '1 minute') RETURNING id",
+      [queueOwnerId]
+    );
+    const watchlistFixture = await adminSql.unsafe(
+      "INSERT INTO watchlists(user_id,name,query,kind,next_check_at) VALUES($1,'Watchlist ACL fixture','ATLAS','news',now()-interval '1 minute') RETURNING id",
+      [queueOwnerId]
+    );
+    const dueMonitors = await monitorSql.unsafe(
+      "WITH due AS (SELECT id FROM endpoint_monitors WHERE next_check_at IS NULL OR next_check_at<=now() ORDER BY COALESCE(next_check_at,created_at),created_at LIMIT 50 FOR UPDATE SKIP LOCKED) UPDATE endpoint_monitors m SET next_check_at=now()+interval '5 minutes' FROM due WHERE m.id=due.id RETURNING m.id,m.url"
+    );
+    assert.ok(dueMonitors.some(row => row.id === monitorFixture[0].id));
+    const dueWatchlists = await monitorSql.unsafe(
+      "WITH due AS (SELECT id FROM watchlists WHERE next_check_at IS NULL OR next_check_at<=now() ORDER BY COALESCE(next_check_at,created_at),created_at LIMIT 20 FOR UPDATE SKIP LOCKED) UPDATE watchlists w SET next_check_at=now()+interval '5 minutes' FROM due WHERE w.id=due.id RETURNING w.id,w.query,w.kind"
+    );
+    assert.ok(dueWatchlists.some(row => row.id === watchlistFixture[0].id));
+    await monitorSql.unsafe(
+      "INSERT INTO endpoint_monitor_checks(monitor_id,status_code,ok,latency_ms,detail) VALUES($1,200,true,10,'ACL integration')",
+      [monitorFixture[0].id]
+    );
+    await monitorSql.unsafe(
+      "INSERT INTO watchlist_alerts(watchlist_id,source_ref,title,url,summary) VALUES($1,'acl-fixture','ACL integration','https://example.test','ACL integration')",
+      [watchlistFixture[0].id]
+    );
+    await assert.rejects(
+      () => monitorSql.unsafe("UPDATE endpoint_monitors SET url='https://forbidden.test' WHERE id=$1", [monitorFixture[0].id]),
+      /permission denied/i
+    );
+    await assert.rejects(
+      () => monitorSql.unsafe("UPDATE watchlists SET query='forbidden' WHERE id=$1", [watchlistFixture[0].id]),
+      /permission denied/i
+    );
     const foreignOwner = await adminSql.unsafe(
       "INSERT INTO users(email,display_name,password_hash) VALUES('durable-queue-foreign@example.test','Foreign Queue Fixture','not-a-real-password-hash') RETURNING id"
     );
@@ -261,6 +303,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(concurrentCompleted.status, "completed");
     console.log("ACL integration: tenant-scoped and cross-tenant worker queue transitions, lease recovery, retry exhaustion and audit attribution verified");
   } finally {
+    await monitorSql.end();
     await queueSql.end();
     if (queueOwnerId) await adminSql.unsafe("DELETE FROM users WHERE id=$1", [queueOwnerId]);
     if (foreignOwnerId) await adminSql.unsafe("DELETE FROM users WHERE id=$1", [foreignOwnerId]);
