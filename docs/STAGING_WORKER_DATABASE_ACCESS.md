@@ -122,3 +122,8 @@ The separate Render application login `atlas_api_runtime` is now `NOINHERIT` and
 - Until those five secrets and the enable variable are configured, the monitor worker is build-valid but not executing on a schedule. The user can configure them under GitHub Settings → Environments → `test` without posting credentials in chat.
 
 - A new empty schema-9 restore target `atlas_staging_restore_20261219` was created on the isolated restore branch `br-steep-violet-b6p67jlq`. The `atlas_restore_runner` login was set NOINHERIT and granted only the required restore-target table/sequence scope. A rollback-only probe successfully locked all restore tables, inserted a user/watchlist/job/audit fixture, exercised sequence access, and rolled every fixture back. The Render `ATLAS_RESTORE_DATABASE_URL` still points to the older non-empty database; the new role-scoped URL must be installed manually in Render before the restore drill.
+
+
+## External GitHub Actions runner self-check behavior
+
+The isolated GitHub Actions staging worker is an external runner, not a process inside the ATLAS application network. When `ATLAS_ENV=staging` and neither `RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL` nor the internal Railway fallback is configured, the worker marks its optional in-cluster self-check as `not-configured` rather than degrading the run. Configured self-check targets are still checked normally. Production behavior is unchanged. The scheduled job remains gated by `vars.ATLAS_STAGING_MONITOR_WORKER_ENABLED=true` and the five dedicated staging capability URL secrets in the `test` GitHub Environment.
