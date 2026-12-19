@@ -5,6 +5,8 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
+import { createRoleScopedSql } from "../workers/role-scoped-sql.mjs";
+import { enqueueAgentJob, claimAgentJobs, heartbeatAgentJob, completeAgentJob, failAgentJob, reclaimExpiredAgentJobs } from "../src/agent-job-engine.mjs";
 
 const base = "http://127.0.0.1:8080";
 const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(10000) });
@@ -76,6 +78,87 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(queueRoleCheck[0].monitor_read, false);
   assert.equal(queueRoleCheck[0].session_read, false);
   console.log("ACL integration: queue capability boundary verified");
+
+  const queueSql = createRoleScopedSql({
+    url: "postgres://atlas_queue_runtime:atlas_queue_test_password@127.0.0.1:5432/atlas_test",
+    loginRole: "atlas_queue_runtime",
+    capabilityRole: "atlas_queue_writer",
+    expectedDatabase: "atlas_test",
+    applicationName: "ATLAS integration durable queue",
+    postgresFactory: postgres,
+    ssl: false
+  });
+  let queueOwnerId;
+  try {
+    assert.equal(await queueSql.verify(), true);
+    const queueOwner = await adminSql.unsafe(
+      "INSERT INTO users(email,display_name,password_hash) VALUES('durable-queue-acl@example.test','Durable Queue Fixture','not-a-real-password-hash') RETURNING id"
+    );
+    queueOwnerId = queueOwner[0].id;
+    const firstEnqueue = await enqueueAgentJob(adminSql, {
+      userId: queueOwnerId, agent: "analysis", prompt: "Disposable durable queue integration",
+      idempotencyKey: "durable-queue-integration-1", maxAttempts: 3
+    });
+    const duplicateEnqueue = await enqueueAgentJob(adminSql, {
+      userId: queueOwnerId, agent: "analysis", prompt: "Disposable durable queue integration",
+      idempotencyKey: "durable-queue-integration-1", maxAttempts: 3
+    });
+    assert.equal(firstEnqueue.created, true);
+    assert.equal(duplicateEnqueue.created, false);
+    assert.equal(duplicateEnqueue.job.id, firstEnqueue.job.id);
+
+    const claimed = await claimAgentJobs(queueSql, {
+      userId: queueOwnerId, workerId: "integration-worker-a", limit: 1, leaseSeconds: 30
+    });
+    assert.equal(claimed.length, 1);
+    assert.equal(claimed[0].id, firstEnqueue.job.id);
+    assert.equal(claimed[0].attempts, 1);
+    assert.ok(await heartbeatAgentJob(queueSql, {
+      userId: queueOwnerId, jobId: claimed[0].id, workerId: "integration-worker-a", leaseSeconds: 45
+    }));
+    const completed = await completeAgentJob(queueSql, {
+      userId: queueOwnerId, jobId: claimed[0].id, workerId: "integration-worker-a",
+      result: { verified: true }, tokensIn: 12, tokensOut: 34, costMicros: 56
+    });
+    assert.equal(completed.status, "completed");
+    assert.equal(Number(completed.tokens_in), 12);
+    assert.equal(Number(completed.tokens_out), 34);
+    assert.equal(Number(completed.cost_micros), 56);
+
+    const failedEnqueue = await enqueueAgentJob(adminSql, {
+      userId: queueOwnerId, agent: "analysis", prompt: "Dead-letter fixture", maxAttempts: 1
+    });
+    const failedClaim = await claimAgentJobs(queueSql, {
+      userId: queueOwnerId, workerId: "integration-worker-b", limit: 1, leaseSeconds: 30
+    });
+    assert.equal(failedClaim[0].id, failedEnqueue.job.id);
+    const deadLetter = await failAgentJob(queueSql, {
+      userId: queueOwnerId, jobId: failedClaim[0].id, workerId: "integration-worker-b",
+      error: "provider unavailable"
+    });
+    assert.equal(deadLetter.status, "dead_letter");
+
+    const expiredEnqueue = await enqueueAgentJob(adminSql, {
+      userId: queueOwnerId, agent: "analysis", prompt: "Expired lease fixture", maxAttempts: 2
+    });
+    const expiredClaim = await claimAgentJobs(queueSql, {
+      userId: queueOwnerId, workerId: "integration-worker-c", limit: 1, leaseSeconds: 30
+    });
+    assert.equal(expiredClaim[0].id, expiredEnqueue.job.id);
+    await adminSql.unsafe(
+      "UPDATE agent_jobs SET lease_expires_at=now()-interval '1 second' WHERE id=$1",
+      [expiredClaim[0].id]
+    );
+    const reclaimed = await reclaimExpiredAgentJobs(queueSql, { userId: queueOwnerId, limit: 10 });
+    assert.equal(reclaimed.length, 1);
+    assert.equal(reclaimed[0].id, expiredEnqueue.job.id);
+    assert.equal(reclaimed[0].status, "queued");
+    console.log("ACL integration: durable queue idempotency, leases, completion, retry exhaustion and recovery verified");
+  } finally {
+    await queueSql.end();
+    if (queueOwnerId) await adminSql.unsafe("DELETE FROM users WHERE id=$1", [queueOwnerId]);
+  }
+
   await adminSql.unsafe("CREATE ROLE atlas_backup_status_runtime LOGIN PASSWORD 'atlas_backup_status_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("CREATE ROLE atlas_retention_runtime LOGIN PASSWORD 'atlas_retention_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   for (const role of ["atlas_backup_status_runtime", "atlas_retention_runtime"]) {
