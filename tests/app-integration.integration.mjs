@@ -69,40 +69,37 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(queueRoleCheck[0].monitor_read, false);
   assert.equal(queueRoleCheck[0].session_read, false);
   console.log("ACL integration: queue capability boundary verified");
-  const rollbackSentinel = new Error("rollback monitor/queue ACL fixtures");
-  try {
-    await adminSql.begin(async tx => {
-      const users = await tx.unsafe("INSERT INTO users(email,display_name,password_hash) VALUES('monitor-queue-acl@example.test','ACL Fixture','not-a-real-password-hash'),('monitor-queue-acl-other@example.test','ACL Fixture Other','not-a-real-password-hash') RETURNING id");
-      const monitor = await tx.unsafe("INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'ACL fixture monitor','https://example.test/health') RETURNING id", [users[0].id]);
-      const watchlist = await tx.unsafe("INSERT INTO watchlists(user_id,name,query,kind) VALUES($1,'ACL fixture watchlist','example','news') RETURNING id", [users[0].id]);
-      const job = await tx.unsafe("INSERT INTO agent_jobs(user_id,agent,prompt,status) VALUES($1,'analysis','ACL fixture queue job','queued') RETURNING id", [users[0].id]);
-      await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
-      const visibleMonitor = await tx.unsafe("SELECT id FROM endpoint_monitors WHERE id=$1", [monitor[0].id]);
-      assert.equal(visibleMonitor.length, 1, "monitor capability must read scheduler targets across tenant context");
-      await tx.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,true,'disposable ACL test')", [monitor[0].id]);
-      await tx.unsafe("INSERT INTO watchlist_alerts(watchlist_id,source_ref,title,url) VALUES($1,'acl-test','Disposable ACL test','https://example.test/item')", [watchlist[0].id]);
-      await tx.unsafe("RESET ROLE");
-      await tx.unsafe("SET LOCAL ROLE atlas_queue_writer");
-      const visibleJob = await tx.unsafe("SELECT id FROM agent_jobs WHERE id=$1", [job[0].id]);
-      assert.equal(visibleJob.length, 1, "queue capability must claim cross-tenant jobs");
-      const claimed = await tx.unsafe("UPDATE agent_jobs SET status='running',started_at=now() WHERE id=$1 RETURNING id", [job[0].id]);
-      assert.equal(claimed.length, 1);
-      await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [users[0].id, job[0].id]);
-      await tx.unsafe("SAVEPOINT invalid_owner_audit");
-      let deniedWrongOwner = false;
-      try {
-        await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [users[1].id, job[0].id]);
-      } catch {
-        deniedWrongOwner = true;
-        await tx.unsafe("ROLLBACK TO SAVEPOINT invalid_owner_audit");
-      }
-      assert.equal(deniedWrongOwner, true, "queue capability must not write audit events under another job owner's identity");
-      console.log("ACL integration: RLS parent/owner attribution checks verified");
-      throw rollbackSentinel;
-    });
-  } catch (error) {
-    if (error !== rollbackSentinel) throw error;
-  }
+  await adminSql.begin(async tx => {
+    await tx.unsafe("SAVEPOINT rollback_acl_fixtures");
+    const owner = await tx.unsafe("INSERT INTO users(email,display_name,password_hash) VALUES('monitor-queue-acl@example.test','ACL Fixture','not-a-real-password-hash') RETURNING id");
+    const other = await tx.unsafe("INSERT INTO users(email,display_name,password_hash) VALUES('monitor-queue-acl-other@example.test','ACL Fixture Other','not-a-real-password-hash') RETURNING id");
+    const monitor = await tx.unsafe("INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'ACL fixture monitor','https://example.test/health') RETURNING id", [owner[0].id]);
+    const watchlist = await tx.unsafe("INSERT INTO watchlists(user_id,name,query,kind) VALUES($1,'ACL fixture watchlist','example','news') RETURNING id", [owner[0].id]);
+    const job = await tx.unsafe("INSERT INTO agent_jobs(user_id,agent,prompt,status) VALUES($1,'analysis','ACL fixture queue job','queued') RETURNING id", [owner[0].id]);
+    await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
+    const visibleMonitor = await tx.unsafe("SELECT id FROM endpoint_monitors WHERE id=$1", [monitor[0].id]);
+    assert.equal(visibleMonitor.length, 1, "monitor capability must read scheduler targets across tenant context");
+    await tx.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,true,'disposable ACL test')", [monitor[0].id]);
+    await tx.unsafe("INSERT INTO watchlist_alerts(watchlist_id,source_ref,title,url) VALUES($1,'acl-test','Disposable ACL test','https://example.test/item')", [watchlist[0].id]);
+    await tx.unsafe("RESET ROLE");
+    await tx.unsafe("SET LOCAL ROLE atlas_queue_writer");
+    const visibleJob = await tx.unsafe("SELECT id FROM agent_jobs WHERE id=$1", [job[0].id]);
+    assert.equal(visibleJob.length, 1, "queue capability must claim cross-tenant jobs");
+    const claimed = await tx.unsafe("UPDATE agent_jobs SET status='running',started_at=now() WHERE id=$1 RETURNING id", [job[0].id]);
+    assert.equal(claimed.length, 1);
+    await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [owner[0].id, job[0].id]);
+    await tx.unsafe("SAVEPOINT invalid_owner_audit");
+    let deniedWrongOwner = false;
+    try {
+      await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [other[0].id, job[0].id]);
+    } catch {
+      deniedWrongOwner = true;
+      await tx.unsafe("ROLLBACK TO SAVEPOINT invalid_owner_audit");
+    }
+    assert.equal(deniedWrongOwner, true, "queue capability must not write audit events under another job owner's identity");
+    console.log("ACL integration: RLS parent/owner attribution checks verified");
+    await tx.unsafe("ROLLBACK TO SAVEPOINT rollback_acl_fixtures");
+  });
   console.log("ACL integration: rollback-only fixtures cleaned up");
   const graphAcl = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS node_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS edge_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS edge_sequence");
   assert.equal(graphAcl[0].node_insert, false);
