@@ -22,6 +22,12 @@ GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHER
 -- Temporary SET-only membership lets the migration owner assume the function owner while creating its SECURITY DEFINER function.
 GRANT atlas_release_evidence_owner TO atlas_owner WITH INHERIT FALSE, SET TRUE;
 REVOKE ADMIN OPTION FOR atlas_release_evidence_owner FROM atlas_owner;
+REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA public
+  FROM atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public
+  FROM atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner;
+
 GRANT SELECT ON TABLE public.release_gate_definitions TO atlas_release_evidence_owner;
 GRANT SELECT, INSERT ON TABLE public.release_gate_evidence TO atlas_release_evidence_owner;
 
@@ -29,12 +35,6 @@ DROP POLICY IF EXISTS release_gate_evidence_writer_insert ON public.release_gate
 CREATE POLICY release_gate_evidence_writer_insert ON public.release_gate_evidence
   FOR INSERT TO atlas_release_evidence_owner
   WITH CHECK (current_user='atlas_release_evidence_owner');
-
-REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM PUBLIC;
-REVOKE ALL ON ALL TABLES IN SCHEMA public
-  FROM atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA public
-  FROM atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner;
 
 SET ROLE atlas_release_evidence_owner;
 
