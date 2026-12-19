@@ -32,7 +32,8 @@ The SQL files under `migrations/` are the reviewed statement ledger and must mat
 The worker source now calls the durable engine; do not provision its runtime role, apply migration 9 or deploy the monitor worker until:
 1. CI is green for the complete PR.
 2. The queue runtime role has the exact required table privileges and tenant RLS behaviour.
-3. A disposable staging test proves concurrent claims, worker termination, lease expiry, retry and dead-letter behaviour.
-4. A real restore drill confirms the new columns and migration ledger restore correctly.
+3. CI's disposable-PostgreSQL integration proves concurrent claims, simulated worker termination through lease expiry, retry, dead-letter and tenant-attributed audit behaviour.
+4. An isolated Neon staging run verifies the provisioned queue login and RLS policies against the real staging branch.
+5. A real restore drill confirms the new columns and migration ledger restore correctly.
 
 Production Railway and production databases are out of scope for this change.
