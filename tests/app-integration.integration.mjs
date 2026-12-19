@@ -89,12 +89,27 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     ssl: false
   });
   let queueOwnerId;
+  let foreignOwnerId;
   try {
     assert.equal(await queueSql.verify(), true);
     const queueOwner = await adminSql.unsafe(
       "INSERT INTO users(email,display_name,password_hash) VALUES('durable-queue-acl@example.test','Durable Queue Fixture','not-a-real-password-hash') RETURNING id"
     );
     queueOwnerId = queueOwner[0].id;
+    const foreignOwner = await adminSql.unsafe(
+      "INSERT INTO users(email,display_name,password_hash) VALUES('durable-queue-foreign@example.test','Foreign Queue Fixture','not-a-real-password-hash') RETURNING id"
+    );
+    foreignOwnerId = foreignOwner[0].id;
+    const foreignParent = await enqueueAgentJob(adminSql, {
+      userId: foreignOwnerId, agent: "analysis", prompt: "Foreign tenant parent"
+    });
+    await assert.rejects(
+      () => enqueueAgentJob(adminSql, {
+        userId: queueOwnerId, agent: "analysis", prompt: "Cross-tenant child",
+        parentJobId: foreignParent.job.id
+      }),
+      /same tenant/
+    );
     const firstEnqueue = await enqueueAgentJob(adminSql, {
       userId: queueOwnerId, agent: "analysis", prompt: "Disposable durable queue integration",
       idempotencyKey: "durable-queue-integration-1", maxAttempts: 3
@@ -157,6 +172,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   } finally {
     await queueSql.end();
     if (queueOwnerId) await adminSql.unsafe("DELETE FROM users WHERE id=$1", [queueOwnerId]);
+    if (foreignOwnerId) await adminSql.unsafe("DELETE FROM users WHERE id=$1", [foreignOwnerId]);
   }
 
   await adminSql.unsafe("CREATE ROLE atlas_backup_status_runtime LOGIN PASSWORD 'atlas_backup_status_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
