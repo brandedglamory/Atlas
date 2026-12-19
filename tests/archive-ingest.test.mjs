@@ -29,19 +29,21 @@ const records = [
   { identifier: "record-2", title: "Record Two", provider: "Internet Archive" }
 ];
 
-test("archive records, source edges and audit event commit as one transaction", async () => {
+test("archive records, source edges and audit event commit as one capability-scoped transaction", async () => {
   const db = transactionalFake();
   const stored = await persistArchiveBatch(db, "user-1", records, 2);
   assert.equal(stored, 2);
-  assert.equal(db.committed.length, 6);
-  assert.match(db.committed[0].query, /source:internet-archive/);
-  assert.match(db.committed[1].query, /archive_item/);
-  assert.match(db.committed[2].query, /knowledge_edges/);
-  assert.match(db.committed[5].query, /INSERT INTO audit_events/);
+  assert.equal(db.committed.length, 8);
+  assert.match(db.committed[0].query, /SET LOCAL ROLE atlas_archive_writer/);
+  assert.match(db.committed[1].query, /set_config\('atlas.user_id'/);
+  assert.match(db.committed[2].query, /source:internet-archive/);
+  assert.match(db.committed[3].query, /archive_item/);
+  assert.match(db.committed[4].query, /knowledge_edges/);
+  assert.match(db.committed[7].query, /INSERT INTO audit_events/);
 });
 
 test("a mid-batch failure rolls back every archive and audit write", async () => {
-  const db = transactionalFake(4);
+  const db = transactionalFake(6);
   await assert.rejects(persistArchiveBatch(db, "user-1", records, 2), /simulated database write failure/);
   assert.equal(db.committed.length, 0);
 });
@@ -49,6 +51,7 @@ test("a mid-batch failure rolls back every archive and audit write", async () =>
 test("an empty accepted batch still records the source and audit atomically", async () => {
   const db = transactionalFake();
   assert.equal(await persistArchiveBatch(db, "user-1", [], 0), 0);
-  assert.equal(db.committed.length, 2);
-  assert.match(db.committed[1].query, /INSERT INTO audit_events/);
+  assert.equal(db.committed.length, 4);
+  assert.match(db.committed[0].query, /SET LOCAL ROLE atlas_archive_writer/);
+  assert.match(db.committed[3].query, /INSERT INTO audit_events/);
 });

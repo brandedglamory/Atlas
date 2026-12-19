@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
 
@@ -16,6 +17,24 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
+  await adminSql.unsafe("CREATE ROLE atlas_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
+  await adminSql.unsafe("CREATE ROLE atlas_archive_runtime LOGIN PASSWORD 'atlas_archive_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_archive_runtime");
+  await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_archive_runtime");
+  await adminSql.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA public TO atlas_archive_runtime");
+  await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_archive_runtime");
+  const archiveRoleAcl = await readFile(new URL("../cloudflare/staging-archive-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(archiveRoleAcl);
+  const archiveRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_archive_runtime','public.knowledge_nodes','INSERT') AS login_graph_insert, has_table_privilege('atlas_archive_writer','public.knowledge_nodes','INSERT') AS writer_graph_insert, has_table_privilege('atlas_archive_writer','public.users','SELECT') AS writer_user_read");
+  assert.equal(archiveRoleCheck[0].login_graph_insert, false);
+  assert.equal(archiveRoleCheck[0].writer_graph_insert, true);
+  assert.equal(archiveRoleCheck[0].writer_user_read, false);
+  await adminSql.unsafe("REVOKE INSERT, UPDATE, DELETE ON TABLE public.knowledge_nodes, public.knowledge_edges FROM atlas_api_runtime_test");
+  await adminSql.unsafe("REVOKE USAGE, SELECT ON SEQUENCE public.knowledge_edges_id_seq FROM atlas_api_runtime_test");
+  const graphAcl = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS node_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS edge_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS edge_sequence");
+  assert.equal(graphAcl[0].node_insert, false);
+  assert.equal(graphAcl[0].edge_update, false);
+  assert.equal(graphAcl[0].edge_sequence, false);
   await adminSql.end();
 
   const mailServer = createServer(async (req, res) => {
@@ -35,6 +54,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     env: {
       ...process.env,
       DATABASE_URL: "postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test",
+      ATLAS_ARCHIVE_DATABASE_URL: "postgres://atlas_archive_runtime:atlas_archive_test_password@127.0.0.1:5432/atlas_test",
       ATLAS_RUN_MIGRATIONS: "false",
       ATLAS_TEST_MODE: "true",
       PORT: "8080",
