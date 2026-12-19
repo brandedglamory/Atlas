@@ -1,3 +1,4 @@
+import { agentJobEngineMigration } from "./migrations/009-durable-agent-jobs.mjs";
 export const migrations = [
   { version: 1, name: "initial_atlas_schema", statements: [
   "CREATE TABLE IF NOT EXISTS users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),email text NOT NULL UNIQUE,display_name text NOT NULL,password_hash text NOT NULL,role text NOT NULL DEFAULT 'analyst' CHECK(role IN ('admin','analyst','viewer')),disabled boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now())",
@@ -80,6 +81,7 @@ export const migrations = [
     "CREATE INDEX IF NOT EXISTS endpoint_monitors_due_idx ON endpoint_monitors(next_check_at,created_at)",
     "CREATE INDEX IF NOT EXISTS watchlists_due_idx ON watchlists(next_check_at,created_at)"
   ] }
+  ,agentJobEngineMigration
 ];
 
 export const LATEST_MIGRATION_VERSION = migrations.at(-1).version;
