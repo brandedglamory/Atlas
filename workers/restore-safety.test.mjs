@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
+import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 
 const safeTarget = {
   environment: "staging",
@@ -27,11 +28,11 @@ test("restore target rejects malformed URLs and missing credentials", () => {
 
 test("snapshot requires all application tables and the current migration ledger", () => {
   const tables = Object.fromEntries(RESTORE_TABLES.map(name => [name, []]));
-  tables.schema_migrations = [{ version: 7 }];
+  tables.schema_migrations = [{ version: LATEST_MIGRATION_VERSION }];
   const snapshot = { format: "ATLAS-DB-JSON-SNAPSHOT", schemaVersion: 1, tables };
-  assert.equal(validateSnapshot(snapshot, 7), true);
+  assert.equal(validateSnapshot(snapshot, LATEST_MIGRATION_VERSION), true);
   assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, sessions: undefined } }, 6), /sessions/);
-  assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, schema_migrations: [{ version: 5 }] } }, 7), /migration ledger/);
+  assert.throws(() => validateSnapshot({ ...snapshot, tables: { ...tables, schema_migrations: [{ version: 5 }] } }, LATEST_MIGRATION_VERSION), /migration ledger/);
   assert.throws(() => validateSnapshot({ ...snapshot, schemaVersion: 2 }, 6), /format or version/);
 });
 
