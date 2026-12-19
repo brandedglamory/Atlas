@@ -38,6 +38,7 @@ export function createRoleScopedSql({
   applicationName = "ATLAS role-scoped worker",
   postgresFactory = postgres,
   max = 1,
+  ssl = "require",
 }) {
   const login = validateRole(loginRole, "Login role");
   const capability = validateRole(capabilityRole, "Capability role");
@@ -46,7 +47,7 @@ export function createRoleScopedSql({
     max,
     connect_timeout: 10,
     idle_timeout: 20,
-    ssl: "require",
+    ssl,
     connection: { application_name: applicationName },
   });
 
