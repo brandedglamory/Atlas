@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { LATEST_MIGRATION_VERSION, assertMigrationsCurrent } from "../src/migrations.mjs";
 import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, digestRestoreTableRows, digestRestoreChecksums, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
 import { createReleaseEvidencePayload, publishReleaseEvidence } from "../scripts/publish-release-gate-evidence.mjs";
+import { createRoleScopedSql } from "./role-scoped-sql.mjs";
 import { decodeBackupEncryptionKey, decryptBackupPayload } from "./backup-encryption.mjs";
 import { safeBackupErrorCode } from "./backup-outcome.mjs";
 import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
@@ -87,7 +88,16 @@ try {
   }));
 
   phase = "database_connection";
-  sql = postgres(env.ATLAS_RESTORE_DATABASE_URL, { max: 1, connect_timeout: 10, ssl: "require" });
+  sql = createRoleScopedSql({
+    url: env.ATLAS_RESTORE_DATABASE_URL,
+    loginRole: "atlas_restore_runtime",
+    capabilityRole: "atlas_restore_runner",
+    expectedDatabase: targetInfo.databaseName,
+    applicationName: "ATLAS isolated restore drill",
+    postgresFactory: postgres,
+    ssl: "require"
+  });
+  await sql.verify();
   phase = "database_migrations";
   await assertMigrationsCurrent(sql);
 
