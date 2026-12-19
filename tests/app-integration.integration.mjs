@@ -110,10 +110,19 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(retentionRoleCheck[0].user_read, false);
   assert.equal(retentionRoleCheck[0].retention_execute, true);
   const retentionRun = await adminSql.begin(async tx => {
+    await tx.unsafe("SAVEPOINT retention_batch_fixture");
+    await tx.unsafe("INSERT INTO knowledge_nodes(id,type,label,properties,source_url,observed_at) VALUES('retention-acl-source','source','Retention source','{}'::jsonb,'https://example.test/source',now()-interval '120 days'),('retention-acl-node','concept','Retention concept','{}'::jsonb,'https://example.test/concept',now()-interval '120 days'),('retention-acl-recent','concept','Recent concept','{}'::jsonb,'https://example.test/recent',now())");
+    await tx.unsafe("INSERT INTO knowledge_edges(from_id,to_id,relation,source_url,observed_at) VALUES('retention-acl-source','retention-acl-node','references','https://example.test/edge',now()-interval '120 days')");
     await tx.unsafe("SET LOCAL ROLE atlas_retention_writer");
-    return tx.unsafe("SELECT public.atlas_run_retention_batch() AS deleted");
+    const result = await tx.unsafe("SELECT public.atlas_run_retention_batch() AS deleted");
+    await tx.unsafe("RESET ROLE");
+    const retained = await tx.unsafe("SELECT id FROM knowledge_nodes WHERE id IN ('retention-acl-source','retention-acl-node','retention-acl-recent') ORDER BY id");
+    assert.deepEqual(retained.map(row => row.id), ["retention-acl-recent","retention-acl-source"]);
+    await tx.unsafe("ROLLBACK TO SAVEPOINT retention_batch_fixture");
+    return result;
   });
-  assert.ok(retentionRun[0].deleted);
+  assert.equal(retentionRun[0].deleted.old_graph_edges, 1);
+  assert.equal(retentionRun[0].deleted.old_graph_nodes, 1);
   console.log("ACL integration: backup status insert-only and retention execute-only verified");
   await adminSql.begin(async tx => {
     await tx.unsafe("SAVEPOINT rollback_acl_fixtures");
