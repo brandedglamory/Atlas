@@ -141,7 +141,7 @@ test("worker queue operations claim across tenants with fenced leases and audite
   const sql = mockSql(async (query, args) => {
     queries.push({ query, args });
     if (query.startsWith("INSERT INTO audit_events")) {
-      auditEvents.push(args);
+      auditEvents.push({ query, args });
       return [];
     }
     if (query.startsWith("WITH due AS")) {
@@ -187,8 +187,8 @@ test("worker queue operations claim across tenants with fenced leases and audite
   assert.equal(failed.status, "dead_letter");
   const reclaimed = await reclaimExpiredAgentJobsForWorker(sql, { limit:10 });
   assert.equal(reclaimed[0].status, "queued");
-  assert.ok(auditEvents.some(args => args[0] === "tenant-2" && args[1] === "agent_job.claimed"));
-  assert.ok(auditEvents.some(args => args[0] === "tenant-2" && args[1] === "agent_job.completed"));
-  assert.ok(auditEvents.some(args => args[0] === "tenant-3" && args[1] === "agent_job.dead_lettered"));
-  assert.ok(auditEvents.some(args => args[0] === "tenant-4" && args[1] === "agent_job.lease_expired_requeued"));
+  assert.ok(auditEvents.some(event => event.args[0] === "tenant-2" && event.query.includes("'agent_job.claimed'")));
+  assert.ok(auditEvents.some(event => event.args[0] === "tenant-2" && event.query.includes("'agent_job.completed'")));
+  assert.ok(auditEvents.some(event => event.args[0] === "tenant-3" && event.args[1] === "agent_job.dead_lettered"));
+  assert.ok(auditEvents.some(event => event.args[0] === "tenant-4" && event.args[1] === "agent_job.lease_expired_requeued"));
 });
