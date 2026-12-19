@@ -25,6 +25,10 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_archive_runtime");
   const archiveRoleAcl = await readFile(new URL("../cloudflare/staging-archive-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(archiveRoleAcl);
+  const archiveRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_archive_runtime','public.knowledge_nodes','INSERT') AS login_graph_insert, has_table_privilege('atlas_archive_writer','public.knowledge_nodes','INSERT') AS writer_graph_insert, has_table_privilege('atlas_archive_writer','public.users','SELECT') AS writer_user_read");
+  assert.equal(archiveRoleCheck[0].login_graph_insert, false);
+  assert.equal(archiveRoleCheck[0].writer_graph_insert, true);
+  assert.equal(archiveRoleCheck[0].writer_user_read, false);
   await adminSql.unsafe("REVOKE INSERT, UPDATE, DELETE ON TABLE public.knowledge_nodes, public.knowledge_edges FROM atlas_api_runtime_test");
   await adminSql.unsafe("REVOKE USAGE, SELECT ON SEQUENCE public.knowledge_edges_id_seq FROM atlas_api_runtime_test");
   const graphAcl = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS node_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS edge_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS edge_sequence");
