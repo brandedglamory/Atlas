@@ -56,7 +56,7 @@ test("claim uses tenant-scoped SKIP LOCKED and increments attempts under a lease
   const sql=mockSql(async (query,args)=>{captured={query,args};return [{id:"job-1",attempts:1}];});
   const rows = await claimAgentJobs(sql,{userId:"tenant-1",workerId:"worker-a",limit:4,leaseSeconds:60});
   assert.equal(rows[0].attempts,1);
-  assert.match(captured.query,/LIMIT \\$2 FOR UPDATE SKIP LOCKED/);
+  assert.match(captured.query,/LIMIT \$2 FOR UPDATE SKIP LOCKED/);
   assert.doesNotMatch(captured.query,/FOR UPDATE SKIP LOCKED LIMIT/);
   assert.match(captured.query,/lease_expires_at/);
   assert.equal(captured.args[0],"tenant-1");
@@ -109,6 +109,6 @@ test("expired leases are reclaimed under row locks and dead-lettered at exhausti
   const sql=mockSql(async (query,args)=>{queries.push(query);if(query.startsWith("SELECT id,attempts"))return selected;return [{id:args[0],status:args[2]}];});
   const rows=await reclaimExpiredAgentJobs(sql,{userId:"tenant-1",limit:10});
   assert.deepEqual(rows.map(x=>x.status),["queued","dead_letter"]);
-  assert.match(queries[0],/LIMIT \\$2 FOR UPDATE SKIP LOCKED/);
+  assert.match(queries[0],/LIMIT \$2 FOR UPDATE SKIP LOCKED/);
   assert.doesNotMatch(queries[0],/FOR UPDATE SKIP LOCKED LIMIT/);
 });
