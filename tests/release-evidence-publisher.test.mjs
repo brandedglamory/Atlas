@@ -85,6 +85,7 @@ test("publisher writes one immutable ledger row per gate and closes its connecti
   assert.equal(calls[0].args[1], "tests.unit");
   assert.equal(calls[0].args[2], "passed");
   assert.equal(calls[0].args[6], payload.evidenceDigest);
+  assert.deepEqual(calls[0].args[9], { workflow: payload.artifact.workflow, runAttempt: payload.artifact.runAttempt });
   assert.equal(calls[1].args[1], "tests.integration");
   assert.equal(calls[1].args[2], "failed");
   assert.equal(ended, true);
