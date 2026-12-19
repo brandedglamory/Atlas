@@ -42,19 +42,24 @@ test("staging ingestion Worker writes only its global graph and provider/audit t
   assert.match(source, /env\.ATLAS_ENV !== "staging"/);
 });
 
-
 test("staging API runtime ACL keeps shared evidence append-only and metadata read-only", async () => {
   const source = await readFile(
     new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url),
     "utf8"
   );
 
-  assert.match(source, /REVOKE DELETE ON TABLE public\.knowledge_nodes, public\.knowledge_edges/);
-  assert.match(source, /REVOKE INSERT, UPDATE, DELETE ON TABLE public\.source_checks, public\.schema_migrations/);
-  assert.match(source, /GRANT SELECT ON TABLE public\.source_checks, public\.schema_migrations/);
-  assert.match(source, /REVOKE UPDATE, DELETE ON TABLE public\.audit_events, public\.backup_runs/);
-  assert.match(source, /GRANT SELECT, INSERT ON TABLE public\.audit_events, public\.backup_runs/);
-  assert.match(source, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public/);
+  assert.match(source, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime/);
+  assert.match(source, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
+  assert.match(source, /GRANT SELECT ON TABLE/);
+  assert.match(source, /public\.source_checks,/);
+  assert.match(source, /public\.schema_migrations/);
+  assert.match(source, /TO atlas_api_runtime;/);
+  assert.match(source, /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.audit_events, public\.backup_runs TO atlas_api_runtime/);
+  assert.match(source, /GRANT USAGE ON SEQUENCE/);
+  assert.match(source, /public\.endpoint_monitor_checks_id_seq/);
   assert.match(source, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public/);
+  assert.match(source, /REVOKE ALL ON TABLES FROM atlas_api_runtime/);
+  assert.doesNotMatch(source, /public\.knowledge_edges_id_seq/);
+  assert.doesNotMatch(source, /public\.watchlist_alerts_id_seq/);
   assert.doesNotMatch(source, /GRANT ALL PRIVILEGES ON ALL TABLES/);
 });
