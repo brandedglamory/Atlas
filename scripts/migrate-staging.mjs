@@ -63,7 +63,7 @@ try {
   await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
 
   const roleRows = await sql.unsafe(`SELECT
-    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
+    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,\n    (SELECT count(*) = 0 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='atlas_api_runtime')) AS api_runtime_no_role_memberships,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_reader') AS reader_no_login,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_ingest_writer') AS ingest_no_login,
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_backup_reader') AS backup_login,
@@ -186,6 +186,7 @@ try {
     "worker_login_noinherit", "worker_can_set_reader_role",
     "ingest_runtime_login_noinherit", "ingest_runtime_can_set_writer_role",
     "api_runtime_read_users", "api_runtime_read_sessions", "api_runtime_read_graph",
+    "api_runtime_no_role_memberships",
     "api_runtime_insert_users", "api_runtime_update_users", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions",
     "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
