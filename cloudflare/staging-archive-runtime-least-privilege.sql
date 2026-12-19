@@ -44,6 +44,8 @@ DECLARE
   writer_safe boolean;
   membership_safe boolean;
   membership_count integer;
+  writer_member_count integer;
+  writer_parent_count integer;
   direct_table_privileges integer;
   direct_sequence_privileges integer;
   schema_create boolean;
@@ -60,6 +62,8 @@ BEGIN
     JOIN pg_roles member ON member.oid=m.member
     JOIN pg_roles granted ON granted.oid=m.roleid
     WHERE member.rolname='atlas_archive_runtime' AND granted.rolname='atlas_archive_writer';
+  SELECT count(*) INTO writer_member_count FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_archive_writer';
+  SELECT count(*) INTO writer_parent_count FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid WHERE granted.rolname='atlas_archive_writer';
   SELECT count(*) INTO membership_count FROM pg_auth_members m
     JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_archive_runtime';
   SELECT has_schema_privilege('atlas_archive_runtime','public','CREATE') INTO schema_create;
@@ -71,6 +75,7 @@ BEGIN
     WHERE object_schema='public' AND grantee='atlas_archive_runtime';
   IF login_safe IS DISTINCT FROM true OR writer_safe IS DISTINCT FROM true
      OR membership_safe IS DISTINCT FROM true OR membership_count <> 1
+     OR writer_member_count <> 0 OR writer_parent_count <> 1
      OR schema_create IS DISTINCT FROM false
      OR direct_table_privileges <> 0 OR direct_sequence_privileges <> 0
      OR NOT has_table_privilege('atlas_archive_writer','public.knowledge_nodes','INSERT')
