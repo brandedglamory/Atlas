@@ -24,6 +24,9 @@ test("monitor worker backup requires client-side AES-256-GCM and an encryption k
   assert.match(worker, /atlas_backup_reader/);
   assert.match(worker, /rolsuper/);
   assert.match(worker, /rolbypassrls/);
+  assert.match(worker, /can_insert_backup_status/);
+  assert.match(worker, /can_update_users/);
+  assert.match(worker, /can_delete_graph/);
   assert.match(worker, /decodeBackupEncryptionKey/);
   assert.match(worker, /encryptBackupPayload\(/);
   assert.match(worker, /decryptBackupPayload\(/);
