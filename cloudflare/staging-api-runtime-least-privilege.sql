@@ -29,7 +29,9 @@ GRANT SELECT ON TABLE
   public.knowledge_nodes,
   public.knowledge_edges,
   public.source_checks,
-  public.schema_migrations
+  public.schema_migrations,
+  public.release_gate_definitions,
+  public.release_gate_evidence
 TO atlas_api_runtime;
 
 -- Authentication and account lifecycle operations.
