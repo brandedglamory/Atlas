@@ -39,7 +39,7 @@ jobs:
           }
 
           fetch_json "Worker liveness" "/healthz" '.status == "ok" and .environment == "staging"'
-          fetch_json "Isolated database readiness" "/api/system/health" '.status == "operational" and .environment == "staging" and .database == "connected" and .schemaVersion == 7'
+          fetch_json "Isolated database readiness" "/api/system/health" '.status == "operational" and .environment == "staging" and .database == "connected" and .schemaVersion >= 7'
 
       - name: Verify all live intelligence providers independently
         shell: bash

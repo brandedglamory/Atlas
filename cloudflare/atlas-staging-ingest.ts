@@ -1,11 +1,14 @@
 import postgres from "postgres";
 import { readBoundedText } from "../workers/bounded-response.mjs";
-import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import { parseGdacsRss } from "./gdacs-rss";
 
 const USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 const EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100";
 const GDACS_URL = "https://www.gdacs.org/xml/rss_24h.xml";
+
+// Ingestion only uses the stable schema introduced by migration 7.
+// Later job/monitor migrations are additive and must not stop live-source ingestion.
+export const INGESTION_MINIMUM_SCHEMA_VERSION = 7;
 
 type Env = {
   ATLAS_ENV?: string;
@@ -227,8 +230,9 @@ async function ingest(env: Env, requestId: string) {
                  WHERE member.rolname=session_user AND granted.rolname='atlas_ingest_writer') AS writer_role_set_option
       `;
       const row = identity[0];
+      const schemaVersion = Number(row?.schema_version);
       if (row?.login_role !== "atlas_ingest_runtime" || row?.role_name !== "atlas_ingest_writer" ||
-          row?.database_name !== "atlas_staging" || row?.schema_version !== LATEST_MIGRATION_VERSION ||
+          row?.database_name !== "atlas_staging" || !Number.isInteger(schemaVersion) || schemaVersion < INGESTION_MINIMUM_SCHEMA_VERSION ||
           row?.login_role_inherit !== false || row?.writer_role_inherit_option !== false ||
           row?.writer_role_set_option !== true || !row?.can_insert_nodes || !row?.can_insert_edges ||
           !row?.can_insert_source_checks || !row?.can_insert_audit ||

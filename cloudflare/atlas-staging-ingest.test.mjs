@@ -1,12 +1,13 @@
 import { test, describe } from "bun:test";
 import assert from "node:assert/strict";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
-import worker from "./atlas-staging-ingest.ts";
+import worker, { INGESTION_MINIMUM_SCHEMA_VERSION } from "./atlas-staging-ingest.ts";
 import { readFile } from "node:fs/promises";
 
 describe("ATLAS isolated staging ingestion worker", () => {
-  test("staging schema guard tracks the latest source migration", () => {
-    assert.equal(LATEST_MIGRATION_VERSION, 9);
+  test("ingestion remains compatible with additive worker migrations", () => {
+    assert.equal(INGESTION_MINIMUM_SCHEMA_VERSION, 7);
+    assert.ok(LATEST_MIGRATION_VERSION >= INGESTION_MINIMUM_SCHEMA_VERSION);
   });
 
   test("ingestion uses a separate non-inheriting login and the restricted writer capability role", async () => {

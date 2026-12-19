@@ -1,5 +1,9 @@
 name: ATLAS isolated staging ingestion deployment
 
+concurrency:
+  group: atlas-staging-ingest-deploy
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -122,7 +126,7 @@ jobs:
                 .status == "operational" and
                 .environment == "staging" and
                 .database == "atlas_staging" and
-                .schemaVersion == 7 and
+                .schemaVersion >= 7 and
                 .lastRun.providers.usgs.status == "ingested" and
                 .lastRun.providers.gdacs.status == "ingested" and
                 (.lastRun.providers.nasaEonet.status == "ingested" or .lastRun.providers.nasaEonet.status == "unavailable") and
