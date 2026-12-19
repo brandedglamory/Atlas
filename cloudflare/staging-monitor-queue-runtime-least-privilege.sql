@@ -51,7 +51,7 @@ GRANT USAGE ON SEQUENCE public.audit_events_id_seq TO atlas_queue_writer;
 -- Explicit scheduler RLS policies. Existing tenant policies remain in place.
 DROP POLICY IF EXISTS endpoint_monitors_scheduler_read ON public.endpoint_monitors;
 CREATE POLICY endpoint_monitors_scheduler_read ON public.endpoint_monitors
-  FOR SELECT TO public USING (CURRENT_USER='atlas_monitor_writer');
+  FOR SELECT TO atlas_monitor_writer USING (CURRENT_USER='atlas_monitor_writer');
 
 DROP POLICY IF EXISTS endpoint_monitor_checks_scheduler_read ON public.endpoint_monitor_checks;
 CREATE POLICY endpoint_monitor_checks_scheduler_read ON public.endpoint_monitor_checks
@@ -59,7 +59,7 @@ CREATE POLICY endpoint_monitor_checks_scheduler_read ON public.endpoint_monitor_
 
 DROP POLICY IF EXISTS endpoint_monitor_checks_scheduler_insert ON public.endpoint_monitor_checks;
 CREATE POLICY endpoint_monitor_checks_scheduler_insert ON public.endpoint_monitor_checks
-  FOR INSERT TO public WITH CHECK (
+  FOR INSERT TO atlas_monitor_writer WITH CHECK (
     CURRENT_USER='atlas_monitor_writer'
     AND EXISTS (SELECT 1 FROM public.endpoint_monitors m WHERE m.id=endpoint_monitor_checks.monitor_id)
   );
@@ -84,11 +84,11 @@ CREATE POLICY watchlist_alerts_scheduler_insert ON public.watchlist_alerts
 
 DROP POLICY IF EXISTS agent_jobs_queue_read ON public.agent_jobs;
 CREATE POLICY agent_jobs_queue_read ON public.agent_jobs
-  FOR SELECT TO public USING (CURRENT_USER='atlas_queue_writer');
+  FOR SELECT TO atlas_queue_writer USING (CURRENT_USER='atlas_queue_writer');
 
 DROP POLICY IF EXISTS agent_jobs_queue_update ON public.agent_jobs;
 CREATE POLICY agent_jobs_queue_update ON public.agent_jobs
-  FOR UPDATE TO public
+  FOR UPDATE TO atlas_queue_writer
   USING (CURRENT_USER='atlas_queue_writer')
   WITH CHECK (CURRENT_USER='atlas_queue_writer');
 
