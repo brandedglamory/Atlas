@@ -21,7 +21,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
-  await adminSql.unsafe("CREATE ROLE atlas_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
+  await adminSql.unsafe("CREATE ROLE atlas_owner LOGIN PASSWORD 'atlas_owner_test_password' CREATEROLE NOSUPERUSER NOCREATEDB NOREPLICATION NOBYPASSRLS NOINHERIT");
   const apiRoleAcl = await readFile(new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(apiRoleAcl.replaceAll("atlas_api_runtime", "atlas_api_runtime_test"));
   const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','SELECT') AS release_evidence_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','INSERT') AS release_evidence_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update");
@@ -47,8 +47,17 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("CREATE ROLE atlas_release_evidence_runtime LOGIN PASSWORD 'atlas_release_evidence_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_release_evidence_runtime");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime");
+  await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_owner");
+  await adminSql.unsafe("GRANT USAGE, CREATE ON SCHEMA public TO atlas_owner");
+  await adminSql.unsafe("ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner");
+  await adminSql.unsafe("ALTER TABLE public.release_gate_evidence OWNER TO atlas_owner");
   const releaseEvidenceAcl = await readFile(new URL("../cloudflare/staging-release-evidence-runtime-least-privilege.sql", import.meta.url), "utf8");
-  await adminSql.unsafe(releaseEvidenceAcl);
+  const migrationOwnerSql = postgres("postgres://atlas_owner:atlas_owner_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+  try {
+    await migrationOwnerSql.unsafe(releaseEvidenceAcl);
+  } finally {
+    await migrationOwnerSql.end();
+  }
   const releaseEvidenceSql = createRoleScopedSql({
     url: "postgres://atlas_release_evidence_runtime:atlas_release_evidence_test_password@127.0.0.1:5432/atlas_test",
     loginRole: "atlas_release_evidence_runtime",
@@ -59,6 +68,20 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     ssl: false
   });
   assert.equal(await releaseEvidenceSql.verify(), true);
+  const evidenceVerifiedAt = new Date();
+  const evidenceExpiresAt = new Date(evidenceVerifiedAt.getTime() + 24 * 60 * 60 * 1000);
+  const publishedEvidence = await releaseEvidenceSql.unsafe(
+    "SELECT public.atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id",
+    [RELEASE_GATE_MANIFEST_VERSION, "tests.unit", "passed", "a".repeat(40),
+      "https://github.com/brandedglamory/Atlas/actions/runs/777?attempt=1", "unit_test",
+      "b".repeat(64), evidenceVerifiedAt, evidenceExpiresAt, JSON.stringify({ source: "integration-test" })]
+  );
+  assert.ok(publishedEvidence[0].id);
+  const publishedEvidenceCount = await adminSql.unsafe(
+    "SELECT count(*)::int AS count FROM public.release_gate_evidence WHERE commit_sha=$1",
+    ["a".repeat(40)]
+  );
+  assert.equal(publishedEvidenceCount[0].count, 1);
   const releaseWriterRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_release_evidence_runtime','public.release_gate_evidence','SELECT') AS login_read, has_table_privilege('atlas_release_evidence_writer','public.release_gate_evidence','INSERT') AS writer_insert, has_function_privilege('atlas_release_evidence_writer','public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)','EXECUTE') AS writer_execute");
   assert.equal(releaseWriterRoleCheck[0].login_read, false);
   assert.equal(releaseWriterRoleCheck[0].writer_insert, false);
