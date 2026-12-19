@@ -54,6 +54,7 @@ AS $function$
 DECLARE
   gate public.release_gate_definitions%ROWTYPE;
   evidence_id uuid;
+  existing public.release_gate_evidence%ROWTYPE;
 BEGIN
   IF session_user <> 'atlas_release_evidence_runtime' OR current_user <> 'atlas_release_evidence_owner' THEN
     RAISE EXCEPTION 'release evidence writer identity mismatch';
@@ -66,7 +67,8 @@ BEGIN
     RAISE EXCEPTION 'unknown release gate';
   END IF;
 
-  IF p_result NOT IN ('passed','failed') OR p_evidence_type <> gate.evidence_type THEN
+  IF p_result IS NULL OR p_result NOT IN ('passed','failed') OR
+     p_evidence_type IS NULL OR p_evidence_type <> gate.evidence_type THEN
     RAISE EXCEPTION 'release evidence type or result mismatch';
   END IF;
   IF p_commit_sha !~ '^[0-9a-f]{40}$'
@@ -74,12 +76,12 @@ BEGIN
      OR p_run_ref !~ '^https://[^[:space:]]{1,490}$' THEN
     RAISE EXCEPTION 'invalid release evidence reference';
   END IF;
-  IF p_verified_at IS NULL OR p_verified_at > now()+interval '5 minutes'
+  IF p_verified_at IS NULL OR p_expires_at IS NULL OR p_verified_at > now()+interval '5 minutes'
      OR p_expires_at <= p_verified_at
      OR p_expires_at > p_verified_at+make_interval(secs=>gate.validity_seconds) THEN
     RAISE EXCEPTION 'invalid release evidence validity window';
   END IF;
-  IF jsonb_typeof(p_details) <> 'object'
+  IF p_details IS NULL OR jsonb_typeof(p_details) <> 'object'
      OR octet_length(p_details::text)>2048
      OR p_details ?| ARRAY['password','secret','token','credential','database_url','api_key','authorization'] THEN
     RAISE EXCEPTION 'release evidence details contain unsupported fields';
@@ -96,10 +98,22 @@ BEGIN
   RETURNING id INTO evidence_id;
 
   IF evidence_id IS NULL THEN
-    SELECT id INTO evidence_id
+    SELECT * INTO existing
     FROM public.release_gate_evidence
     WHERE manifest_version=p_manifest_version AND gate_id=p_gate_id
       AND commit_sha=p_commit_sha AND run_ref=p_run_ref;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'release evidence conflict could not be resolved';
+    END IF;
+    IF existing.result IS DISTINCT FROM p_result
+       OR existing.evidence_type IS DISTINCT FROM p_evidence_type
+       OR existing.evidence_digest IS DISTINCT FROM p_evidence_digest
+       OR existing.verified_at IS DISTINCT FROM p_verified_at
+       OR existing.expires_at IS DISTINCT FROM p_expires_at
+       OR existing.details IS DISTINCT FROM p_details THEN
+      RAISE EXCEPTION 'conflicting release evidence payload for immutable run reference';
+    END IF;
+    evidence_id := existing.id;
   END IF;
   RETURN evidence_id;
 END
