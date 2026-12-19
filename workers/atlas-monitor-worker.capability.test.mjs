@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const worker = await readFile(new URL("./atlas-monitor-worker.ts", import.meta.url), "utf8");
+const dockerfile = await readFile(new URL("../Dockerfile.monitor-worker", import.meta.url), "utf8");
 
 test("monitor worker requires independent, verified capability connections", () => {
   assert.match(worker, /createRoleScopedSql/);
@@ -45,4 +46,22 @@ test("worker closes every scoped pool and verifies the backup reader identity", 
   assert.match(worker, /rolsuper/);
   assert.match(worker, /rolbypassrls/);
   assert.match(worker, /Promise\.all\(\[ingestSql\.end\(\),monitorSql\.end\(\),queueSql\.end\(\),backupStatusSql\.end\(\),retentionSql\.end\(\),backupSql\?\.end\(\)\]\)/);
+});
+
+test("backup can be explicitly disabled only for staging worker runs", () => {
+  assert.ok(worker.includes('const backupEnabled=Bun.env.ATLAS_BACKUP_ENABLED!=="false"'));
+  assert.ok(worker.includes('if(!backupEnabled&&atlasEnv!=="staging")'));
+  assert.ok(worker.includes('status:"skipped",reason:"Backup disabled by staging configuration"'));
+  assert.ok(worker.includes('if(backupEnabled&&Bun.env.ATLAS_TEST_MODE!=="true"&&backupSql&&backupRequired.every'));
+  assert.ok(worker.includes('else if(backupEnabled&&Bun.env.ATLAS_TEST_MODE!=="true")'));
+});
+
+test("monitor worker container includes its shared runtime source modules", () => {
+  assert.match(dockerfile, /COPY --chown=bun:bun src \.\/src/);
+  assert.match(dockerfile, /COPY --chown=bun:bun workers \.\/workers/);
+});
+
+test("staging external runner does not fail solely because no in-cluster self URL is configured", () => {
+  assert.match(worker, /candidates\.length===0&&atlasEnv==="staging"/);
+  assert.match(worker, /selfStatus!=="healthy"&&selfStatus!=="not-configured"/);
 });

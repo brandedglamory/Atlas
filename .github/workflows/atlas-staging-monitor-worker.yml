@@ -1,0 +1,66 @@
+name: ATLAS isolated staging monitor worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      confirm_staging_monitor_worker:
+        description: "Confirm one staging-only monitor worker run"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-monitor-worker
+  cancel-in-progress: false
+
+jobs:
+  monitor-worker:
+    if: ${{ vars.ATLAS_STAGING_MONITOR_WORKER_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.confirm_staging_monitor_worker == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: test
+    steps:
+      - name: Check out validated source
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install locked production dependencies
+        run: bun install --frozen-lockfile --production
+
+      - name: Require all isolated staging capability URLs
+        env:
+          ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+          ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+          ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for key in ATLAS_INGEST_DATABASE_URL ATLAS_MONITOR_DATABASE_URL ATLAS_QUEUE_DATABASE_URL ATLAS_BACKUP_STATUS_DATABASE_URL ATLAS_RETENTION_DATABASE_URL; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::Missing required staging environment secret: $key"
+              exit 1
+            fi
+          done
+
+      - name: Run the isolated staging monitor, queue and retention worker
+        env:
+          ATLAS_ENV: staging
+          ATLAS_DATABASE_NAME: atlas_staging
+          ATLAS_BACKUP_ENABLED: "false"
+          ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+          ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+          ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+        run: bun run workers/atlas-monitor-worker.ts

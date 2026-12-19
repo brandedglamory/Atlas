@@ -5,11 +5,13 @@ import fs from "node:fs";
 const config = JSON.parse(fs.readFileSync("cloudflare/wrangler.atlas-staging-backup-trigger.jsonc", "utf8"));
 const source = fs.readFileSync("cloudflare/atlas-staging-backup-trigger.mjs", "utf8");
 
-test("backup trigger is staging-only, non-public, and temporarily scheduled for verification", () => {
+test("backup trigger is staging-only, non-public, and disabled until verified", () => {
   assert.equal(config.name, "atlas-staging-backup-trigger");
   assert.equal(config.workers_dev, false);
   assert.deepEqual(config.triggers.crons, []);
   assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_URL, "https://atlas-staging-app.onrender.com/internal/staging/backup");
+  assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_ENABLED, "false");
+  assert.match(source, /ATLAS_BACKUP_TRIGGER_ENABLED !== "true"/);
   assert.doesNotMatch(JSON.stringify(config), /production|secret|token/i);
 });
 

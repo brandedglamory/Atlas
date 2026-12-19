@@ -12,8 +12,10 @@ import { RESTORE_TABLES } from "./restore-safety.mjs";
 const atlasEnv=Bun.env.ATLAS_ENV;
 const expectedDatabase=Bun.env.ATLAS_DATABASE_NAME;
 const testMode=Bun.env.ATLAS_TEST_MODE==="true";
+const backupEnabled=Bun.env.ATLAS_BACKUP_ENABLED!=="false";
 if(!["staging","production"].includes(atlasEnv)||!expectedDatabase){console.error("ATLAS_ENV and ATLAS_DATABASE_NAME must be explicitly configured.");process.exit(1)}
 if(testMode&&atlasEnv==="production"){console.error("ATLAS_TEST_MODE is forbidden in production.");process.exit(1)}
+if(!backupEnabled&&atlasEnv!=="staging"){console.error("ATLAS_BACKUP_ENABLED=false is permitted only in staging.");process.exit(1)}
 if((atlasEnv==="staging"&&expectedDatabase!=="atlas_staging")||(atlasEnv==="production"&&expectedDatabase==="atlas_staging")){console.error("ATLAS_ENV does not match the configured database name.");process.exit(1)}
 const ingestSql=createRoleScopedSql({url:Bun.env.ATLAS_INGEST_DATABASE_URL,loginRole:"atlas_ingest_runtime",capabilityRole:"atlas_ingest_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS monitor ingestion",postgresFactory:postgres});
 const monitorSql=createRoleScopedSql({url:Bun.env.ATLAS_MONITOR_DATABASE_URL,loginRole:"atlas_monitor_runtime",capabilityRole:"atlas_monitor_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS monitor scheduler",postgresFactory:postgres});
@@ -119,9 +121,9 @@ for(const w of watchlists){try{let records=[];
 
 let ok=0,failed=(usgsCheck.ok?0:1)+(eonetCheck.ok?0:1)+watchlistFailures+agentJobsFailed;
 for(const m of monitors){try{const target=await validateMonitorTarget(m.url),t=Date.now(),r=await requestPinned(target,{timeoutMs:8000,maxResponseBytes:1024*1024,headers:{"User-Agent":"ATLAS-Authorized-Endpoint-Monitor/1.0","Accept":"*/*"}}),latency=Date.now()-t,healthy=r.statusCode>=200&&r.statusCode<300;await monitorSql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,status_code,ok,latency_ms,detail) VALUES($1,$2,$3,$4,$5)",[m.id,r.statusCode,healthy,latency,healthy?"HTTP "+r.statusCode:"Unexpected HTTP "+r.statusCode]);if(healthy)ok++;else failed++}catch(e){await monitorSql.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,false,$2)",[m.id,String(e).slice(0,300)]);failed++}}
-let backupResult=Bun.env.ATLAS_TEST_MODE==="true"?{status:"skipped",reason:"Test mode"}:{status:"failed",error:"Backup configuration is incomplete"};
+let backupResult=!backupEnabled?{status:"skipped",reason:"Backup disabled by staging configuration"}:Bun.env.ATLAS_TEST_MODE==="true"?{status:"skipped",reason:"Test mode"}:{status:"failed",error:"Backup configuration is incomplete"};
 const backupRequired=["BACKUP_DATABASE_URL","S3_ENDPOINT","S3_BUCKET","S3_REGION","S3_ACCESS_KEY_ID","S3_SECRET_ACCESS_KEY","ATLAS_BACKUP_ENCRYPTION_KEY"];
-if(Bun.env.ATLAS_TEST_MODE!=="true"&&backupRequired.every(name=>Boolean(Bun.env[name]))){
+if(backupEnabled&&Bun.env.ATLAS_TEST_MODE!=="true"&&backupSql&&backupRequired.every(name=>Boolean(Bun.env[name]))){
  let client;
  try{
   const {S3Client,PutObjectCommand,GetObjectCommand,ListObjectVersionsCommand,DeleteObjectsCommand}=await import("@aws-sdk/client-s3");
@@ -159,7 +161,7 @@ if(Bun.env.ATLAS_TEST_MODE!=="true"&&backupRequired.every(name=>Boolean(Bun.env[
   backupResult={status:"failed",error:"Backup failed: "+code};
   await backupStatusSql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["failed-"+Date.now(),"Backup failed: "+code]);
  }finally{if(client)client.destroy()}
-}else if(Bun.env.ATLAS_TEST_MODE!=="true"){
+}else if(backupEnabled&&Bun.env.ATLAS_TEST_MODE!=="true"){
  backupResult={status:"failed",error:"Backup configuration is incomplete"};
  await backupStatusSql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["unconfigured-"+Date.now(),"Backup configuration is incomplete"]);
 }
@@ -170,8 +172,9 @@ if(backupResult.status==="failed"&&backupResult.error==="Backup bucket credentia
 const appBase=Bun.env.RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL;
 const candidates=[appBase,"http://atlas-command-centre.railway.internal:8080"].filter(Boolean);
 let selfStatus="unavailable",selfDetail="No candidate URL";
+if(candidates.length===0&&atlasEnv==="staging"){selfStatus="not-configured";selfDetail="Staging external runner; no self URL configured"}
 for(const candidate of candidates){try{const base=candidate.startsWith("http://")||candidate.startsWith("https://")?candidate:"http://"+candidate;const t=Date.now(),response=await fetch(new URL("/healthz",base),{signal:AbortSignal.timeout(8000)});selfStatus=response.ok?"healthy":"unhealthy";selfDetail="HTTP "+response.status+" via "+new URL(base).host;await ingestSql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES('atlas_self',$1,$2,$3)",[response.ok,Date.now()-t,selfDetail]);if(response.ok)break}catch(err){selfDetail=String(err)}}
-if(selfStatus!=="healthy"){failed++;console.log("ATLAS self-check: "+selfDetail)}
+if(selfStatus!=="healthy"&&selfStatus!=="not-configured"){failed++;console.log("ATLAS self-check: "+selfDetail)}
 const jarvisBase=Bun.env.RAILWAY_SERVICE_JARVIS_COMMAND_INTERFACE_URL;
 if(jarvisBase){try{const base=jarvisBase.startsWith("http://")||jarvisBase.startsWith("https://")?jarvisBase:"http://"+jarvisBase;const t=Date.now(),response=await fetch(new URL("/healthz",base),{signal:AbortSignal.timeout(8000)});const healthy=response.ok;const detail="HTTP "+response.status+" via "+new URL(base).host;await ingestSql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES('jarvis_self',$1,$2,$3)",[healthy,Date.now()-t,detail]);if(!healthy){failed++;console.log("J.A.R.V.I.S. self-check: "+detail)}}catch(err){failed++;await ingestSql.unsafe("INSERT INTO source_checks(source_key,ok,detail) VALUES('jarvis_self',false,$1)",[String(err)]);console.log("J.A.R.V.I.S. self-check failed: "+String(err))}}
 const retentionResult=await retentionSql.unsafe("SELECT public.atlas_run_retention_batch() AS deleted");
