@@ -1,0 +1,88 @@
+# ATLAS monitor-worker database isolation design
+
+Status: proposed engineering design; not deployed and not a production authorization grant.
+
+## Why a separate design is required
+
+The current `workers/atlas-monitor-worker.ts` opens one PostgreSQL pool from `DATABASE_URL` and uses it for unrelated privilege domains:
+
+- global provider ingestion: `source_checks`, `knowledge_nodes`, `knowledge_edges` and graph retention;
+- tenant monitoring: `endpoint_monitors`, `endpoint_monitor_checks`, `watchlists` and `watchlist_alerts`;
+- cross-tenant agent queue processing: `agent_jobs` and per-user `audit_events`;
+- tenant/user retention and queue lease cleanup.
+
+The worker selects monitor and watchlist rows without tenant predicates and claims queued jobs across users. This is intentional scheduler behavior, but it must not be implemented by granting a broadly privileged API identity or by making a login role bypass RLS. The current migration 0007 does not provide a dedicated monitor system-worker policy.
+
+## Required connection and role boundaries
+
+| Connection | Login identity | Capability role | Allowed responsibility |
+|---|---|---|---|
+| `ATLAS_INGEST_DATABASE_URL` | `atlas_ingest_runtime` | `atlas_ingest_writer` | Provider source checks and graph node/edge upserts only |
+| `ATLAS_MONITOR_DATABASE_URL` | proposed `atlas_monitor_runtime` | proposed `atlas_monitor_writer` | Tenant monitor/watchlist scheduling and result writes through explicit worker RLS policies |
+| `ATLAS_QUEUE_DATABASE_URL` | proposed `atlas_queue_runtime` | proposed `atlas_queue_worker` | Claim/lease/complete agent jobs with a narrowly defined worker policy and append attributable audit records |
+| `BACKUP_DATABASE_URL` | `atlas_backup_reader` | direct read-only grants | Backup snapshot reads only |
+
+All runtime logins must be LOGIN, NOINHERIT, non-superuser, non-CREATEROLE, non-CREATEDB and non-BYPASSRLS. Capability roles must be NOLOGIN. Membership must be `INHERIT FALSE, SET TRUE`. The connection code must use one pinned connection per capability, execute `SET ROLE` on that same connection, and verify both `session_user` and `current_user` before any query. Pool callbacks must never allow role state to leak between requests or capabilities.
+
+## RLS policy requirements
+
+1. Do not weaken or remove tenant-facing policies from migration 0007.
+2. Monitor policies must be explicit and limited to the exact commands and tables needed. Reads of `endpoint_monitors` and `watchlists` across tenants are scheduler-only; writes to checks and alerts must prove the child row belongs to the selected parent.
+3. Queue policies must permit only atomic claim/lease transitions and completion/failure updates. They must not grant general reads of users, sessions, credentials, or unrelated tenant tables.
+4. Audit writes must preserve the actual `user_id` of the job owner. A system audit row with NULL user is not a substitute for attributable tenant activity.
+5. Cleanup of sessions, verification tokens, rate limits, expired checks, alerts, graph rows and queue leases must be moved to dedicated retention/maintenance capabilities or removed from this worker. Do not bundle cleanup into the monitor role.
+6. Backup access stays read-only and separate from operational writes.
+
+## Refactor sequence
+
+1. Inventory every SQL statement in the worker and assign it to one of the four capability domains above.
+2. Extract small repository modules that receive a capability-specific query interface; prohibit passing the owner or API connection into worker modules.
+3. Add role and policy migrations with idempotent catalog assertions. Do not apply them to staging until the SQL and disposable-Postgres tests prove grants and RLS behavior.
+4. Add integration tests for: wrong database rejection; wrong login/current role rejection; no direct privileges on runtime logins; cross-tenant monitor read allowed only to monitor capability; child check/alert tenant integrity; queue claim race safety; audit attribution; connection-pool role reset; and denial of user/session/credential reads.
+5. Provision staging-only credentials in the secret manager/dashboard, deploy a separate staging worker, and run acceptance tests against non-production tenant fixtures.
+6. Keep production blocked until staging logs, source freshness, queue behavior, backup/restore, and isolation evidence are reviewed.
+
+## Explicit non-goals
+
+- No production role creation, grants, revokes, migrations, credentials, service deployment, DNS or traffic changes.
+- No broad RLS bypass, owner connection, superuser connection, or reuse of `atlas_api_runtime` for scheduled cross-tenant operations.
+- No fabricated health/source status or synthetic production evidence.
+
+## Current staging observations (2026-12-19)
+
+- Staging migration ledger: version 7.
+- `atlas_monitor_runtime` and `atlas_monitor_writer` are absent.
+- Render workspace contains the staging API service but no dedicated monitor worker.
+- The staging API service has no `ATLAS_MONITOR_DATABASE_URL` key.
+- The API runtime's graph sequence privilege was revoked and independently verified absent in staging.
+- This document is a design checkpoint only; no new database privilege or runtime deployment is implied.
+
+
+## Verified source-level inventory of the current worker
+
+The current `workers/atlas-monitor-worker.ts` was read from the main branch. It creates one pool from `DATABASE_URL` with up to three connections and uses that pool for all of the following:
+
+- Public-provider telemetry and global graph writes: `source_checks`, `knowledge_nodes`, `knowledge_edges`.
+- Cross-tenant scheduled queue transitions: select queued jobs, mark stale running jobs failed, update job results, and write per-owner audit events in `agent_jobs` and `audit_events`.
+- Cross-tenant monitor/watchlist scheduling: list all `endpoint_monitors` and `watchlists`, write `endpoint_monitor_checks` and `watchlist_alerts`.
+- Backup-run status writes: `backup_runs` (the actual snapshot reads use the separate `BACKUP_DATABASE_URL` connection).
+- Retention deletes: `knowledge_edges`, `knowledge_nodes`, `agent_jobs`, `email_verification_tokens`, `auth_rate_limits`, `sessions`, `endpoint_monitor_checks`, `watchlist_alerts`, and `source_checks`.
+
+The worker currently does not call `SET ROLE` on its primary connection. It therefore executes using the direct grants of the login in `DATABASE_URL`. The scheduler's unscoped reads are cross-tenant by design, but ordinary tenant policies in migration 0007 do not grant a dedicated scheduler identity. Reusing the API login or relying on a user-controlled `atlas.user_role='admin'` setting would be an unsafe shortcut.
+
+The current monitor worker's source URL is validated and DNS-pinned before endpoint requests. That protection does not solve the database authorization problem. Database least privilege and outbound-request SSRF protection are separate controls and both must remain in place.
+
+## Retention split is mandatory
+
+Do not give the monitor capability broad delete access to all operational tables just to preserve the current worker's cleanup block. Move cleanup into a separate maintenance capability with table-by-table grants and tests. In particular, deletion from `sessions`, `email_verification_tokens`, and `auth_rate_limits` affects authentication and must not be granted to the monitor scheduler. Global graph retention belongs with the ingestion/knowledge maintenance domain; tenant monitor-check and alert retention belongs with their owning monitor domain; agent-job retention belongs with queue maintenance. Each deletion must have a bounded batch and a supporting index.
+
+## Additional code-level release gates
+
+- The current queue claim is an UPDATE from a `FOR UPDATE SKIP LOCKED` CTE. Preserve atomic claiming and add a concurrent-worker test proving no job is claimed twice.
+- The worker writes per-user audit rows when expiring/completing jobs. Queue capability must be able to append only the corresponding owner-attributed audit records; it must not gain general tenant audit mutation.
+- Monitor result writes must be tied to the same parent monitor and tenant. Alert writes must be tied to the same parent watchlist and tenant.
+- The current worker has separate provider fetch logic inside watchlist and agent-job execution. Consolidate it with the validated provider result and bounded response parsing before enabling the isolated worker.
+- The current RSS watchlist path calls `response.text()` without the bounded-reader helper used by the validated feed path. Add a strict response-size limit and XML parser/field validation as part of the refactor.
+- Backup run writes and backup snapshot reads are different privilege domains; do not accidentally place either in the monitor or queue capability.
+- Worker-level self-health probes currently write to `source_checks`; classify these explicitly as telemetry rather than granting general graph/ingestion permissions to the monitor role.
+
