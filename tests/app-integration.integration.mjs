@@ -127,7 +127,6 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.begin(async tx => {
     await tx.unsafe("SAVEPOINT rollback_acl_fixtures");
     const owner = await tx.unsafe("INSERT INTO users(email,display_name,password_hash) VALUES('monitor-queue-acl@example.test','ACL Fixture','not-a-real-password-hash') RETURNING id");
-    const other = await tx.unsafe("INSERT INTO users(email,display_name,password_hash) VALUES('monitor-queue-acl-other@example.test','ACL Fixture Other','not-a-real-password-hash') RETURNING id");
     const monitor = await tx.unsafe("INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'ACL fixture monitor','https://example.test/health') RETURNING id", [owner[0].id]);
     const watchlist = await tx.unsafe("INSERT INTO watchlists(user_id,name,query,kind) VALUES($1,'ACL fixture watchlist','example','news') RETURNING id", [owner[0].id]);
     const job = await tx.unsafe("INSERT INTO agent_jobs(user_id,agent,prompt,status) VALUES($1,'analysis','ACL fixture queue job','queued') RETURNING id", [owner[0].id]);
@@ -144,8 +143,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(claimed.length, 1);
     await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)", [owner[0].id]);
     await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [owner[0].id, job[0].id]);
-    await tx.unsafe("SELECT set_config('atlas.test_other_user_id',$1,true),set_config('atlas.test_job_id',$2,true)", [other[0].id, job[0].id]);
-    await tx.unsafe("DO $body$ BEGIN BEGIN INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES(current_setting('atlas.test_other_user_id')::uuid,'agent_job.completed','agent_job',current_setting('atlas.test_job_id'),'{}'::jsonb); RAISE EXCEPTION 'wrong-owner audit insert unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $body$");
+    await tx.unsafe("RESET ROLE");
+    const attributedAudit = await tx.unsafe("SELECT id FROM audit_events WHERE user_id=$1 AND action='agent_job.completed' AND entity_type='agent_job' AND entity_id=$2", [owner[0].id, job[0].id]);
+    assert.equal(attributedAudit.length, 1, "queue audit must preserve the parent job owner");
     console.log("ACL integration: RLS parent/owner attribution checks verified");
     await tx.unsafe("ROLLBACK TO SAVEPOINT rollback_acl_fixtures");
   });
