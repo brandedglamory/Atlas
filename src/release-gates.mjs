@@ -41,8 +41,10 @@ function validRunReference(value) {
 }
 
 function manifestMatchesDatabase(definitionRows) {
-  if (!Array.isArray(definitionRows) || definitionRows.length !== RELEASE_GATES.length) return false;
-  const byId = new Map(definitionRows.map(row => [row.gate_id, row]));
+  if (!Array.isArray(definitionRows)) return false;
+  const currentRows = definitionRows.filter(row => Number(row.manifest_version) === RELEASE_GATE_MANIFEST_VERSION);
+  if (currentRows.length !== RELEASE_GATES.length) return false;
+  const byId = new Map(currentRows.map(row => [row.gate_id, row]));
   return RELEASE_GATES.every(gate => {
     const row = byId.get(gate.id);
     return row &&
@@ -69,6 +71,7 @@ export function evaluateReleaseGateEvidence({
 
   for (const row of evidenceRows) {
     if (!row || typeof row.gate_id !== "string") continue;
+    if (row.manifest_version !== undefined && Number(row.manifest_version) !== RELEASE_GATE_MANIFEST_VERSION) continue;
     const previous = latestByGate.get(row.gate_id);
     const verifiedAt = dateValue(row.verified_at);
     const previousAt = previous ? dateValue(previous.verified_at) : -Infinity;
