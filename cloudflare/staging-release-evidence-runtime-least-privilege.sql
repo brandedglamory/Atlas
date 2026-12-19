@@ -6,7 +6,10 @@ BEGIN;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_release_evidence_writer') THEN
-    CREATE ROLE atlas_release_evidence_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    EXECUTE 'CREATE ROLE atlas_release_evidence_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_release_evidence_owner') THEN
+    EXECUTE 'CREATE ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
   END IF;
 END
 $$;
@@ -110,6 +113,7 @@ DECLARE
   direct_table_privileges integer;
   owner_ok boolean;
   owner_parent_members integer;
+  owner_members integer;
   owner_definitions boolean;
   owner_evidence boolean;
 BEGIN
@@ -132,8 +136,12 @@ BEGIN
   FROM pg_auth_members m
   JOIN pg_roles member ON member.oid=m.member
   WHERE member.rolname='atlas_release_evidence_owner';
-  IF owner_ok IS DISTINCT FROM true OR owner_parent_members<>0 THEN
-    RAISE EXCEPTION 'atlas_release_evidence_owner must be a non-login, unprivileged, isolated function owner';
+  SELECT count(*) INTO owner_members
+  FROM pg_auth_members m
+  JOIN pg_roles granted ON granted.oid=m.roleid
+  WHERE granted.rolname='atlas_release_evidence_owner';
+  IF owner_ok IS DISTINCT FROM true OR owner_parent_members<>0 OR owner_members<>0 THEN
+    RAISE EXCEPTION 'release evidence owner must be a non-login, unprivileged, isolated function owner';
   END IF;
 
   SELECT
