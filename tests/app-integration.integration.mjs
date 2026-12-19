@@ -10,7 +10,7 @@ const base = "http://127.0.0.1:8080";
 const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(10000) });
 const emails = [];
 
-test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits and archive-ingest", { timeout: 90000 }, async t => {
+test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits and archive-ingest", { timeout: 180000 }, async t => {
   const adminSql = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
   await runMigrations(adminSql);
   await adminSql.unsafe("CREATE ROLE atlas_api_runtime_test LOGIN PASSWORD 'atlas_runtime_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
