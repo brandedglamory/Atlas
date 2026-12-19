@@ -47,6 +47,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO " + role);
   }
   const monitorQueueAcl = await readFile(new URL("../cloudflare/staging-monitor-queue-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe("SET statement_timeout='15000ms'");
+  await adminSql.unsafe("SET lock_timeout='5000ms'");
+  console.log("ACL integration: applying monitor and queue capability SQL");
   await adminSql.unsafe(monitorQueueAcl);
   console.log("ACL integration: monitor and queue capability SQL applied");
   const monitorRoleCheck = await adminSql.begin(async tx => {
