@@ -110,7 +110,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     await restoreAdminSql.unsafe("GRANT CONNECT ON DATABASE " + restoreDatabaseName + " TO atlas_owner");
     await restoreAdminSql.unsafe("GRANT USAGE, CREATE ON SCHEMA public TO atlas_owner");
     await restoreAdminSql.unsafe(`
-      DO $
+      DO $owner$
       DECLARE item record;
       BEGIN
         FOR item IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname='public' LOOP
@@ -120,7 +120,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
           EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO atlas_owner', item.sequence_schema, item.sequence_name);
         END LOOP;
       END
-      $;
+      $owner$;
     `);
     const restoreAcl = await readFile(new URL("../cloudflare/staging-restore-runner-least-privilege.sql", import.meta.url), "utf8");
     const restoreMigrationOwnerSql = postgres("postgres://atlas_owner:atlas_owner_test_password@127.0.0.1:5432/" + restoreDatabaseName, { max: 1, ssl: false });
