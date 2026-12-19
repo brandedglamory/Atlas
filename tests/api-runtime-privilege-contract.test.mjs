@@ -50,7 +50,7 @@ test("migration verifies the required and denied API table privileges", () => {
 
 test("logical backup reader receives read-only access to the release ledger", () => {
   assert.match(migration, /GRANT SELECT ON TABLE public\.release_gate_definitions, public\.release_gate_evidence TO atlas_backup_reader/);
-  assert.match(migration, /REVOKE INSERT, UPDATE, DELETE ON TABLE public\.release_gate_definitions, public\.release_gate_evidence FROM atlas_backup_reader/);
+  assert.match(migration, /REVOKE ALL ON TABLE public\.release_gate_definitions, public\.release_gate_evidence FROM atlas_backup_reader/);
   for (const key of ["backup_read_release_definitions","backup_read_release_evidence"]) assert.match(migration, new RegExp(key));
   for (const key of ["backup_insert_release_evidence","backup_update_release_evidence","backup_delete_release_evidence","backup_truncate_release_evidence"]) assert.match(migration, new RegExp(key));
 });
