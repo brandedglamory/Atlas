@@ -197,7 +197,7 @@ if(u.pathname==="/api/auth/verify"&&req.method==="POST"){
  if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))return Response.json({error:"Verification link is invalid or expired."},{status:400,headers});
  const tokenHash=await sha(token),sessionToken=newToken();
  const user=await sql.begin(async tx=>{
-  const tokens=await tx.unsafe("SELECT user_id FROM email_verification_tokens WHERE token_hash=$1 AND expires_at>now() FOR UPDATE",[tokenHash]);
+  const tokens=await tx.unsafe("DELETE FROM email_verification_tokens WHERE token_hash=$1 AND expires_at>now() RETURNING user_id",[tokenHash]);
   if(!tokens.length)return null;
   const rows=await tx.unsafe("UPDATE users SET email_verified=true WHERE id=$1 AND disabled=false RETURNING id,email,display_name,role",[tokens[0].user_id]);
   if(!rows.length)return null;
