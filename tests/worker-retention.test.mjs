@@ -18,6 +18,18 @@ test("scheduled worker applies bounded retention to operational history", () => 
   assert.match(worker, /source_checks WHERE checked_at<now\(\)-interval '90 days'/);
 });
 
+test("retention operations use only the retention capability", () => {
+  assert.match(worker, /retentionSql\.unsafe\("DELETE FROM email_verification_tokens/);
+  assert.match(worker, /retentionSql\.unsafe\("DELETE FROM auth_rate_limits/);
+  assert.match(worker, /retentionSql\.unsafe\("DELETE FROM sessions/);
+  assert.match(worker, /retentionSql\.unsafe\("DELETE FROM endpoint_monitor_checks/);
+  assert.match(worker, /retentionSql\.unsafe\("DELETE FROM watchlist_alerts/);
+  assert.match(worker, /retentionSql\.unsafe\("DELETE FROM agent_jobs/);
+  assert.match(worker, /retentionSql\.unsafe\("DELETE FROM source_checks/);
+  assert.match(worker, /retentionSql\.unsafe\("SELECT public\.atlas_prune_graph_retention\(\)"/);
+  assert.doesNotMatch(worker, /DELETE FROM knowledge_(?:nodes|edges)/);
+});
+
 test("retention queries have matching supporting indexes", () => {
   for (const index of [
     "auth_rate_limits_window_idx",
