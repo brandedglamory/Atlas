@@ -187,6 +187,8 @@ jobs:
           MIGRATION_RESULT="failed"
           SECURITY_RESULT="failed"
           PROVENANCE_RESULT="failed"
+          SSRF_RESULT="failed"
+          REQUEST_LIMITS_RESULT="failed"
           if [ "$INGESTION_RESULT" = "success" ]; then
             BUILD_RESULT="passed"
             SECURITY_RESULT="passed"
@@ -197,8 +199,12 @@ jobs:
             INTEGRATION_RESULT_VALUE="passed"
             MIGRATION_RESULT="passed"
           fi
-          if [ "$INGESTION_RESULT" = "success" ] && [ "$INTEGRATION_RESULT" = "success" ]; then SECURITY_RESULT="passed"; fi
-          printf 'ATLAS_RELEASE_GATE_RESULTS=[{"gateId":"build.reproducible","result":"%s"},{"gateId":"tests.unit","result":"%s"},{"gateId":"tests.integration","result":"%s"},{"gateId":"migration.compatibility","result":"%s"},{"gateId":"security.static","result":"%s"},{"gateId":"artifact.provenance","result":"%s"}]\n' "$BUILD_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT_VALUE" "$MIGRATION_RESULT" "$SECURITY_RESULT" "$PROVENANCE_RESULT" >> "$GITHUB_ENV"
+          if [ "$INGESTION_RESULT" = "success" ] && [ "$INTEGRATION_RESULT" = "success" ]; then
+            SECURITY_RESULT="passed"
+            SSRF_RESULT="passed"
+          fi
+          if [ "$INTEGRATION_RESULT" = "success" ]; then REQUEST_LIMITS_RESULT="passed"; fi
+          printf 'ATLAS_RELEASE_GATE_RESULTS=[{"gateId":"build.reproducible","result":"%s"},{"gateId":"tests.unit","result":"%s"},{"gateId":"tests.integration","result":"%s"},{"gateId":"migration.compatibility","result":"%s"},{"gateId":"security.static","result":"%s"},{"gateId":"artifact.provenance","result":"%s"},{"gateId":"security.monitor_ssrf","result":"%s"},{"gateId":"security.request_limits","result":"%s"}]\n' "$BUILD_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT_VALUE" "$MIGRATION_RESULT" "$SECURITY_RESULT" "$PROVENANCE_RESULT" "$SSRF_RESULT" "$REQUEST_LIMITS_RESULT" >> "$GITHUB_ENV"
       - name: Publish commit-bound release evidence
         env:
           ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
