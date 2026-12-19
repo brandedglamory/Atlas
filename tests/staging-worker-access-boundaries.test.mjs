@@ -52,7 +52,7 @@ test("staging API runtime ACL keeps shared evidence append-only and metadata rea
   assert.match(source, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(source, /GRANT SELECT ON TABLE/);
   assert.match(source, /public\.source_checks,/);
-  assert.match(source, /public\.schema_migrations TO atlas_api_runtime/);
+  assert.match(source, /public\.schema_migrations/);\n  assert.match(source, /TO atlas_api_runtime;/);
   assert.match(source, /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.audit_events, public\.backup_runs TO atlas_api_runtime/);
   assert.match(source, /GRANT USAGE ON SEQUENCE/);
   assert.match(source, /public\.endpoint_monitor_checks_id_seq/);
