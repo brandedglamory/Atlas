@@ -1,6 +1,6 @@
 # ATLAS monitor-worker database isolation
 
-Status: the source-level capability split and durable queue integration are implemented. Disposable-PostgreSQL validation is being completed. The monitor worker is not deployed and no new Neon privileges have been applied.
+Status: source-level capability split and durable queue integration are implemented. Disposable-PostgreSQL validation is covered by CI. On 2026-12-19, migrations 8 and 9 and the monitor/queue, backup-status and retention ACLs were applied to the isolated Neon staging database and verified. The monitor worker is not yet deployed; production remains untouched.
 
 ## Runtime capability map
 
@@ -58,11 +58,11 @@ Passing disposable tests does not authorize applying these scripts to the live s
 
 ## Staging state and release gates (2026-12-19)
 
-- Staging migration ledger remains at version 7. Migrations 8 and 9 are source-reviewed but have not been applied.
-- `atlas_monitor_runtime` and `atlas_queue_runtime` login credentials are not provisioned in Neon staging.
-- `ATLAS_MONITOR_DATABASE_URL` and `ATLAS_QUEUE_DATABASE_URL` are not configured for a monitor worker.
+- Staging migration ledger is at version 9; migrations 8 and 9 were applied to isolated staging on 2026-12-19.
+- `atlas_monitor_runtime`, `atlas_queue_runtime`, `atlas_backup_status_runtime` and `atlas_retention_runtime` logins are provisioned in isolated staging. The existing `atlas_ingest_runtime` is also verified.
+- Dedicated runtime identities and SET-only capability memberships are verified. Connection strings still need to be installed in the dedicated scheduled worker's secret store.
 - The ingestion worker is deployed separately and remains compatible with schema version 7; its post-deployment check now requires a new scheduled ingestion run after each deployment.
-- The monitor worker is source-integrated but not deployed. No production worker, database, credentials, DNS or traffic has been changed.
+- The monitor worker is source-integrated but not deployed. The connected Render workspace currently exposes only the staging web service; a separate scheduled worker deployment and its secret configuration remain release gates. No production worker, database, credentials, DNS or traffic has been changed.
 
 Before staging monitor/queue activation:
 
