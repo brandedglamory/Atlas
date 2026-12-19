@@ -44,6 +44,12 @@ test("restore command is guarded and never drops or truncates target data", asyn
   assert.match(script, /ATLAS_RESTORE_DATABASE_URL/);
   assert.match(script, /ATLAS_RESTORE_ALLOWED_HOST/);
   assert.match(script, /ATLAS_RESTORE_OBJECT_KEY/);
+  assert.match(script, /ATLAS_RELEASE_EVIDENCE_DATABASE_URL/);
+  assert.match(script, /digestRestoreTableRows/);
+  assert.match(script, /Restore checksum mismatch/);
+  assert.match(script, /createReleaseEvidencePayload/);
+  assert.match(script, /publishReleaseEvidence/);
+  assert.ok(script.indexOf("table_restore:verify") < script.indexOf("evidence_publication"));
   assert.doesNotMatch(script, /\b(?:DROP|TRUNCATE)\s+(?:TABLE|SCHEMA)\b/i);
 });
 
