@@ -11,10 +11,10 @@ function requiredText(value, label, maxLength = 200) {
 
 function safeErrorMessage(error) {
   return (error instanceof Error ? error.message : String(error ?? "unknown_error"))
-    .replace(/Bearer\\s+[^\\s,;]+/gi, "Bearer [redacted]")
-    .replace(/\\b(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)\\b\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[redacted]")
-    .replace(/postgres(?:ql)?:\\/\\/[^@\\s]+@/gi, "postgres://[redacted]@")
-    .replace(/https?:\\/\\/[^\\s]+/gi, "[external-url]")
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+    .replace(/\b(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)\b\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/postgres(?:ql)?:\/\/[^@\s]+@/gi, "postgres://[redacted]@")
+    .replace(/https?:\/\/[^\s]+/gi, "[external-url]")
     .slice(0, 500);
 }
 
