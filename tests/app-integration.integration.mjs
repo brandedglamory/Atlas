@@ -478,6 +478,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     // Exercise PostgreSQL RLS directly with one pooled connection. Transaction-local
     // identity must not leak when that connection is reused by a different tenant.
     const rlsSql = postgres("postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+    const monitorRlsSql = postgres("postgres://atlas_monitor_runtime:atlas_monitor_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
     try {
       const withoutIdentity = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
       assert.equal(withoutIdentity.length, 0);
@@ -496,8 +497,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
           [ownerUserId]
         );
       });
-      const monitorRlsSql = postgres("postgres://atlas_monitor_runtime:atlas_monitor_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
-      const ownerChildRows = await monitorRlsSql.begin(async tx => {
+        const ownerChildRows = await monitorRlsSql.begin(async tx => {
         await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
         await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
         const alert = await tx.unsafe(
