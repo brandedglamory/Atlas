@@ -1,6 +1,6 @@
 # ATLAS durable agent job engine
 
-Status: source implementation under review; not enabled in a deployed worker.
+Status: durable engine is wired into the monitor-worker source; staging runtime remains disabled pending role, migration and restore gates.
 
 ## Job lifecycle
 
@@ -10,8 +10,9 @@ A failed execution returns to `queued` with a bounded `next_run_at` delay while 
 
 ## Required invariants
 
-- Every operation runs inside a transaction with transaction-local `atlas.user_id` set from the authenticated tenant identity.
-- Every read or mutation is constrained by `user_id`; row-level security remains enabled.
+- Tenant-facing enqueue and API operations run with transaction-local `atlas.user_id` set from the authenticated tenant identity and constrain reads/mutations by `user_id`.
+- The isolated queue worker uses only the dedicated `atlas_queue_writer` capability for cross-tenant claim/lease transitions; explicit queue RLS policies and its single-purpose login are the boundary.
+- Queue claim, completion, retry, dead-letter and lease-recovery events are attributed to the affected tenant in `audit_events`.
 - Claiming uses `FOR UPDATE SKIP LOCKED` and a short lease.
 - Heartbeat, completion and failure require the current lease owner and a lease that has not expired.
 - A stale worker cannot complete or overwrite a job after another worker has reclaimed it.
@@ -28,10 +29,11 @@ The SQL files under `migrations/` are the reviewed statement ledger and must mat
 
 ## Deployment gate
 
-This module is not wired into the monitor worker yet. Do not apply migration 9 or deploy a worker until:
+The worker source now calls the durable engine; do not provision its runtime role, apply migration 9 or deploy the monitor worker until:
 1. CI is green for the complete PR.
 2. The queue runtime role has the exact required table privileges and tenant RLS behaviour.
-3. A disposable staging test proves concurrent claims, worker termination, lease expiry, retry and dead-letter behaviour.
-4. A real restore drill confirms the new columns and migration ledger restore correctly.
+3. CI's disposable-PostgreSQL integration proves concurrent claims, simulated worker termination through lease expiry, retry, dead-letter and tenant-attributed audit behaviour.
+4. An isolated Neon staging run verifies the provisioned queue login and RLS policies against the real staging branch.
+5. A real restore drill confirms the new columns and migration ledger restore correctly.
 
 Production Railway and production databases are out of scope for this change.

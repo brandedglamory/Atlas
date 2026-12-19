@@ -7,7 +7,12 @@ import {
   heartbeatAgentJob,
   completeAgentJob,
   failAgentJob,
-  reclaimExpiredAgentJobs
+  reclaimExpiredAgentJobs,
+  claimAgentJobsForWorker,
+  heartbeatAgentJobForWorker,
+  completeAgentJobForWorker,
+  failAgentJobForWorker,
+  reclaimExpiredAgentJobsForWorker
 } from "../src/agent-job-engine.mjs";
 
 function mockSql(handler) {
@@ -127,4 +132,63 @@ test("expired leases are reclaimed under row locks and dead-lettered at exhausti
   assert.deepEqual(rows.map(x=>x.status),["queued","dead_letter"]);
   assert.match(queries[0],/LIMIT \$2 FOR UPDATE SKIP LOCKED/);
   assert.doesNotMatch(queries[0],/FOR UPDATE SKIP LOCKED LIMIT/);
+});
+
+
+test("worker queue operations claim across tenants with fenced leases and audited recovery", async () => {
+  const queries = [];
+  const auditEvents = [];
+  const sql = mockSql(async (query, args) => {
+    queries.push({ query, args });
+    if (query.startsWith("INSERT INTO audit_events")) {
+      auditEvents.push({ query, args });
+      return [];
+    }
+    if (query.startsWith("WITH due AS")) {
+      assert.deepEqual(args, [5, "worker-global", 600]);
+      return [{ id:"job-1", user_id:"tenant-2", attempts:1, lease_owner:"worker-global", lease_expires_at:"later" }];
+    }
+    if (query.startsWith("UPDATE agent_jobs SET heartbeat_at")) {
+      return [{ id:"job-1", user_id:"tenant-2", lease_expires_at:"later", heartbeat_at:"now" }];
+    }
+    if (query.startsWith("UPDATE agent_jobs SET status='completed'")) {
+      return [{ id:"job-1", user_id:"tenant-2", status:"completed", tokens_in:2, tokens_out:3, cost_micros:4 }];
+    }
+    if (query.startsWith("SELECT id,user_id,attempts,max_attempts FROM agent_jobs WHERE id=")) {
+      return [{ id:"job-2", user_id:"tenant-3", attempts:2, max_attempts:2 }];
+    }
+    if (query.startsWith("UPDATE agent_jobs SET status=$3")) {
+      return [{ id:"job-2", user_id:"tenant-3", status:args[2], attempts:2, max_attempts:2 }];
+    }
+    if (query.startsWith("SELECT id,user_id,attempts,max_attempts FROM agent_jobs WHERE status=")) {
+      return [{ id:"job-3", user_id:"tenant-4", attempts:1, max_attempts:3 }];
+    }
+    if (query.startsWith("UPDATE agent_jobs SET status=$2")) {
+      return [{ id:"job-3", user_id:"tenant-4", status:args[1], attempts:1, max_attempts:3 }];
+    }
+    throw new Error("Unexpected worker queue query: " + query);
+  });
+
+  const claimed = await claimAgentJobsForWorker(sql, { workerId:"worker-global", limit:5, leaseSeconds:600 });
+  assert.equal(claimed[0].user_id, "tenant-2");
+  assert.ok(queries[0].query.includes("LIMIT $1 FOR UPDATE SKIP LOCKED"));
+  assert.doesNotMatch(queries[0].query, /user_id=\\$1/);
+
+  const heartbeat = await heartbeatAgentJobForWorker(sql, { jobId:"job-1", workerId:"worker-global", leaseSeconds:600 });
+  assert.equal(heartbeat.user_id, "tenant-2");
+  const completed = await completeAgentJobForWorker(sql, {
+    jobId:"job-1", workerId:"worker-global", result:{ ok:true }, tokensIn:2, tokensOut:3, costMicros:4
+  });
+  assert.equal(completed.status, "completed");
+
+  const failed = await failAgentJobForWorker(sql, {
+    jobId:"job-2", workerId:"worker-global", error:"provider unavailable"
+  });
+  assert.equal(failed.status, "dead_letter");
+  const reclaimed = await reclaimExpiredAgentJobsForWorker(sql, { limit:10 });
+  assert.equal(reclaimed[0].status, "queued");
+  assert.ok(auditEvents.some(event => event.args[0] === "tenant-2" && event.query.includes("'agent_job.claimed'")));
+  assert.ok(auditEvents.some(event => event.args[0] === "tenant-2" && event.query.includes("'agent_job.completed'")));
+  assert.ok(auditEvents.some(event => event.args[0] === "tenant-3" && event.args[1] === "agent_job.dead_lettered"));
+  assert.ok(auditEvents.some(event => event.args[0] === "tenant-4" && event.args[1] === "agent_job.lease_expired_requeued"));
 });

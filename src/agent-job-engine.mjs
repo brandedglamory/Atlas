@@ -177,3 +177,111 @@ export async function reclaimExpiredAgentJobs(sql, { userId, limit = 50, retryBa
     return reclaimed;
   });
 }
+
+
+// These worker-only functions require the dedicated atlas_queue_writer capability.
+// They intentionally omit tenant context so the isolated queue worker can fairly
+// claim jobs across tenants; RLS and the capability role are the security boundary.
+export async function claimAgentJobsForWorker(sql, { workerId, limit = 5, leaseSeconds = 600 } = {}) {
+  const owner = requiredText(workerId, "workerId", 120);
+  const batch = boundedInteger(limit, 5, 1, MAX_BATCH_SIZE, "limit");
+  const lease = boundedInteger(leaseSeconds, 600, 15, MAX_LEASE_SECONDS, "leaseSeconds");
+  return sql.begin(async tx => {
+    const rows = await tx.unsafe(
+      "WITH due AS (SELECT id FROM agent_jobs WHERE status='queued' AND next_run_at<=now() AND attempts<max_attempts ORDER BY priority DESC,next_run_at,created_at LIMIT $1 FOR UPDATE SKIP LOCKED) UPDATE agent_jobs j SET status='running',started_at=now(),attempts=j.attempts+1,lease_owner=$2,lease_expires_at=now()+($3::int * interval '1 second'),heartbeat_at=now(),error=NULL FROM due WHERE j.id=due.id RETURNING j.id,j.user_id,j.agent,j.prompt,j.attempts,j.max_attempts,j.lease_owner,j.lease_expires_at",
+      [batch, owner, lease]
+    );
+    for (const job of rows) {
+      await tx.unsafe(
+        "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.claimed','agent_job',$2,$3::jsonb)",
+        [job.user_id, job.id, JSON.stringify({ workerId: owner, attempts: job.attempts, leaseExpiresAt: job.lease_expires_at })]
+      );
+    }
+    return rows;
+  });
+}
+
+export async function heartbeatAgentJobForWorker(sql, { jobId, workerId, leaseSeconds = 600 } = {}) {
+  const id = requiredText(jobId, "jobId", 80);
+  const owner = requiredText(workerId, "workerId", 120);
+  const lease = boundedInteger(leaseSeconds, 600, 15, MAX_LEASE_SECONDS, "leaseSeconds");
+  return sql.begin(async tx => {
+    const rows = await tx.unsafe(
+      "UPDATE agent_jobs SET heartbeat_at=now(),lease_expires_at=now()+($3::int * interval '1 second') WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_expires_at>now() RETURNING id,user_id,lease_expires_at,heartbeat_at",
+      [id, owner, lease]
+    );
+    return rows[0] || null;
+  });
+}
+
+export async function completeAgentJobForWorker(sql, { jobId, workerId, result, tokensIn = 0, tokensOut = 0, costMicros = 0 } = {}) {
+  const id = requiredText(jobId, "jobId", 80);
+  const owner = requiredText(workerId, "workerId", 120);
+  const counters = [tokensIn, tokensOut, costMicros];
+  if (counters.some(value => !Number.isSafeInteger(value) || value < 0)) throw new Error("Usage counters must be non-negative safe integers");
+  return sql.begin(async tx => {
+    const rows = await tx.unsafe(
+      "UPDATE agent_jobs SET status='completed',result=$3::jsonb,completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL,tokens_in=tokens_in+$4,tokens_out=tokens_out+$5,cost_micros=cost_micros+$6 WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_expires_at>now() RETURNING id,user_id,status,completed_at,tokens_in,tokens_out,cost_micros",
+      [id, owner, JSON.stringify(result ?? null), ...counters]
+    );
+    if (!rows[0]) return null;
+    await tx.unsafe(
+      "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,$3::jsonb)",
+      [rows[0].user_id, id, JSON.stringify({ workerId: owner, tokensIn, tokensOut, costMicros })]
+    );
+    return rows[0];
+  });
+}
+
+export async function failAgentJobForWorker(sql, { jobId, workerId, error, retryBaseSeconds = 30 } = {}) {
+  const id = requiredText(jobId, "jobId", 80);
+  const owner = requiredText(workerId, "workerId", 120);
+  const safeError = requiredText(safeErrorMessage(error), "error", 500);
+  return sql.begin(async tx => {
+    const jobs = await tx.unsafe(
+      "SELECT id,user_id,attempts,max_attempts FROM agent_jobs WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_expires_at>now() FOR UPDATE",
+      [id, owner]
+    );
+    if (!jobs[0]) return null;
+    const job = jobs[0];
+    const exhausted = job.attempts >= job.max_attempts;
+    const delay = retryDelaySeconds(id, job.attempts, retryBaseSeconds);
+    const rows = await tx.unsafe(
+      "UPDATE agent_jobs SET status=$3,error=$4::jsonb,next_run_at=CASE WHEN $3='queued' THEN now()+($5::int * interval '1 second') ELSE next_run_at END,completed_at=CASE WHEN $3='dead_letter' THEN now() ELSE NULL END,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_expires_at>now() RETURNING id,user_id,status,attempts,max_attempts,next_run_at,error",
+      [id, owner, exhausted ? "dead_letter" : "queued", JSON.stringify({ code: "agent_execution_failed", message: safeError }), delay]
+    );
+    if (!rows[0]) return null;
+    await tx.unsafe(
+      "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,'agent_job',$3,$4::jsonb)",
+      [job.user_id, exhausted ? "agent_job.dead_lettered" : "agent_job.retry_scheduled", id, JSON.stringify({ workerId: owner, attempts: job.attempts, maxAttempts: job.max_attempts, retryDelaySeconds: exhausted ? null : delay, error: safeError })]
+    );
+    return rows[0];
+  });
+}
+
+export async function reclaimExpiredAgentJobsForWorker(sql, { limit = 50, retryBaseSeconds = 30 } = {}) {
+  const batch = boundedInteger(limit, 50, 1, MAX_BATCH_SIZE, "limit");
+  return sql.begin(async tx => {
+    const expired = await tx.unsafe(
+      "SELECT id,user_id,attempts,max_attempts FROM agent_jobs WHERE status='running' AND lease_expires_at<=now() ORDER BY lease_expires_at LIMIT $1 FOR UPDATE SKIP LOCKED",
+      [batch]
+    );
+    const reclaimed = [];
+    for (const job of expired) {
+      const exhausted = job.attempts >= job.max_attempts;
+      const delay = retryDelaySeconds(job.id, job.attempts, retryBaseSeconds);
+      const rows = await tx.unsafe(
+        "UPDATE agent_jobs SET status=$2,next_run_at=CASE WHEN $2='queued' THEN now()+($3::int * interval '1 second') ELSE next_run_at END,completed_at=CASE WHEN $2='dead_letter' THEN now() ELSE NULL END,error=$4::jsonb,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND status='running' AND lease_expires_at<=now() RETURNING id,user_id,status,attempts,max_attempts,next_run_at",
+        [job.id, exhausted ? "dead_letter" : "queued", delay, JSON.stringify({ code: "worker_lease_expired", message: "Worker lease expired before completion" })]
+      );
+      if (rows[0]) {
+        await tx.unsafe(
+          "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,'agent_job',$3,$4::jsonb)",
+          [job.user_id, exhausted ? "agent_job.lease_expired_dead_lettered" : "agent_job.lease_expired_requeued", job.id, JSON.stringify({ attempts: job.attempts, maxAttempts: job.max_attempts, retryDelaySeconds: exhausted ? null : delay })]
+        );
+        reclaimed.push(rows[0]);
+      }
+    }
+    return reclaimed;
+  });
+}
