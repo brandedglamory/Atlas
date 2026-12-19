@@ -139,6 +139,11 @@ DECLARE
   runtime_bypass boolean;
   writer_login boolean;
   writer_noinherit boolean;
+  writer_oid oid;
+  writer_parent_members integer;
+  writer_total_members integer;
+  writer_admin_members integer;
+  writer_runtime_members integer;
   membership_count integer;
   direct_table_privileges integer;
   owner_ok boolean;
@@ -164,10 +169,12 @@ BEGIN
     RAISE EXCEPTION 'release evidence runtime login must be least-privilege LOGIN, NOINHERIT and NOBYPASSRLS';
   END IF;
 
-  SELECT rolcanlogin, NOT rolinherit INTO writer_login, writer_noinherit
-  FROM pg_roles WHERE rolname='atlas_release_evidence_writer';
-  IF writer_login IS DISTINCT FROM false OR writer_noinherit IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'release evidence capability must be NOLOGIN and NOINHERIT';
+  SELECT r.oid,rolcanlogin,NOT rolinherit,
+         (SELECT count(*) FROM pg_auth_members m WHERE m.member=r.oid)
+    INTO writer_oid,writer_login,writer_noinherit,writer_parent_members
+  FROM pg_roles r WHERE r.rolname='atlas_release_evidence_writer';
+  IF writer_login IS DISTINCT FROM false OR writer_noinherit IS DISTINCT FROM true OR writer_parent_members<>0 THEN
+    RAISE EXCEPTION 'release evidence capability must be NOLOGIN, NOINHERIT and have no parent memberships';
   END IF;
 
   SELECT (NOT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreatedb AND
@@ -235,6 +242,19 @@ BEGIN
     AND NOT m.inherit_option AND m.set_option AND NOT m.admin_option;
   IF membership_count <> 1 THEN
     RAISE EXCEPTION 'release evidence runtime must have one SET-only capability membership';
+  END IF;
+
+  SELECT count(*) INTO writer_total_members FROM pg_auth_members WHERE roleid=writer_oid;
+  SELECT count(*) INTO writer_admin_members
+  FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+  WHERE m.roleid=writer_oid AND member.rolname='atlas_owner'
+    AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option;
+  SELECT count(*) INTO writer_runtime_members
+  FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+  WHERE m.roleid=writer_oid AND member.rolname='atlas_release_evidence_runtime'
+    AND NOT m.admin_option AND NOT m.inherit_option AND m.set_option;
+  IF writer_total_members<>2 OR writer_admin_members<>1 OR writer_runtime_members<>1 THEN
+    RAISE EXCEPTION 'release evidence capability must have only migration-owner admin and runtime SET-only memberships';
   END IF;
 
   SELECT count(*) INTO direct_table_privileges
