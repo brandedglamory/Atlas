@@ -25,6 +25,10 @@ GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHER
 GRANT atlas_release_evidence_owner TO atlas_owner WITH INHERIT FALSE, SET TRUE;
 GRANT SELECT ON TABLE public.release_gate_definitions TO atlas_release_evidence_owner;
 GRANT SELECT, INSERT ON TABLE public.release_gate_evidence TO atlas_release_evidence_owner;
+DROP POLICY IF EXISTS release_gate_evidence_writer_insert ON public.release_gate_evidence;
+CREATE POLICY release_gate_evidence_writer_insert ON public.release_gate_evidence
+  FOR INSERT TO atlas_release_evidence_owner
+  WITH CHECK (current_user='atlas_release_evidence_owner');
 
 CREATE OR REPLACE FUNCTION public.atlas_record_release_gate_evidence(
   p_manifest_version integer,
