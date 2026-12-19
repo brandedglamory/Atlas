@@ -716,14 +716,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       const inserted = await releaseEvidenceSql.unsafe(
         "SELECT atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id",
         [RELEASE_GATE_MANIFEST_VERSION, gate.id, "passed", releaseCommit, releaseRunRef, gate.evidenceType,
-          releaseDigest, verifiedAt, expiresAt, JSON.stringify({ workflow: "ATLAS disposable integration", runAttempt: 1 })]
+          releaseDigest, verifiedAt, expiresAt, { workflow: "ATLAS disposable integration", runAttempt: 1 }]
       );
       if (gate.id === "tests.unit") {
         unitEvidenceId = inserted[0].id;
         const duplicate = await releaseEvidenceSql.unsafe(
           "SELECT atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id",
           [RELEASE_GATE_MANIFEST_VERSION, gate.id, "passed", releaseCommit, releaseRunRef, gate.evidenceType,
-            releaseDigest, verifiedAt, expiresAt, JSON.stringify({ workflow: "ATLAS disposable integration", runAttempt: 1 })]
+            releaseDigest, verifiedAt, expiresAt, { workflow: "ATLAS disposable integration", runAttempt: 1 }]
         );
         assert.equal(duplicate[0].id, unitEvidenceId, "publishing the same run evidence must be idempotent");
       }
@@ -741,7 +741,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       () => releaseEvidenceSql.unsafe(
         "SELECT atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)",
         [RELEASE_GATE_MANIFEST_VERSION, "tests.unit", "passed", releaseCommit, releaseRunRef, "restore_drill",
-          releaseDigest, verifiedAt, new Date(verifiedAt.getTime() + 86400000), "{}"]
+          releaseDigest, verifiedAt, new Date(verifiedAt.getTime() + 86400000), {}]
       ),
       /release evidence type or result mismatch/i
     );
