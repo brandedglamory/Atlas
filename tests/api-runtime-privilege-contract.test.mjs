@@ -25,6 +25,7 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
 
 test("migration verifies the required and denied API table privileges", () => {
   for (const key of [
+    "api_runtime_no_role_memberships",
     "api_runtime_insert_users", "api_runtime_update_users", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions",
     "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
