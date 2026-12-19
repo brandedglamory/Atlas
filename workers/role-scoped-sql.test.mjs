@@ -129,6 +129,31 @@ test("role-scoped SQL verifies the active capability and supports multi-statemen
   await sql.end();
 });
 
+test("role-scoped SQL rejects elevated login and capability role flags", async () => {
+  const unsafeLogin = fakeFactory({ loginFlags: { rolsuper: true } });
+  const loginSql = createRoleScopedSql({
+    url: "postgres://atlas_monitor_runtime:secret@db.example.test/atlas_staging",
+    loginRole: "atlas_monitor_runtime",
+    capabilityRole: "atlas_monitor_writer",
+    expectedDatabase: "atlas_staging",
+    postgresFactory: unsafeLogin.factory,
+  });
+  await assert.rejects(loginSql.verify(), /login identity, flags/);
+  assert.equal(unsafeLogin.calls.some(x => x.query?.startsWith("SET LOCAL ROLE")), false);
+  await loginSql.end();
+
+  const unsafeCapability = fakeFactory({ capabilityFlags: { rolbypassrls: true } });
+  const capabilitySql = createRoleScopedSql({
+    url: "postgres://atlas_monitor_runtime:secret@db.example.test/atlas_staging",
+    loginRole: "atlas_monitor_runtime",
+    capabilityRole: "atlas_monitor_writer",
+    expectedDatabase: "atlas_staging",
+    postgresFactory: unsafeCapability.factory,
+  });
+  await assert.rejects(capabilitySql.verify(), /capability role activation/);
+  await capabilitySql.end();
+});
+
 test("role and database identifiers reject unsafe or ambiguous configuration", () => {
   const factory = fakeFactory().factory;
   const base = {
