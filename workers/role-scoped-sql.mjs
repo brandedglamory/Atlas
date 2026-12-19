@@ -77,6 +77,9 @@ export function createRoleScopedSql({
       if (typeof callback !== "function") throw new Error("Transaction callback is required");
       return pool.begin(tx => withCapability(tx, callback));
     },
+    verify() {
+      return pool.begin(tx => withCapability(tx, async () => true));
+    },
     end() {
       return pool.end();
     },
