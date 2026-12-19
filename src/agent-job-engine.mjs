@@ -67,7 +67,13 @@ export async function enqueueAgentJob(sql, input) {
       "INSERT INTO agent_jobs(user_id,agent,prompt,status,priority,max_attempts,parent_job_id,idempotency_key,next_run_at) VALUES($1,$2,$3,'queued',$4,$5,$6,$7,COALESCE($8::timestamptz,now())) ON CONFLICT (user_id,idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id,user_id,agent,status,attempts,max_attempts,priority,next_run_at,created_at",
       [userId, agent, prompt, priority, maxAttempts, parentJobId, idempotencyKey, nextRunAt ? nextRunAt.toISOString() : null]
     );
-    if (rows[0]) return { job: rows[0], created: true };
+    if (rows[0]) {
+      await tx.unsafe(
+        "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.queued','agent_job',$2,$3::jsonb)",
+        [userId, rows[0].id, JSON.stringify({ agent, priority, maxAttempts })]
+      );
+      return { job: rows[0], created: true };
+    }
     if (!idempotencyKey) throw new Error("Job insert did not return a row");
     const existing = await tx.unsafe(
       "SELECT id,user_id,agent,status,attempts,max_attempts,priority,next_run_at,created_at FROM agent_jobs WHERE user_id=$1 AND idempotency_key=$2 LIMIT 1",
@@ -111,7 +117,12 @@ export async function completeAgentJob(sql, { userId, jobId, workerId, result, t
       "UPDATE agent_jobs SET status='completed',result=$4::jsonb,completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL,tokens_in=tokens_in+$5,tokens_out=tokens_out+$6,cost_micros=cost_micros+$7 WHERE id=$1 AND lease_owner=$2 AND user_id=$3 AND status='running' AND lease_expires_at>now() RETURNING id,status,completed_at,tokens_in,tokens_out,cost_micros",
       [id, owner, tenant, JSON.stringify(result ?? null), ...counters]
     );
-    return rows[0] || null;
+    if (!rows[0]) return null;
+    await tx.unsafe(
+      "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,$3::jsonb)",
+      [tenant, id, JSON.stringify({ tokensIn, tokensOut, costMicros })]
+    );
+    return rows[0];
   });
 }
 
@@ -131,7 +142,12 @@ export async function failAgentJob(sql, { userId, jobId, workerId, error, retryB
       "UPDATE agent_jobs SET status=$4,error=$5::jsonb,next_run_at=CASE WHEN $4='queued' THEN now()+($6::int * interval '1 second') ELSE next_run_at END,completed_at=CASE WHEN $4='dead_letter' THEN now() ELSE NULL END,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND lease_owner=$2 AND user_id=$3 AND status='running' RETURNING id,status,attempts,max_attempts,next_run_at,error",
       [id, owner, tenant, exhausted ? "dead_letter" : "queued", JSON.stringify({ code: "agent_execution_failed", message: safeError }), delay]
     );
-    return updated[0] || null;
+    if (!updated[0]) return null;
+    await tx.unsafe(
+      "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,'agent_job',$3,$4::jsonb)",
+      [tenant, exhausted ? "agent_job.dead_lettered" : "agent_job.retry_scheduled", id, JSON.stringify({ attempts: rows[0].attempts, maxAttempts: rows[0].max_attempts, retryDelaySeconds: exhausted ? null : delay, error: safeError })]
+    );
+    return updated[0];
   });
 }
 
@@ -150,7 +166,13 @@ export async function reclaimExpiredAgentJobs(sql, { userId, limit = 50, retryBa
         "UPDATE agent_jobs SET status=$3,next_run_at=CASE WHEN $3='queued' THEN now()+($4::int * interval '1 second') ELSE next_run_at END,completed_at=CASE WHEN $3='dead_letter' THEN now() ELSE NULL END,error=$5::jsonb,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND user_id=$2 AND status='running' AND lease_expires_at<=now() RETURNING id,status,attempts,max_attempts,next_run_at",
         [job.id, tenant, exhausted ? "dead_letter" : "queued", delay, JSON.stringify({ code: "worker_lease_expired", message: "Worker lease expired before completion" })]
       );
-      if (rows[0]) reclaimed.push(rows[0]);
+      if (rows[0]) {
+        await tx.unsafe(
+          "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,$2,'agent_job',$3,$4::jsonb)",
+          [tenant, exhausted ? "agent_job.lease_expired_dead_lettered" : "agent_job.lease_expired_requeued", job.id, JSON.stringify({ attempts: job.attempts, maxAttempts: job.max_attempts, retryDelaySeconds: exhausted ? null : delay })]
+        );
+        reclaimed.push(rows[0]);
+      }
     }
     return reclaimed;
   });
