@@ -12,6 +12,7 @@ END
 $$;
 
 ALTER ROLE atlas_release_evidence_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE atlas_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE atlas_release_evidence_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime, atlas_release_evidence_writer;
 GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHERIT FALSE, SET TRUE;
@@ -70,6 +71,8 @@ DECLARE
   writer_login boolean;
   membership_count integer;
   direct_table_privileges integer;
+  owner_ok boolean;
+  owner_parent_members integer;
 BEGIN
   SELECT rolcanlogin, NOT rolinherit, rolbypassrls
     INTO runtime_login, runtime_noinherit, runtime_bypass
@@ -81,6 +84,17 @@ BEGIN
   SELECT rolcanlogin INTO writer_login FROM pg_roles WHERE rolname='atlas_release_evidence_writer';
   IF writer_login IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'release evidence capability must be NOLOGIN';
+  END IF;
+
+  SELECT (NOT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreatedb AND
+          NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls)
+    INTO owner_ok FROM pg_roles WHERE rolname='atlas_owner';
+  SELECT count(*) INTO owner_parent_members
+  FROM pg_auth_members m
+  JOIN pg_roles member ON member.oid=m.member
+  WHERE member.rolname='atlas_owner';
+  IF owner_ok IS DISTINCT FROM true OR owner_parent_members<>0 THEN
+    RAISE EXCEPTION 'atlas_owner must be a non-login, unprivileged, isolated function owner';
   END IF;
 
   SELECT count(*) INTO membership_count
