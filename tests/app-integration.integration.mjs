@@ -499,6 +499,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       });
         const ownerChildRows = await monitorRlsSql.begin(async tx => {
         await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
+        const activeMonitorRole = await tx.unsafe("SELECT current_user");
+        assert.equal(activeMonitorRole[0].current_user, "atlas_monitor_writer");
         await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
         const alert = await tx.unsafe(
           "INSERT INTO watchlist_alerts(watchlist_id,source_ref,title) VALUES($1,'ci-rls-alert','Owner-only alert') RETURNING id",
