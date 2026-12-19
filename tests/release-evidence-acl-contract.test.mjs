@@ -10,9 +10,10 @@ test("release evidence writer is a single-purpose SET-only capability", () => {
   assert.doesNotMatch(sql, /ALTER ROLE atlas_release_evidence_runtime[^;]*NOSUPERUSER/);
   assert.match(sql, /ALTER ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT/);
   assert.match(sql, /GRANT atlas_release_evidence_owner TO atlas_owner WITH INHERIT FALSE, SET TRUE/);
-  assert.match(sql, /REVOKE ADMIN OPTION FOR atlas_release_evidence_owner FROM atlas_owner/);
   assert.match(sql, /member[.]rolname='atlas_owner'/);
-  assert.match(sql, /owner_total_members<>1/);
+  assert.match(sql, /owner_total_members<>2/);
+  assert.match(sql, /owner_admin_members<>1/);
+  assert.match(sql, /owner_set_members<>1/);
   assert.match(sql, /GRANT SELECT ON TABLE public[.]release_gate_definitions TO atlas_release_evidence_owner/);
   assert.match(sql, /GRANT SELECT, INSERT ON TABLE public[.]release_gate_evidence TO atlas_release_evidence_owner/);
   assert.match(sql, /CREATE POLICY release_gate_evidence_writer_insert ON public[.]release_gate_evidence/);
