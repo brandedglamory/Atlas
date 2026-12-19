@@ -34,7 +34,7 @@ The staging parent currently has zero user accounts and zero tenant-owned rows. 
 
 A new empty schema-7 database named `atlas_staging_restore_drill` exists on the separate `ATLAS staging restore drill 2026-12-15` branch. All restore tables are empty; the scoped `atlas_restore_runner` role can connect, read schema version 7, acquire the restore locks and update the required sequences. The existing `atlas_staging` database on that branch contains rows and must not be used as the restore target.
 
-The Render restore route is deployed but not triggered. Render's `ATLAS_BACKUP_TRIGGER_SECRET` has been rotated; Cloudflare's corresponding Worker secret binding has not been synchronized. The backup-trigger cron is paused to prevent a failed scheduled backup. Synchronize the secret, run the restore once, compare row counts/checksums, set `ATLAS_RESTORE_TESTED=true`, disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
+The Render restore route is deployed but not triggered. Render's `ATLAS_BACKUP_TRIGGER_SECRET` has been rotated; Cloudflare's corresponding Worker secret binding has not been synchronized. The backup-trigger cron is paused to prevent a failed scheduled backup. Synchronize the secret, run the restore once, compare row counts/checksums, publish a protected `restore.drill` evidence record only after the separate-target restore, row counts and checksums are independently verified, disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
 
 ## Safe rollout sequence
 
@@ -61,7 +61,7 @@ Never execute these staging scripts against production. A green CI run, successf
 ### Immediate next actions
 
 1. Synchronize the Cloudflare `ATLAS_BACKUP_TRIGGER_SECRET` binding with the Render staging value; keep the cron paused until verified.
-2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and set `ATLAS_RESTORE_TESTED=true`.
+2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and publish a protected `restore.drill` evidence record only after the separate-target restore, row counts and checksums are independently verified.
 3. Disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
 4. Keep the separate Neon Data API review for production, real authenticated tenant isolation, owner/admin account provisioning, email verification, South African POPIA/legal review, custom domain/TLS, alerting and independent security review as open launch gates.
 
