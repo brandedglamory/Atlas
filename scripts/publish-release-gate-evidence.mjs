@@ -16,6 +16,7 @@ export function createReleaseEvidencePayload({
   serverUrl = "https://github.com",
   workflow = "ATLAS validation checks",
   gateResults,
+  context = {},
   verifiedAt = new Date()
 }) {
   if (typeof commitSha !== "string" || !SHA40.test(commitSha)) throw new Error("GITHUB_SHA must be a full 40-character commit SHA");
@@ -34,12 +35,16 @@ export function createReleaseEvidencePayload({
   if (!Number.isFinite(verified.getTime())) throw new Error("Invalid evidence verification time");
   const base = String(serverUrl).replace(/\/$/, "");
   const runRef = base + "/" + repository + "/actions/runs/" + runId + "?attempt=" + runAttempt;
+  if (!context || typeof context !== "object" || Array.isArray(context) || JSON.stringify(context).length > 2048) throw new Error("Release evidence context must be a small JSON object");
+  const sensitiveContextKey = Object.keys(context).some(key => /password|secret|token|credential|database.?url|api.?key|authorization/i.test(key));
+  if (sensitiveContextKey) throw new Error("Release evidence context cannot contain operational secrets");
   const artifact = {
     manifestVersion: RELEASE_GATE_MANIFEST_VERSION,
     commitSha: commitSha.toLowerCase(),
     runRef,
     runAttempt: Number(runAttempt),
     workflow,
+    context,
     verifiedAt: verified.toISOString(),
     gates
   };
@@ -70,7 +75,7 @@ export async function publishReleaseEvidence({ sqlFactory, databaseUrl, payload,
           evidenceDigest,
           verifiedAt,
           expiresAt,
-          JSON.stringify({ workflow: payload.workflow, runAttempt: payload.runAttempt })
+          JSON.stringify({ workflow: payload.workflow, runAttempt: payload.runAttempt, ...payload.context })
         ]
       );
       rows++;
@@ -87,8 +92,10 @@ async function main() {
     return;
   }
   let gateResults;
+  let context = {};
   try {
     gateResults = JSON.parse(process.env.ATLAS_RELEASE_GATE_RESULTS || "[]");
+    context = JSON.parse(process.env.ATLAS_RELEASE_EVIDENCE_CONTEXT || "{}");
   } catch {
     throw new Error("ATLAS_RELEASE_GATE_RESULTS must be valid JSON");
   }
@@ -99,7 +106,8 @@ async function main() {
     repository: process.env.GITHUB_REPOSITORY,
     serverUrl: process.env.GITHUB_SERVER_URL,
     workflow: process.env.GITHUB_WORKFLOW,
-    gateResults
+    gateResults,
+    context
   });
   const artifactPath = resolve(process.env.ATLAS_RELEASE_EVIDENCE_ARTIFACT || "artifacts/release-gate-evidence.json");
   await mkdir(dirname(artifactPath), { recursive: true });
