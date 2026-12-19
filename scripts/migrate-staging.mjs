@@ -61,7 +61,7 @@ try {
   await sql.unsafe("GRANT USAGE, SELECT ON SEQUENCE public.audit_events_id_seq, public.knowledge_edges_id_seq, public.source_checks_id_seq TO atlas_ingest_writer");
   await sql.unsafe("GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE");
   await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
-  await sql.unsafe("REVOKE INSERT, UPDATE, DELETE ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM atlas_backup_reader");
+  await sql.unsafe("REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM atlas_backup_reader");
   await sql.unsafe("GRANT SELECT ON TABLE public.release_gate_definitions, public.release_gate_evidence TO atlas_backup_reader");
 
   const roleRows = await sql.unsafe(`SELECT
@@ -92,6 +92,7 @@ try {
     has_table_privilege('atlas_backup_reader','public.release_gate_evidence','INSERT') AS backup_insert_release_evidence,
     has_table_privilege('atlas_backup_reader','public.release_gate_evidence','UPDATE') AS backup_update_release_evidence,
     has_table_privilege('atlas_backup_reader','public.release_gate_evidence','DELETE') AS backup_delete_release_evidence,
+    has_table_privilege('atlas_backup_reader','public.release_gate_evidence','TRUNCATE') AS backup_truncate_release_evidence,
     has_table_privilege('atlas_api_runtime','public.users','INSERT') AS api_runtime_insert_users,
     has_table_privilege('atlas_api_runtime','public.users','UPDATE') AS api_runtime_update_users,
     has_table_privilege('atlas_api_runtime','public.users','DELETE') AS api_runtime_delete_users,
@@ -225,7 +226,7 @@ try {
     "reader_read_users", "reader_read_sessions", "reader_write_graph",
     "ingest_read_users", "ingest_read_sessions", "ingest_delete_graph", "ingest_read_audit",
     "backup_write_users", "backup_update_users", "backup_delete_users",
-    "backup_insert_release_evidence", "backup_update_release_evidence", "backup_delete_release_evidence",
+    "backup_insert_release_evidence", "backup_update_release_evidence", "backup_delete_release_evidence", "backup_truncate_release_evidence",
     "runtime_delete_nodes", "runtime_delete_edges", "runtime_insert_source_checks",
     "runtime_update_source_checks", "runtime_insert_migrations", "runtime_update_audit",
     "runtime_delete_audit", "runtime_update_backups", "runtime_delete_backups"
