@@ -19,6 +19,9 @@ test("queue capability can atomically claim jobs and append owner-attributed aud
   assert.match(acl, /GRANT UPDATE\(status, started_at, result, completed_at\) ON TABLE public\.agent_jobs TO atlas_queue_writer/);
   assert.match(acl, /GRANT INSERT ON TABLE public\.audit_events TO atlas_queue_writer/);
   assert.match(acl, /audit_events_queue_insert/);
+  assert.match(acl, /CREATE POLICY audit_events_queue_insert[\s\S]*FOR INSERT TO atlas_queue_writer/);
+  assert.match(acl, /CREATE POLICY watchlist_alerts_scheduler_insert[\s\S]*FOR INSERT TO atlas_monitor_writer/);
+  assert.match(acl, /CREATE POLICY endpoint_monitor_checks_scheduler_insert[\s\S]*FOR INSERT TO atlas_monitor_writer/);
   assert.match(acl, /entity_type='agent_job'/);
   assert.match(acl, /j\.id::text=audit_events\.entity_id/);
   assert.match(acl, /j\.user_id=audit_events\.user_id/);
