@@ -16,20 +16,27 @@ test("backup status capability is insert-only and isolated from backup content r
   assert.match(backup, /login_members<>1 OR writer_members<>0/);
 });
 
-test("retention capability has age-bounded RLS policies and no direct graph delete", () => {
+test("retention function contains fixed age-bounded predicates for every cleanup domain", () => {
   assert.match(retention, /atlas_retention_runtime/);
   assert.match(retention, /atlas_retention_writer/);
-  assert.match(retention, /agent_jobs_retention_delete/);
-  assert.match(retention, /created_at < now\(\)-interval '180 days' AND status IN \('completed','failed'\)/);
-  assert.match(retention, /endpoint_monitor_checks_retention_delete/);
+  assert.match(retention, /expires_at < now\(\)/);
+  assert.match(retention, /window_start < now\(\)-interval '2 days'/);
   assert.match(retention, /checked_at < now\(\)-interval '90 days'/);
-  assert.match(retention, /watchlist_alerts_retention_delete/);
   assert.match(retention, /detected_at < now\(\)-interval '90 days'/);
+  assert.match(retention, /created_at < now\(\)-interval '180 days'/);
+  assert.match(retention, /status IN \('completed','failed'\)/);
+  assert.match(retention, /observed_at < now\(\)-interval '90 days'/);
+  assert.match(retention, /type <> 'source'/);
+});
+
+test("retention is execute-only through a fixed SECURITY DEFINER function", () => {
   assert.match(retention, /SECURITY DEFINER/);
   assert.match(retention, /SET search_path = pg_catalog, public/);
-  assert.match(retention, /atlas_run_retention_batch/);
+  assert.match(retention, /ALTER FUNCTION public\.atlas_run_retention_batch\(\) OWNER TO atlas_owner/);
   assert.match(retention, /REVOKE ALL ON FUNCTION public\.atlas_run_retention_batch\(\) FROM PUBLIC/);
   assert.match(retention, /GRANT EXECUTE ON FUNCTION public\.atlas_run_retention_batch\(\) TO atlas_retention_writer/);
+  assert.doesNotMatch(retention, /GRANT DELETE ON TABLE/);
+  assert.match(retention, /has_table_privilege\('atlas_retention_writer','public\.sessions','DELETE'\)/);
   assert.match(retention, /has_table_privilege\('atlas_retention_writer','public\.knowledge_nodes','DELETE'\)/);
   assert.match(retention, /has_table_privilege\('atlas_retention_writer','public\.knowledge_edges','DELETE'\)/);
 });
