@@ -30,9 +30,9 @@ test("monitor, queue, ingestion, backup status and retention SQL route to their 
   assert.match(worker, /monitorSql\.unsafe\("INSERT INTO watchlist_alerts/);
   assert.match(worker, /queueSql\.unsafe\("WITH picked AS/);
   assert.match(worker, /queueSql\.begin\(async tx=>/);
-  assert.match(worker, /queueSql\.unsafe\("INSERT INTO audit_events/);
+  assert.match(worker, /tx\.unsafe\("INSERT INTO audit_events/);
   assert.match(worker, /backupStatusSql\.unsafe\("INSERT INTO backup_runs/);
-  assert.match(worker, /retentionSql\\.unsafe\\("SELECT public\\.atlas_run_retention_batch\\(\\) AS deleted"/);
+  assert.ok(worker.includes('retentionSql.unsafe("SELECT public.atlas_run_retention_batch() AS deleted")'));
   assert.doesNotMatch(worker, /DELETE FROM/);
 });
 
