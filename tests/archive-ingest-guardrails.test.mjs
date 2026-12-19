@@ -33,6 +33,7 @@ test("archive runtime login is non-inheriting and has no direct data grants", ()
   assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_archive_runtime/);
   assert.match(roleAcl, /GRANT atlas_archive_writer TO atlas_archive_runtime WITH INHERIT FALSE, SET TRUE/);
   assert.match(roleAcl, /CREATE ROLE atlas_archive_writer NOLOGIN NOINHERIT NOSUPERUSER/);
+  assert.match(roleAcl, /ALTER ROLE atlas_archive_writer NOLOGIN NOINHERIT;/);
   assert.match(roleAcl, /GRANT SELECT, INSERT, UPDATE ON TABLE public\.knowledge_nodes, public\.knowledge_edges TO atlas_archive_writer/);
   assert.match(roleAcl, /GRANT INSERT ON TABLE public\.audit_events TO atlas_archive_writer/);
   assert.match(roleAcl, /GRANT USAGE ON SEQUENCE public\.knowledge_edges_id_seq, public\.audit_events_id_seq TO atlas_archive_writer/);
@@ -40,5 +41,5 @@ test("archive runtime login is non-inheriting and has no direct data grants", ()
   assert.match(roleAcl, /has_table_privilege\('atlas_archive_writer','public\.source_checks','INSERT'\)/);
   assert.match(roleAcl, /direct_table_privileges <> 0 OR direct_sequence_privileges <> 0/);
   assert.match(roleAcl, /membership_count <> 1/);
-  assert.match(roleAcl, /writer_member_count <> 0 OR writer_parent_count NOT IN \\(1,2\\) OR unexpected_writer_members <> 0/);
+  assert.match(roleAcl, /writer_member_count <> 0 OR writer_parent_count NOT IN \(1,2\) OR unexpected_writer_members <> 0/);
 });
