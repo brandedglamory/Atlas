@@ -1,5 +1,3 @@
-import postgres from "postgres";
-
 const ROLE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
 function validateRole(role, label) {
@@ -36,7 +34,7 @@ export function createRoleScopedSql({
   capabilityRole,
   expectedDatabase,
   applicationName = "ATLAS role-scoped worker",
-  postgresFactory = postgres,
+  postgresFactory,
   max = 1,
   ssl = "require",
 }) {
