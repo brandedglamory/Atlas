@@ -12,7 +12,7 @@ test("archive ingest delegates persistence to a separate database capability", (
   assert.match(app, /if\(!archiveSql\)return Response\.json\(\{error:"Archive ingestion capability is not configured"\},\{status:503,headers\}\)/);
   assert.match(app, /session_user AS login,current_user AS active_role,current_database\(\) AS database/);
   assert.match(app, /active_role!=="atlas_archive_writer"/);
-  assert.doesNotMatch(app, /persistArchiveBatch\(sql,me\.id/);
+  assert.match(app, /rolreplication FROM pg_roles/);\n  assert.match(app, /login\.rolreplication/);\n  assert.doesNotMatch(app, /persistArchiveBatch\(sql,me\.id/);
 });
 
 test("archive writes assume the ingestion capability and set tenant audit context transaction-locally", () => {
