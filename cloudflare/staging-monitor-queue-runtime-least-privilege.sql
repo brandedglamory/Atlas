@@ -35,6 +35,7 @@ GRANT USAGE ON SCHEMA public TO atlas_monitor_writer;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_monitor_writer;
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_monitor_writer;
 GRANT SELECT ON TABLE public.endpoint_monitors, public.endpoint_monitor_checks, public.watchlists, public.watchlist_alerts TO atlas_monitor_writer;
+GRANT UPDATE(next_check_at) ON TABLE public.endpoint_monitors, public.watchlists TO atlas_monitor_writer;
 GRANT INSERT ON TABLE public.endpoint_monitor_checks, public.watchlist_alerts TO atlas_monitor_writer;
 GRANT USAGE ON SEQUENCE public.endpoint_monitor_checks_id_seq, public.watchlist_alerts_id_seq TO atlas_monitor_writer;
 
@@ -53,6 +54,12 @@ DROP POLICY IF EXISTS endpoint_monitors_scheduler_read ON public.endpoint_monito
 CREATE POLICY endpoint_monitors_scheduler_read ON public.endpoint_monitors
   FOR SELECT TO atlas_monitor_writer USING (CURRENT_USER='atlas_monitor_writer');
 
+DROP POLICY IF EXISTS endpoint_monitors_scheduler_update ON public.endpoint_monitors;
+CREATE POLICY endpoint_monitors_scheduler_update ON public.endpoint_monitors
+  FOR UPDATE TO atlas_monitor_writer
+  USING (CURRENT_USER='atlas_monitor_writer')
+  WITH CHECK (CURRENT_USER='atlas_monitor_writer');
+
 DROP POLICY IF EXISTS endpoint_monitor_checks_scheduler_read ON public.endpoint_monitor_checks;
 CREATE POLICY endpoint_monitor_checks_scheduler_read ON public.endpoint_monitor_checks
   FOR SELECT TO atlas_monitor_writer USING (CURRENT_USER='atlas_monitor_writer');
@@ -67,6 +74,12 @@ CREATE POLICY endpoint_monitor_checks_scheduler_insert ON public.endpoint_monito
 DROP POLICY IF EXISTS watchlists_scheduler_read ON public.watchlists;
 CREATE POLICY watchlists_scheduler_read ON public.watchlists
   FOR SELECT TO atlas_monitor_writer USING (CURRENT_USER='atlas_monitor_writer');
+
+DROP POLICY IF EXISTS watchlists_scheduler_update ON public.watchlists;
+CREATE POLICY watchlists_scheduler_update ON public.watchlists
+  FOR UPDATE TO atlas_monitor_writer
+  USING (CURRENT_USER='atlas_monitor_writer')
+  WITH CHECK (CURRENT_USER='atlas_monitor_writer');
 
 DROP POLICY IF EXISTS watchlist_alerts_scheduler_read ON public.watchlist_alerts;
 CREATE POLICY watchlist_alerts_scheduler_read ON public.watchlist_alerts
@@ -165,8 +178,12 @@ BEGIN
      OR monitor_writer_parents NOT IN (1,2) OR queue_writer_parents NOT IN (1,2)
      OR unexpected_monitor_members<>0 OR unexpected_queue_members<>0
      OR NOT has_table_privilege('atlas_monitor_writer','public.endpoint_monitors','SELECT')
+     OR NOT has_column_privilege('atlas_monitor_writer','public.endpoint_monitors','next_check_at','UPDATE')
+     OR has_column_privilege('atlas_monitor_writer','public.endpoint_monitors','url','UPDATE')
      OR NOT has_table_privilege('atlas_monitor_writer','public.endpoint_monitor_checks','INSERT')
      OR NOT has_table_privilege('atlas_monitor_writer','public.watchlists','SELECT')
+     OR NOT has_column_privilege('atlas_monitor_writer','public.watchlists','next_check_at','UPDATE')
+     OR has_column_privilege('atlas_monitor_writer','public.watchlists','query','UPDATE')
      OR NOT has_table_privilege('atlas_monitor_writer','public.watchlist_alerts','INSERT')
      OR has_table_privilege('atlas_monitor_writer','public.agent_jobs','SELECT')
      OR has_table_privilege('atlas_monitor_writer','public.users','SELECT')

@@ -83,7 +83,7 @@ BEGIN
   WHERE id IN (
     SELECT id FROM public.agent_jobs
     WHERE created_at < now()-interval '180 days'
-      AND status IN ('completed','failed')
+      AND status IN ('completed','failed','dead_letter','cancelled')
     ORDER BY created_at LIMIT 500
   );
   GET DIAGNOSTICS old_agent_jobs = ROW_COUNT;

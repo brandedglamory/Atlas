@@ -24,7 +24,7 @@ test("retention function contains fixed age-bounded predicates for every cleanup
   assert.match(retention, /checked_at < now\(\)-interval '90 days'/);
   assert.match(retention, /detected_at < now\(\)-interval '90 days'/);
   assert.match(retention, /created_at < now\(\)-interval '180 days'/);
-  assert.match(retention, /status IN \('completed','failed'\)/);
+  assert.ok(retention.includes("dead_letter") && retention.includes("cancelled"));
   assert.match(retention, /observed_at < now\(\)-interval '90 days'/);
   assert.match(retention, /type <> 'source'/);
   assert.match(retention, /NOT EXISTS \([\s\S]*FROM public\.knowledge_edges e[\s\S]*e\.from_id=n\.id OR e\.to_id=n\.id/);

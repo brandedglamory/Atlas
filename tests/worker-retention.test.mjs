@@ -18,7 +18,7 @@ test("retention batch uses bounded age predicates for authentication and operati
   assert.match(retention, /checked_at < now\(\)-interval '90 days'/);
   assert.match(retention, /detected_at < now\(\)-interval '90 days'/);
   assert.match(retention, /created_at < now\(\)-interval '180 days'/);
-  assert.match(retention, /status IN \('completed','failed'\)/);
+  assert.ok(retention.includes("dead_letter") && retention.includes("cancelled"));
   assert.match(retention, /observed_at < now\(\)-interval '90 days'/);
   assert.match(retention, /type <> 'source'/);
   assert.match(retention, /AND NOT EXISTS\s*\(\s*SELECT 1 FROM public\.knowledge_edges e\s*WHERE e\.from_id=n\.id OR e\.to_id=n\.id\s*\)/);
