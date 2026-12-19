@@ -38,11 +38,12 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [6, "governed_integration_registrations"],
     [7, "tenant_row_level_security"],
     [8, "fair_monitor_scheduling"],
-    [9, "durable_agent_job_engine"]
+    [9, "durable_agent_job_engine"],
+    [10, "ci_backed_release_gate_evidence"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 71);
+  assert.equal(ddl.length, 76);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
