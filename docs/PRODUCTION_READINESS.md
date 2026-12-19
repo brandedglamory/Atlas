@@ -276,7 +276,7 @@ This section supersedes the older 2026-12-15 and 2026-12-16 20:36/20:42/20:52 st
 - Render staging storage configuration is saved for the private Backblaze B2 bucket `atlas-staging-objects`, endpoint `https://s3.us-east-005.backblazeb2.com`, signing region `us-east-005`. Secret values were not read or exposed.
 - A real staging backup succeeded at 2026-12-16 21:14:23 UTC: record ID 11, object key `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes. The application recorded: “Logical JSON snapshot; gzip; client-side AES-256-GCM; server-side AES256; encrypted read-back verified.” This proves the upload and encrypted read-back path for this backup.
 - The Cloudflare backup-trigger Worker schedule has been restored to daily `0 2 * * *` (02:00 UTC) and read back after redeploying the same Worker version. Its workers.dev subdomain is disabled. The temporary diagnostic schedule is no longer active.
-- A successful restore into a separate disposable Neon branch has **not** yet been demonstrated. The restore drill remains a mandatory release blocker; do not set `ATLAS_RESTORE_TESTED=true` until an independent restore has been verified.
+- A successful restore into a separate disposable Neon branch has **not** yet been demonstrated. The restore drill remains a mandatory release blocker; Do not use an environment flag to assert this gate. Publish `restore.drill` evidence only after an independent restore into a separate empty database has been verified.
 
 ### Repository and release state
 
@@ -312,7 +312,7 @@ This update supersedes the 21:15 ingestion/Worker drift observations above.
 
 - The 21:14:23 UTC B2 backup remains the latest successful backup: `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes, AES-256-GCM client encryption, B2 server-side AES256, encrypted read-back verified.
 - The backup trigger is daily at 02:00 UTC and its schedule was read back after redeployment.
-- A candidate branch named `ATLAS staging restore drill 2026-12-15` exists at schema version 6, but it is NOT empty: it contains 5 audit events, 10 source checks, 529 knowledge nodes and 562 knowledge edges. The restore script correctly refuses non-empty targets. Do not use this branch as the restore target; create a fresh disposable branch, apply schema 7, and confirm the configured restore URL/allowed host point to it. The Render environment has restore URL, allowed host and confirmation settings, but no `ATLAS_RESTORE_OBJECT_KEY` or `ATLAS_RESTORE_TESTED` flag. The independent B2 restore has not been run.
+- A candidate branch named `ATLAS staging restore drill 2026-12-15` exists at schema version 6, but it is NOT empty: it contains 5 audit events, 10 source checks, 529 knowledge nodes and 562 knowledge edges. The restore script correctly refuses non-empty targets. Do not use this branch as the restore target; create a fresh disposable branch, apply schema 7, and confirm the configured restore URL/allowed host point to it. The Render environment has restore URL, allowed host and confirmation settings, but no independent restore evidence record exists. The independent B2 restore has not been run.
 
 ### Remaining security and launch gates
 
@@ -348,7 +348,7 @@ This update supersedes the earlier ACL and restore-target status above.
 
 ### Remaining release blockers
 
-1. Synchronize the Cloudflare Worker secret binding with the Render staging secret; then run the restore route once, verify restored row counts/checksums, mark `ATLAS_RESTORE_TESTED=true`, disable the temporary route, and restore daily 02:00 UTC backup scheduling.
+1. Synchronize the Cloudflare Worker secret binding with the Render staging secret; then run the restore route once, verify restored row counts/checksums, publish a protected `restore.drill` evidence record only after independent restore and checksum verification, disable the temporary route, and restore daily 02:00 UTC backup scheduling.
 2. Review the Neon `authenticated`/`authenticator` roles and confirm Data API exposure/RLS behavior.
 3. Provision a real owner/admin account and complete email verification delivery/recovery tests.
 4. Complete South African operator details, Information Officer, POPIA/privacy and legal review.
@@ -370,7 +370,7 @@ ATLAS remains pre-production. The ingestion and database worker/app ACL gates ar
 ### Immediate next actions
 
 1. Synchronize the Cloudflare `ATLAS_BACKUP_TRIGGER_SECRET` binding with the Render staging value; keep the cron paused until verified.
-2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and set `ATLAS_RESTORE_TESTED=true`.
+2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and publish a protected `restore.drill` evidence record after independent verification.
 3. Disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
 4. Keep the separate Neon Data API review for production, real authenticated tenant isolation, owner/admin account provisioning, email verification, South African POPIA/legal review, custom domain/TLS, alerting and independent security review as open launch gates.
 
@@ -406,7 +406,7 @@ This dated snapshot supersedes older staging statements above where they conflic
 
 - Main branch is at `7b2978466d8e16b2fc5b4d384edb2e7b2fb4f17c`. PRs #219 (launch-readiness empty-table handling), #220 (relative OpenAPI server URL), and #221 (source-specific dashboard status) are merged. PR #221 validation passed; the main-branch post-merge workflow was still running when this snapshot was recorded.
 - The isolated Neon staging database `atlas_staging` is schema version 7. The latest persisted provider check at 00:40:30 UTC reported USGS 225 accepted, NASA EONET 100 accepted, and GDACS 20 accepted; all three source checks were successful. The live graph contained 2,475 nodes and 2,679 edges.
-- The independent restore drill is complete on the separate Neon branch `ATLAS staging restore drill 2026-12-15`, database `atlas_staging_restore_drill`. It has schema version 7 and 3,615 restored application rows: 185 audit events, 546 source checks, 1,385 knowledge nodes, 1,489 knowledge edges, and 10 backup records. User/session tables are empty. This verifies the disposable staging restore only, not production disaster recovery.
+- A historical independent restore drill was completed on the separate Neon branch `ATLAS staging restore drill 2026-12-15`, database `atlas_staging_restore_drill`, at schema version 7. That older drill predates migration 10 and the commit-bound evidence ledger; it does not satisfy the current `restore.drill` gate, which requires a new schema-10 restore with per-table checksum evidence tied to the deployed commit.
 - The latest successful encrypted B2 backup remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`, 103,949 bytes, with client-side AES-256-GCM and encrypted read-back verification. No newer successful backup row exists.
 - The Cloudflare `atlas-staging-backup-trigger` schedule is currently empty. A temporary five-minute test produced no backup row; Cloudflare telemetry later confirmed a scheduled invocation returned HTTP 401 Unauthorized. The daily schedule was therefore reverted to empty. The Render and Cloudflare secret values are write-only and parity remains unverified; keep scheduling paused until both values are synchronized and a controlled trigger returns success.
 - Render staging app `atlas-staging-app` remains on branch `atlas/tigris-staging-storage-2026-12-14`, deployed commit `82f6203f5a5e0420b61154940b0d5a568e666754`. Main-branch changes have not been deployed to that staging service. Production Railway services, databases, credentials, DNS and traffic remain untouched.
@@ -504,3 +504,10 @@ The intended design is a no-login `atlas_monitor_writer` capability role and a `
 - The plan requires explicit user approval before applying: https://dashboard.render.com/blueprint/exs-dci8t3ss728c738319eg/sync/exe-dci8t7avcj2c73cdba50
 - Production Railway remains on commit 816dff7cd85efda0512216edbd578bc24e07d0d7; no production deployment or traffic change has been made.
 - The backup-trigger schedule remains paused after a scheduled HTTP 401; the Render/Cloudflare secret parity issue remains unresolved. The monitor-worker image is build-validated only and blocked by issue #236 until its dedicated least-privilege role and RLS scope are implemented.
+
+
+## Evidence-backed release gate (2026-12-19)
+
+The launch-readiness endpoint now evaluates the versioned `release_gate_definitions` and append-only `release_gate_evidence` ledger. It requires current-commit evidence with a valid digest, immutable run reference and unexpired validity window. The legacy `ATLAS_RESTORE_TESTED` and `ATLAS_LEGAL_REVIEWED` environment flags have been removed; setting an environment variable cannot mark a gate passed.
+
+Migration 10, the protected release-evidence writer and the scoped restore-runner capability are source-reviewed but not applied to Neon staging. Staging and the disposable restore target remain at schema version 7; the `atlas_release_evidence_runtime` and `atlas_restore_runtime` logins are not provisioned, and `ATLAS_RELEASE_EVIDENCE_DATABASE_URL` is not configured in CI. The restore workflow is manual-only and will reject a target that is not migrated and isolated. The readiness endpoint therefore remains blocked until the isolated staging migration, writer role, CI evidence publication and operational evidence are verified. No production configuration or data has been changed.

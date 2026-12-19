@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
+import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, digestRestoreTableRows, digestRestoreChecksums, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 
 const safeTarget = {
@@ -44,6 +44,14 @@ test("restore command is guarded and never drops or truncates target data", asyn
   assert.match(script, /ATLAS_RESTORE_DATABASE_URL/);
   assert.match(script, /ATLAS_RESTORE_ALLOWED_HOST/);
   assert.match(script, /ATLAS_RESTORE_OBJECT_KEY/);
+  assert.match(script, /ATLAS_RELEASE_EVIDENCE_DATABASE_URL/);
+  assert.match(script, /digestRestoreTableRows/);
+  assert.match(script, /Restore checksum mismatch/);
+  assert.match(script, /createReleaseEvidencePayload/);
+  assert.match(script, /publishReleaseEvidence/);
+  assert.match(script, /loginRole: "atlas_restore_runtime"/);
+  assert.match(script, /capabilityRole: "atlas_restore_runner"/);
+  assert.ok(script.indexOf("table_restore:verify") < script.indexOf("evidence_publication"));
   assert.doesNotMatch(script, /\b(?:DROP|TRUNCATE)\s+(?:TABLE|SCHEMA)\b/i);
 });
 
@@ -71,8 +79,9 @@ test("restore JSONB row payloads are parsed from text instead of double-encoded"
 test("restore sequence reset list covers every bigserial application table", async () => {
   const { readFile } = await import("node:fs/promises");
   const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
+  const releaseMigration = await readFile(new URL("../src/migrations/010-release-gate-evidence.mjs", import.meta.url), "utf8");
   const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
-  const migrationLines = migrations.split("\n").filter(line => line.includes("CREATE TABLE IF NOT EXISTS"));
+  const migrationLines = [...migrations.split("\n"), ...releaseMigration.split("\n")].filter(line => line.includes("CREATE TABLE IF NOT EXISTS"));
   const migratedTables = migrationLines.map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
   migratedTables.push("schema_migrations");
   assert.deepEqual([...RESTORE_TABLES].sort(), migratedTables.filter(name => name !== "schema_migrations").sort());
@@ -88,4 +97,14 @@ test("restore requires client-side backup encryption and authenticated decryptio
   assert.match(script, /ATLAS_BACKUP_ENCRYPTION_KEY/);
   assert.match(script, /decryptBackupPayload\(encrypted, encryptionKey\)/);
   assert.match(script, /\.json\.gz\.enc/);
+});
+
+test("restore table checksums are deterministic across row and key ordering", () => {
+  const first = [{ id: "2", value: { z: 1, a: 2 } }, { id: "1", value: "stable" }];
+  const reordered = [{ value: "stable", id: "1" }, { value: { a: 2, z: 1 }, id: "2" }];
+  assert.equal(digestRestoreTableRows(first), digestRestoreTableRows(reordered));
+  assert.notEqual(digestRestoreTableRows(first), digestRestoreTableRows([{ id: "1", value: "changed" }]));
+  const manifestA = { users: "a".repeat(64), sessions: "b".repeat(64) };
+  const manifestB = { sessions: "b".repeat(64), users: "a".repeat(64) };
+  assert.equal(digestRestoreChecksums(manifestA), digestRestoreChecksums(manifestB));
 });

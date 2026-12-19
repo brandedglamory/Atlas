@@ -38,18 +38,19 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [6, "governed_integration_registrations"],
     [7, "tenant_row_level_security"],
     [8, "fair_monitor_scheduling"],
-    [9, "durable_agent_job_engine"]
+    [9, "durable_agent_job_engine"],
+    [10, "ci_backed_release_gate_evidence"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 71);
+  assert.equal(ddl.length, 76);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 9);
+  assert.equal(db.applied.size, 10);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -111,7 +112,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "governed_integration_registrations",
       "tenant_row_level_security",
       "fair_monitor_scheduling",
-      "durable_agent_jobs"
+      "durable_agent_jobs",
+      "ci_backed_release_gate_evidence"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = sql.replace(/^\s*--.*$/gm, "")
       .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -127,16 +129,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 9 }];
+      return [{ version: 10 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 9, expectedVersion: 9 });
+  assert.deepEqual(result, { appliedVersion: 10, expectedVersion: 10 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 9, found 5/
+    /expected version 10, found 5/
   );
 });
 

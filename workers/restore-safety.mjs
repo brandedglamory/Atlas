@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export const RESTORE_CONFIRMATION = "RESTORE_TO_DISPOSABLE_STAGING";
 
 export const RESTORE_SEQUENCE_TABLES = [
@@ -26,6 +28,8 @@ export const RESTORE_TABLES = [
   "backup_runs",
   "email_verification_tokens",
   "integration_registrations",
+  "release_gate_definitions",
+  "release_gate_evidence",
 ];
 
 export function validateRestoreTarget({ environment, confirmation, databaseUrl, allowedHost }) {
@@ -75,4 +79,28 @@ export function validateSnapshot(snapshot, latestMigrationVersion) {
     throw new Error("Snapshot migration ledger does not match the current schema");
   }
   return true;
+}
+
+
+function stableValue(value) {
+  const jsonCompatible = JSON.parse(JSON.stringify(value));
+  if (Array.isArray(jsonCompatible)) return jsonCompatible.map(stableValue);
+  if (jsonCompatible && typeof jsonCompatible === "object") {
+    return Object.fromEntries(Object.keys(jsonCompatible).sort().map(key => [key, stableValue(jsonCompatible[key])]));
+  }
+  return jsonCompatible;
+}
+
+export function digestRestoreTableRows(rows) {
+  if (!Array.isArray(rows)) throw new Error("Restore checksum input must be a row array");
+  const canonicalRows = rows.map(row => JSON.stringify(stableValue(row))).sort();
+  return createHash("sha256").update(canonicalRows.join("\\n")).digest("hex");
+}
+
+export function digestRestoreChecksums(checksums) {
+  if (!checksums || typeof checksums !== "object" || Array.isArray(checksums)) {
+    throw new Error("Restore checksum manifest must be an object");
+  }
+  const canonical = Object.fromEntries(Object.entries(checksums).sort(([a], [b]) => a.localeCompare(b)));
+  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }

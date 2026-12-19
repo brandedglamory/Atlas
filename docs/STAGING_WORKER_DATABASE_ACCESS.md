@@ -16,9 +16,12 @@ Status: pre-production only. The checks below describe the isolated Neon staging
 | `atlas_worker` | LOGIN, NOINHERIT; no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS; membership in `atlas_api_reader` with INHERIT false and SET true. Direct grants are limited to graph upserts and source/audit inserts. | Shared Hyperdrive login for API and ingestion until separate bindings are provisioned. |
 | `atlas_api_reader` | NOLOGIN; SELECT-only on graph, source-check, audit and migration tables. | Capability role assumed by the API Worker after connecting as `atlas_worker`. |
 | `atlas_ingest_writer` | NOLOGIN; restricted graph/source/audit ingestion grants. | Reserved capability role for a future dedicated ingestion Hyperdrive login. |
-| `atlas_backup_reader` | LOGIN-enabled, SELECT-only access required for logical backup. | Render staging backup process. |
+| `atlas_backup_reader` | LOGIN-enabled, SELECT-only access to every logical backup table, including `release_gate_definitions` and `release_gate_evidence`; no write privileges. | Render staging backup process. |
 | `atlas_api_runtime` | LOGIN/INHERIT, no elevated attributes and owns no public tables. Can upsert graph rows, append audit/backup history, and read source/migration metadata. Cannot delete shared graph rows or update/delete audit/backup history. Future table defaults are SELECT-only. | Render application; tenant access relies on transaction-local `atlas.user_id` and `atlas.user_role` settings plus RLS. |
-| `atlas_restore_runner` | LOGIN, non-superuser and non-BYPASSRLS; read/write and sequence grants scoped to the separate `atlas_staging_restore_drill` database. | Disposable B2 restore drill only. |
+| `atlas_restore_runtime` | LOGIN/NOINHERIT, no elevated attributes and no direct table grants; one SET-only membership in `atlas_restore_runner`. | Dedicated disposable restore database connection. |
+| `atlas_restore_runner` | NOLOGIN/NOINHERIT capability; SELECT on the restore set, INSERT on restore tables except the static manifest, INSERT on evidence under a dedicated RLS policy, and scoped sequence grants; no UPDATE/DELETE. | Disposable staging restore drill only. |
+| `atlas_release_evidence_runtime` | LOGIN/NOINHERIT, no direct table grants; one SET-only membership in `atlas_release_evidence_writer`. | CI publisher connection to the staging evidence ledger. |
+| `atlas_release_evidence_writer` | NOLOGIN capability with EXECUTE only on `atlas_record_release_gate_evidence`; no direct table privileges. | CI evidence publication only. |
 
 The Worker ACL and API-runtime ACL scripts were first applied and verified on a disposable validation branch, then applied in one transaction to the isolated staging parent at 21:32 UTC. The API Worker successfully executed `SET ROLE atlas_api_reader`, read graph data and reset to `atlas_worker`; ingestion continued with all three providers healthy. No production database was changed.
 
@@ -32,9 +35,9 @@ The staging parent currently has zero user accounts and zero tenant-owned rows. 
 
 ## Restore drill state
 
-A new empty schema-7 database named `atlas_staging_restore_drill` exists on the separate `ATLAS staging restore drill 2026-12-15` branch. All restore tables are empty; the scoped `atlas_restore_runner` role can connect, read schema version 7, acquire the restore locks and update the required sequences. The existing `atlas_staging` database on that branch contains rows and must not be used as the restore target.
+The existing empty `atlas_staging_restore_drill` database remains at schema version 7. Migration 10, the `atlas_restore_runtime` login/`atlas_restore_runner` capability pair and the release-evidence writer are source-only and not provisioned. The prior direct-login restore role must not be used by the new workflow. The restore workflow remains blocked until the disposable target is migrated to version 10, the scoped roles are applied, and the separate staging evidence writer is configured. The existing `atlas_staging` database contains rows and must never be used as the restore target.
 
-The Render restore route is deployed but not triggered. Render's `ATLAS_BACKUP_TRIGGER_SECRET` has been rotated; Cloudflare's corresponding Worker secret binding has not been synchronized. The backup-trigger cron is paused to prevent a failed scheduled backup. Synchronize the secret, run the restore once, compare row counts/checksums, set `ATLAS_RESTORE_TESTED=true`, disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
+The Render restore route is deployed but not triggered. Render's `ATLAS_BACKUP_TRIGGER_SECRET` has been rotated; Cloudflare's corresponding Worker secret binding has not been synchronized. The backup-trigger cron is paused to prevent a failed scheduled backup. Synchronize the secret, run the restore once, compare row counts/checksums, publish a protected `restore.drill` evidence record only after the separate-target restore, row counts and checksums are independently verified, disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
 
 ## Safe rollout sequence
 
@@ -61,7 +64,7 @@ Never execute these staging scripts against production. A green CI run, successf
 ### Immediate next actions
 
 1. Synchronize the Cloudflare `ATLAS_BACKUP_TRIGGER_SECRET` binding with the Render staging value; keep the cron paused until verified.
-2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and set `ATLAS_RESTORE_TESTED=true`.
+2. Temporarily point the Worker URL binding to the restore-drill route, trigger one restore, compare row counts/checksums, and publish a protected `restore.drill` evidence record only after the separate-target restore, row counts and checksums are independently verified.
 3. Disable the temporary restore route and restore the daily 02:00 UTC backup schedule.
 4. Keep the separate Neon Data API review for production, real authenticated tenant isolation, owner/admin account provisioning, email verification, South African POPIA/legal review, custom domain/TLS, alerting and independent security review as open launch gates.
 

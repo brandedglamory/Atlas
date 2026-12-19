@@ -74,7 +74,7 @@ This section supersedes older status statements above where they conflict.
 - Schema migration 0007 is recorded on the isolated Neon staging parent at 21:04:54 UTC. Seven public application tables have RLS enabled. The main-branch migration registry was still at version 6; PR #117 updates the main runtime registry and tests to version 7. CI must pass before deploying the main-branch Workers.
 - Render staging application commit 4bc7f90c1710a2e5cca549b982632f735c8154af is live against schema 7.
 - A real backup completed at 21:14:23 UTC: B2 object atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc, 103,949 bytes, gzip-compressed, client-side AES-256-GCM, server-side AES256, encrypted read-back verified. The backup trigger has been restored to daily 02:00 UTC and the schedule was read back after deployment.
-- The restore drill is still not complete. Do not set ATLAS_RESTORE_TESTED=true until the encrypted object has been restored into a separate empty Neon branch and row counts/schema integrity have been verified.
+- The restore drill is still not complete. No environment variable can mark this gate passed. Publish protected `restore.drill` evidence only after the encrypted object has been restored into a separate empty Neon branch and row counts/schema integrity have been verified.
 - Live role audit: atlas_worker is LOGIN/NOINHERIT with only atlas_api_reader membership (INHERIT false, SET true). atlas_api_reader and atlas_ingest_writer remain LOGIN/INHERIT-enabled, despite restricted grants. The PR #113 ACL script is not applied.
 - The current deployed ingestion Worker bundle is schema-7 compatible but lacks the GDACS provider present in main; no persisted source_checks newer than 21:00 UTC were recorded at the audit. PR #117 must pass and the main-branch GDACS-enabled Worker must be deployed and verified.
 - PR #56 remains draft and its branch is 50 commits behind / 285 ahead of main. It must be reconciled before merge. PR #113 remains open pending role ACL hardening and authenticated isolation proof.
@@ -109,7 +109,7 @@ This confirms staging data ingestion and encrypted backup read-back, not product
 - The Worker and application-runtime ACL scripts from PR #113 are applied to the isolated staging parent and verified. `atlas_api_reader`/`atlas_ingest_writer` are NOLOGIN, `atlas_worker` is NOINHERIT, and `atlas_api_runtime` has narrowed evidence/metadata privileges and SELECT-only defaults. The staging Data API is disabled; Neon `authenticated`/`authenticator` roles remain present but were not modified. Production Data API configuration was not inspected or changed.
 - A new empty schema-7 database `atlas_staging_restore_drill` and scoped `atlas_restore_runner` role are ready. The existing `atlas_staging` database on the restore branch contains data and is not a valid target.
 - The Render restore endpoint is deployed but not triggered. Render's backup-trigger secret has been rotated; Cloudflare's corresponding secret binding has not been synchronized, so the backup-trigger cron is temporarily paused. Do not re-enable it until the binding matches.
-- The encrypted B2 backup/read-back is verified, but no independent restore has been completed. `ATLAS_RESTORE_TESTED` remains unset.
+- The encrypted B2 backup/read-back is verified, but no independent restore has been completed. No `restore.drill` evidence record exists; the gate remains blocked.
 - Real user/authentication, tenant-data isolation, South African legal/POPIA approval, custom domain, email delivery, alerting and independent security review remain open.
 
 This is not production approval. Restore verification and safe reactivation of daily backups are the next operational gates.
@@ -441,3 +441,8 @@ The intended design is a no-login `atlas_monitor_writer` capability role and a `
 - The plan requires explicit user approval before applying: https://dashboard.render.com/blueprint/exs-dci8t3ss728c738319eg/sync/exe-dci8t7avcj2c73cdba50
 - Production Railway remains on commit 816dff7cd85efda0512216edbd578bc24e07d0d7; no production deployment or traffic change has been made.
 - The backup-trigger schedule remains paused after a scheduled HTTP 401; the Render/Cloudflare secret parity issue remains unresolved. The monitor-worker image is build-validated only and blocked by issue #236 until its dedicated least-privilege role and RLS scope are implemented.
+
+
+## Evidence ledger status — 2026-12-19
+
+Launch readiness is now computed from the append-only, versioned `release_gate_evidence` ledger and the hosting platform's immutable deployment commit. The old self-asserted restore/legal environment flags are retired. Migration 10, the dedicated evidence-writer capability and CI publication are source-only and remain unapplied/unconfigured in staging; missing, stale, failed or commit-mismatched evidence continues to block release.

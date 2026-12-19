@@ -28,7 +28,7 @@ try {
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime");
   await sql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime");
-  await sql.unsafe("GRANT SELECT ON TABLE public.users, public.sessions, public.email_verification_tokens, public.auth_rate_limits, public.watchlists, public.watchlist_alerts, public.endpoint_monitors, public.endpoint_monitor_checks, public.agent_jobs, public.audit_events, public.backup_runs, public.integration_registrations, public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.schema_migrations TO atlas_api_runtime");
+  await sql.unsafe("GRANT SELECT ON TABLE public.users, public.sessions, public.email_verification_tokens, public.auth_rate_limits, public.watchlists, public.watchlist_alerts, public.endpoint_monitors, public.endpoint_monitor_checks, public.agent_jobs, public.audit_events, public.backup_runs, public.integration_registrations, public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.schema_migrations, public.release_gate_definitions, public.release_gate_evidence TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT, UPDATE, DELETE ON TABLE public.users TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT, DELETE ON TABLE public.sessions, public.email_verification_tokens TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT, UPDATE, DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime");
@@ -51,7 +51,7 @@ try {
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_ingest_writer");
   await sql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_reader, atlas_ingest_writer");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_reader");
-  await sql.unsafe("GRANT SELECT ON TABLE public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.audit_events, public.schema_migrations TO atlas_api_reader");
+  await sql.unsafe("GRANT SELECT ON TABLE public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.audit_events, public.schema_migrations, public.release_gate_definitions, public.release_gate_evidence TO atlas_api_reader");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_reader");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_writer");
   await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations, public.knowledge_nodes, public.knowledge_edges TO atlas_ingest_writer");
@@ -61,6 +61,8 @@ try {
   await sql.unsafe("GRANT USAGE, SELECT ON SEQUENCE public.audit_events_id_seq, public.knowledge_edges_id_seq, public.source_checks_id_seq TO atlas_ingest_writer");
   await sql.unsafe("GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE");
   await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
+  await sql.unsafe("REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM atlas_backup_reader");
+  await sql.unsafe("GRANT SELECT ON TABLE public.release_gate_definitions, public.release_gate_evidence TO atlas_backup_reader");
 
   const roleRows = await sql.unsafe(`SELECT
     (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,\n    (SELECT count(*) = 0 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='atlas_api_runtime')) AS api_runtime_no_role_memberships,
@@ -80,6 +82,17 @@ try {
       JOIN pg_roles member ON member.oid=m.member
       WHERE member.rolname='atlas_ingest_runtime' AND granted.rolname='atlas_ingest_writer') AS ingest_runtime_can_set_writer_role,
     has_table_privilege('atlas_api_runtime','public.users','SELECT') AS api_runtime_read_users,
+    has_table_privilege('atlas_api_runtime','public.release_gate_definitions','SELECT') AS api_runtime_read_release_definitions,
+    has_table_privilege('atlas_api_runtime','public.release_gate_evidence','SELECT') AS api_runtime_read_release_evidence,
+    has_table_privilege('atlas_api_runtime','public.release_gate_evidence','INSERT') AS api_runtime_insert_release_evidence,
+    has_table_privilege('atlas_api_runtime','public.release_gate_evidence','UPDATE') AS api_runtime_update_release_evidence,
+    has_table_privilege('atlas_api_runtime','public.release_gate_evidence','DELETE') AS api_runtime_delete_release_evidence,
+    has_table_privilege('atlas_backup_reader','public.release_gate_definitions','SELECT') AS backup_read_release_definitions,
+    has_table_privilege('atlas_backup_reader','public.release_gate_evidence','SELECT') AS backup_read_release_evidence,
+    has_table_privilege('atlas_backup_reader','public.release_gate_evidence','INSERT') AS backup_insert_release_evidence,
+    has_table_privilege('atlas_backup_reader','public.release_gate_evidence','UPDATE') AS backup_update_release_evidence,
+    has_table_privilege('atlas_backup_reader','public.release_gate_evidence','DELETE') AS backup_delete_release_evidence,
+    has_table_privilege('atlas_backup_reader','public.release_gate_evidence','TRUNCATE') AS backup_truncate_release_evidence,
     has_table_privilege('atlas_api_runtime','public.users','INSERT') AS api_runtime_insert_users,
     has_table_privilege('atlas_api_runtime','public.users','UPDATE') AS api_runtime_update_users,
     has_table_privilege('atlas_api_runtime','public.users','DELETE') AS api_runtime_delete_users,
@@ -185,7 +198,7 @@ try {
     "api_runtime_safe", "reader_no_login", "ingest_no_login", "backup_login",
     "worker_login_noinherit", "worker_can_set_reader_role",
     "ingest_runtime_login_noinherit", "ingest_runtime_can_set_writer_role",
-    "api_runtime_read_users", "api_runtime_read_sessions", "api_runtime_read_graph",
+    "api_runtime_read_users", "api_runtime_read_release_definitions", "api_runtime_read_release_evidence", "api_runtime_read_sessions", "api_runtime_read_graph",
     "api_runtime_no_role_memberships",
     "api_runtime_insert_users", "api_runtime_update_users", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions",
@@ -197,11 +210,12 @@ try {
     "api_runtime_insert_registrations", "api_runtime_update_registrations",
     "api_runtime_audit_sequence", "api_runtime_backup_sequence", "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
     "reader_read_audit", "ingest_insert_graph", "ingest_update_graph", "ingest_insert_source_checks", "ingest_insert_audit", "ingest_writer_sequence_usage",
-    "backup_read_users", "backup_read_sessions",
+    "backup_read_users", "backup_read_sessions", "backup_read_release_definitions", "backup_read_release_evidence",
     "runtime_read_audit", "runtime_insert_audit", "runtime_read_backups", "runtime_insert_backups"
   ];
   const mustBeFalse = [
     "api_runtime_insert_graph", "api_runtime_update_graph", "api_runtime_insert_edges", "api_runtime_update_edges", "api_runtime_graph_sequence",
+    "api_runtime_insert_release_evidence", "api_runtime_update_release_evidence", "api_runtime_delete_release_evidence",
     "api_runtime_update_sessions", "api_runtime_update_verification_tokens",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
@@ -212,6 +226,7 @@ try {
     "reader_read_users", "reader_read_sessions", "reader_write_graph",
     "ingest_read_users", "ingest_read_sessions", "ingest_delete_graph", "ingest_read_audit",
     "backup_write_users", "backup_update_users", "backup_delete_users",
+    "backup_insert_release_evidence", "backup_update_release_evidence", "backup_delete_release_evidence", "backup_truncate_release_evidence",
     "runtime_delete_nodes", "runtime_delete_edges", "runtime_insert_source_checks",
     "runtime_update_source_checks", "runtime_insert_migrations", "runtime_update_audit",
     "runtime_delete_audit", "runtime_update_backups", "runtime_delete_backups"
@@ -228,9 +243,10 @@ try {
     (SELECT count(*)::int FROM pg_policies WHERE schemaname='public' AND policyname IN
       ('watchlists_tenant_isolation','agent_jobs_tenant_isolation','endpoint_monitors_tenant_isolation',
        'integration_registrations_tenant_isolation','audit_events_tenant_isolation','audit_events_system_reader',
-       'audit_events_worker_insert','endpoint_monitor_checks_tenant_isolation','watchlist_alerts_tenant_isolation')) AS expected_policies`);
+       'audit_events_worker_insert','endpoint_monitor_checks_tenant_isolation','watchlist_alerts_tenant_isolation',
+       'release_gate_definitions_read','release_gate_evidence_read','release_gate_evidence_restore_insert')) AS expected_policies`);
   const rls = rlsRows[0] || {};
-  if (Number(rls.protected_tables) !== 7 || Number(rls.expected_policies) !== 9) {
+  if (Number(rls.protected_tables) !== 9 || Number(rls.expected_policies) !== 12) {
     throw new Error("Tenant RLS policy verification failed");
   }
 
