@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
 
@@ -16,12 +17,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
-  await adminSql.unsafe("CREATE ROLE atlas_archive_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
-  await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_archive_writer");
-  await adminSql.unsafe("GRANT SELECT, INSERT, UPDATE ON TABLE public.knowledge_nodes, public.knowledge_edges TO atlas_archive_writer");
-  await adminSql.unsafe("GRANT INSERT ON TABLE public.audit_events TO atlas_archive_writer");
-  await adminSql.unsafe("GRANT USAGE ON SEQUENCE public.knowledge_edges_id_seq, public.audit_events_id_seq TO atlas_archive_writer");
-  await adminSql.unsafe("GRANT atlas_archive_writer TO atlas_api_runtime_test WITH INHERIT FALSE, SET TRUE");
+  await adminSql.unsafe("CREATE ROLE atlas_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
+  await adminSql.unsafe("CREATE ROLE atlas_archive_runtime LOGIN PASSWORD 'atlas_archive_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_archive_runtime");
+  await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_archive_runtime");
+  await adminSql.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA public TO atlas_archive_runtime");
+  await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_archive_runtime");
+  const archiveRoleAcl = await readFile(new URL("../cloudflare/staging-archive-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(archiveRoleAcl);
   await adminSql.unsafe("REVOKE INSERT, UPDATE, DELETE ON TABLE public.knowledge_nodes, public.knowledge_edges FROM atlas_api_runtime_test");
   await adminSql.unsafe("REVOKE USAGE, SELECT ON SEQUENCE public.knowledge_edges_id_seq FROM atlas_api_runtime_test");
   const graphAcl = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS node_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS edge_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS edge_sequence");
@@ -47,7 +50,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     env: {
       ...process.env,
       DATABASE_URL: "postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test",
-      ATLAS_ARCHIVE_DATABASE_URL: "postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test",
+      ATLAS_ARCHIVE_DATABASE_URL: "postgres://atlas_archive_runtime:atlas_archive_test_password@127.0.0.1:5432/atlas_test",
       ATLAS_RUN_MIGRATIONS: "false",
       ATLAS_TEST_MODE: "true",
       PORT: "8080",
