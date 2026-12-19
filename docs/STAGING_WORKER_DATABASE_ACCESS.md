@@ -111,3 +111,12 @@ The separate Render application login `atlas_api_runtime` is now `NOINHERIT` and
 
 - Live ingestion checks at 2026-12-19 11:00 UTC showed USGS and GDACS succeeding (214 and 78 accepted records respectively) while NASA EONET intermittently returned HTTP 429. The ingestion worker continued with available providers; treat EONET as rate-limited/partial, not as a fabricated healthy source. No source retry policy was changed because the existing test explicitly guards against retrying provider 429 responses.
 - A rollback-only retention probe executed the SECURITY DEFINER batch as `atlas_retention_writer`; it returned zero deletions and the savepoint was rolled back. A rollback-only insert through `atlas_backup_status_writer` succeeded, and the probe row was rolled back. No existing staging records were deleted or modified by these probes.
+
+
+## Worker runtime deployment path — 2026-12-19
+
+- `Dockerfile.monitor-worker` now includes both `src/` and `workers/`; the monitor-worker runtime image validation completed successfully on main commit `7e36abdf1d95a70a6f5c72501131da459843a665`.
+- The worker supports `ATLAS_BACKUP_ENABLED=false` only in staging. This allows monitor/queue/ingestion/retention execution without pretending that the B2 backup path is healthy.
+- Render rejected a free Cron plan (`invalid plan: free`; only paid plans are accepted for Cron jobs). No Render worker resource was created and no paid plan was selected.
+- A no-card GitHub Actions scheduled workflow, `.github/workflows/atlas-staging-monitor-worker.yml`, is now in `main`. It is deliberately gated and will not execute until the GitHub `test` environment has `ATLAS_STAGING_MONITOR_WORKER_ENABLED=true` and all five secrets are set: `ATLAS_INGEST_DATABASE_URL`, `ATLAS_MONITOR_DATABASE_URL`, `ATLAS_QUEUE_DATABASE_URL`, `ATLAS_BACKUP_STATUS_DATABASE_URL`, and `ATLAS_RETENTION_DATABASE_URL`. The workflow uses `ATLAS_ENV=staging`, `ATLAS_DATABASE_NAME=atlas_staging`, and `ATLAS_BACKUP_ENABLED=false`; it never uses the owner URL.
+- Until those five secrets and the enable variable are configured, the monitor worker is build-valid but not executing on a schedule. The user can configure them under GitHub Settings → Environments → `test` without posting credentials in chat.
