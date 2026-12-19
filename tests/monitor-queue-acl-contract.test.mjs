@@ -24,6 +24,9 @@ test("queue capability can atomically claim jobs and append owner-attributed aud
   assert.match(acl, /j\.user_id=audit_events\.user_id/);
   assert.match(acl, /has_table_privilege\('atlas_queue_writer','public\.watchlists','SELECT'\)/);
   assert.match(acl, /has_table_privilege\('atlas_queue_writer','public\.sessions','SELECT'\)/);
+  assert.match(acl, /has_table_privilege\('atlas_queue_writer','public\.audit_events','DELETE'\)/);
+  assert.match(acl, /has_table_privilege\('atlas_monitor_writer','public\.knowledge_nodes','INSERT'\)/);
+  assert.match(acl, /has_table_privilege\('atlas_queue_writer','public\.knowledge_nodes','SELECT'\)/);
 });
 
 test("monitor and queue logins are NOINHERIT with SET-only capability memberships and no direct grants", () => {
