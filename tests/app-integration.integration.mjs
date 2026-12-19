@@ -18,6 +18,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   let adminSqlClosed = false;
   t.after(async () => { if (!adminSqlClosed) await adminSql.end(); });
   await runMigrations(adminSql);
+  await adminSql.unsafe("ALTER SCHEMA public OWNER TO atlas_owner");
+  await adminSql.unsafe("ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner");
+  await adminSql.unsafe("ALTER TABLE public.release_gate_evidence OWNER TO atlas_owner");
   await adminSql.unsafe("CREATE ROLE atlas_api_runtime_test LOGIN PASSWORD 'atlas_runtime_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
@@ -112,7 +115,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     await adminSql.unsafe("GRANT CONNECT ON DATABASE " + restoreDatabaseName + " TO atlas_restore_runtime");
     await restoreAdminSql.unsafe("ALTER DATABASE " + restoreDatabaseName + " OWNER TO atlas_owner");
     await restoreAdminSql.unsafe("GRANT CONNECT ON DATABASE " + restoreDatabaseName + " TO atlas_owner");
-    await restoreAdminSql.unsafe("GRANT USAGE, CREATE ON SCHEMA public TO atlas_owner");
+    await restoreAdminSql.unsafe("ALTER SCHEMA public OWNER TO atlas_owner");
     await restoreAdminSql.unsafe(`
       DO $owner$
       DECLARE item record;
