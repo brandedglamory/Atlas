@@ -19,6 +19,10 @@ on:
       - main
       - "atlas/**"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -33,14 +37,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - name: Run deterministic ingestion tests
-        run: npm test
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
-      - name: Install root dependencies for Cloudflare probe bundle
+      - name: Install root dependencies
         run: bun install --frozen-lockfile
+      - name: Run deterministic ingestion tests
+        run: npm test
       - name: Compile ATLAS application without deploying
         run: bun build src/index.ts --target=bun --external postgres --outdir /tmp/atlas-app-build
       - name: Compile monitor worker without deploying

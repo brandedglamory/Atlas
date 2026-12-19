@@ -8,14 +8,16 @@ BEGIN
     RAISE EXCEPTION 'restore capability script may run only in a disposable staging database';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='atlas_restore_runner') THEN
-    EXECUTE 'CREATE ROLE atlas_restore_runner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
+    RAISE EXCEPTION 'Provision atlas_restore_runner as a NOLOGIN Neon capability role before applying this ACL';
   END IF;
 END
 $$;
 
-ALTER ROLE atlas_restore_runner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-ALTER ROLE atlas_restore_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-DO $ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO atlas_restore_runtime', current_database()); END $;
+REVOKE INHERIT OPTION FOR atlas_restore_runner FROM atlas_owner;
+REVOKE SET OPTION FOR atlas_restore_runner FROM atlas_owner;
+ALTER ROLE atlas_restore_runner NOLOGIN NOINHERIT;
+ALTER ROLE atlas_restore_runtime LOGIN NOINHERIT;
+DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO atlas_restore_runtime', current_database()); END $$;
 GRANT atlas_restore_runner TO atlas_restore_runtime WITH INHERIT FALSE, SET TRUE;
 GRANT USAGE ON SCHEMA public TO atlas_restore_runner;
 
@@ -78,6 +80,12 @@ DO $$
 DECLARE
   login_row record;
   capability_row record;
+  capability_total_members integer;
+  capability_owner_members integer;
+  capability_owner_bad_options integer;
+  capability_admin_members integer;
+  capability_runtime_members integer;
+  capability_other_members integer;
   direct_login_grants integer;
   unexpected_table_grants integer;
   forbidden_write_grants integer;
@@ -89,13 +97,35 @@ BEGIN
     RAISE EXCEPTION 'restore login must be LOGIN, NOINHERIT and have no elevated attributes';
   END IF;
 
-  SELECT rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,
+  SELECT r.oid AS capability_oid,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,
          (SELECT count(*) FROM pg_auth_members m WHERE m.member=r.oid) AS parent_members
     INTO capability_row FROM pg_roles r WHERE r.rolname='atlas_restore_runner';
   IF capability_row IS NULL OR capability_row.rolcanlogin OR capability_row.rolinherit OR capability_row.rolsuper OR
      capability_row.rolcreatedb OR capability_row.rolcreaterole OR capability_row.rolreplication OR
      capability_row.rolbypassrls OR capability_row.parent_members<>0 THEN
     RAISE EXCEPTION 'restore capability must be NOLOGIN, NOINHERIT and unprivileged';
+  END IF;
+
+  SELECT count(*) INTO capability_total_members FROM pg_auth_members WHERE roleid=capability_row.capability_oid;
+  SELECT count(*) INTO capability_owner_members
+  FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+  WHERE m.roleid=capability_row.capability_oid AND member.rolname='atlas_owner';
+  SELECT count(*) INTO capability_owner_bad_options
+  FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+  WHERE m.roleid=capability_row.capability_oid AND member.rolname='atlas_owner'
+    AND (m.inherit_option OR m.set_option);
+  SELECT count(*) INTO capability_admin_members
+  FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+  WHERE m.roleid=capability_row.capability_oid AND member.rolname='atlas_owner'
+    AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option;
+  SELECT count(*) INTO capability_runtime_members
+  FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+  WHERE m.roleid=capability_row.capability_oid AND member.rolname='atlas_restore_runtime'
+    AND NOT m.admin_option AND NOT m.inherit_option AND m.set_option;
+  capability_other_members := capability_total_members - capability_owner_members - capability_runtime_members;
+  IF capability_owner_members<1 OR capability_owner_members>2 OR capability_owner_bad_options<>0 OR
+     capability_admin_members<>1 OR capability_runtime_members<>1 OR capability_other_members<>0 THEN
+    RAISE EXCEPTION 'restore capability must have migration-owner admin and runtime SET-only memberships only';
   END IF;
 
   IF (SELECT count(*) FROM pg_auth_members m

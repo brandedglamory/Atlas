@@ -104,6 +104,9 @@ export function createRoleScopedSql({
     verify() {
       return pool.begin(tx => withCapability(tx, async () => true));
     },
+    json(value) {
+      return pool.json(value);
+    },
     end() {
       return pool.end({ timeout: 5 });
     },

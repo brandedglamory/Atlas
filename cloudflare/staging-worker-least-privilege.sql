@@ -20,6 +20,17 @@ BEGIN
   END IF;
 END $$;
 
+ALTER ROLE atlas_api_reader NOINHERIT;
+ALTER ROLE atlas_ingest_writer NOINHERIT;
+
+DO $$
+BEGIN
+  IF (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_api_reader') OR
+     (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_ingest_writer') THEN
+    RAISE EXCEPTION 'Staging capability roles must be NOINHERIT';
+  END IF;
+END $$;
+
 -- Capability roles own the only application data grants.
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_worker;
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_worker;

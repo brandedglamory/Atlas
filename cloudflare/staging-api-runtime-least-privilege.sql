@@ -31,8 +31,7 @@ GRANT SELECT ON TABLE
   public.source_checks,
   public.schema_migrations,
   public.release_gate_definitions,
-  public.release_gate_evidence
-TO atlas_api_runtime;
+  public.release_gate_evidence TO atlas_api_runtime;
 
 -- Authentication and account lifecycle operations.
 GRANT INSERT, UPDATE, DELETE ON TABLE public.users TO atlas_api_runtime;
