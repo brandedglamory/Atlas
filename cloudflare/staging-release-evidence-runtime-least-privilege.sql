@@ -12,14 +12,14 @@ END
 $$;
 
 ALTER ROLE atlas_release_evidence_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-ALTER ROLE atlas_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE atlas_release_evidence_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 
 GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime, atlas_release_evidence_writer;
 GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHERIT FALSE, SET TRUE;
 
-ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner;
-ALTER TABLE public.release_gate_evidence OWNER TO atlas_owner;
+ALTER TABLE public.release_gate_definitions OWNER TO atlas_release_evidence_owner;
+ALTER TABLE public.release_gate_evidence OWNER TO atlas_release_evidence_owner;
 
 CREATE OR REPLACE FUNCTION public.atlas_record_release_gate_evidence(
   p_manifest_version integer,
@@ -41,7 +41,7 @@ DECLARE
   gate public.release_gate_definitions%ROWTYPE;
   evidence_id uuid;
 BEGIN
-  IF session_user <> 'atlas_release_evidence_runtime' OR current_user <> 'atlas_owner' THEN
+  IF session_user <> 'atlas_release_evidence_runtime' OR current_user <> 'atlas_release_evidence_owner' THEN
     RAISE EXCEPTION 'release evidence writer identity mismatch';
   END IF;
 
@@ -96,7 +96,7 @@ REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidenc
 REVOKE ALL ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
   FROM PUBLIC, atlas_release_evidence_runtime;
 ALTER FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
-  OWNER TO atlas_owner;
+  OWNER TO atlas_release_evidence_owner;
 GRANT EXECUTE ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
   TO atlas_release_evidence_writer;
 
@@ -127,25 +127,25 @@ BEGIN
 
   SELECT (NOT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreatedb AND
           NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls)
-    INTO owner_ok FROM pg_roles WHERE rolname='atlas_owner';
+    INTO owner_ok FROM pg_roles WHERE rolname='atlas_release_evidence_owner';
   SELECT count(*) INTO owner_parent_members
   FROM pg_auth_members m
   JOIN pg_roles member ON member.oid=m.member
-  WHERE member.rolname='atlas_owner';
+  WHERE member.rolname='atlas_release_evidence_owner';
   IF owner_ok IS DISTINCT FROM true OR owner_parent_members<>0 THEN
-    RAISE EXCEPTION 'atlas_owner must be a non-login, unprivileged, isolated function owner';
+    RAISE EXCEPTION 'atlas_release_evidence_owner must be a non-login, unprivileged, isolated function owner';
   END IF;
 
   SELECT
-    (SELECT c.relowner=(SELECT oid FROM pg_roles WHERE rolname='atlas_owner')
+    (SELECT c.relowner=(SELECT oid FROM pg_roles WHERE rolname='atlas_release_evidence_owner')
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relname='release_gate_definitions'),
-    (SELECT c.relowner=(SELECT oid FROM pg_roles WHERE rolname='atlas_owner')
+    (SELECT c.relowner=(SELECT oid FROM pg_roles WHERE rolname='atlas_release_evidence_owner')
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relname='release_gate_evidence')
     INTO owner_definitions, owner_evidence;
   IF owner_definitions IS DISTINCT FROM true OR owner_evidence IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'release evidence tables must be owned by atlas_owner';
+    RAISE EXCEPTION 'release evidence tables must be owned by atlas_release_evidence_owner';
   END IF;
 
   SELECT count(*) INTO membership_count
