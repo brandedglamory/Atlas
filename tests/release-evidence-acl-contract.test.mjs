@@ -7,7 +7,8 @@ const sql = await readFile(new URL("../cloudflare/staging-release-evidence-runti
 test("release evidence writer is a single-purpose SET-only capability", () => {
   assert.match(sql, /CREATE ROLE atlas_release_evidence_writer NOLOGIN/);
   assert.match(sql, /CREATE ROLE atlas_release_evidence_owner NOLOGIN/);
-  assert.match(sql, /ALTER ROLE atlas_release_evidence_runtime LOGIN NOINHERIT/);
+  assert.match(sql, /ALTER ROLE atlas_release_evidence_runtime LOGIN NOINHERIT;/);
+  assert.doesNotMatch(sql, /ALTER ROLE atlas_release_evidence_runtime[^;]*NOSUPERUSER/);
   assert.match(sql, /ALTER ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT/);
   assert.match(sql, /GRANT SELECT ON TABLE public[.]release_gate_definitions TO atlas_release_evidence_owner/);
   assert.match(sql, /GRANT SELECT, INSERT ON TABLE public[.]release_gate_evidence TO atlas_release_evidence_owner/);
