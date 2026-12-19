@@ -39,7 +39,7 @@ test("missing evidence stays blocked even when legacy environment flags are set"
     now
   });
   const restore = result.checks.find(check => check.gateId === "restore.drill");
-  const legal = result.checks.find(check => check.gateId === "legal.popia");
+  const legal = result.checks.find(check => check.gateId === "legal.popia_review");
   assert.equal(restore.status, "missing");
   assert.equal(legal.status, "missing");
   assert.equal(result.readyForProduction, false);
