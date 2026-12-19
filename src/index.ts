@@ -52,7 +52,7 @@ if(archiveSql&&Bun.env.ATLAS_TEST_MODE!=="true"){
   const login=roles.find(r=>r.rolname==="atlas_archive_runtime"),writer=roles.find(r=>r.rolname==="atlas_ingest_writer"),member=membership[0];
   if(identity[0]?.login!=="atlas_archive_runtime"||identity[0]?.active_role!=="atlas_ingest_writer"||identity[0]?.database!==Bun.env.ATLAS_DATABASE_NAME||
      !login?.rolcanlogin||login.rolinherit||login.rolsuper||login.rolcreatedb||login.rolcreaterole||login.rolbypassrls||
-     writer?.rolcanlogin||writer?.rolsuper||writer?.rolbypassrls||member?.inherit_option!==false||member?.set_option!==true){
+     writer?.rolcanlogin||writer?.rolsuper||writer?.rolcreatedb||writer?.rolcreaterole||writer?.rolreplication||writer?.rolbypassrls||member?.inherit_option!==false||member?.set_option!==true){
    throw new Error("Archive ingest database capability identity check failed");
   }
  });
