@@ -39,11 +39,9 @@ GRANT INSERT, UPDATE, DELETE ON TABLE public.auth_rate_limits TO atlas_api_runti
 
 -- Tenant feature operations exposed by the API.
 GRANT INSERT, DELETE ON TABLE public.watchlists, public.endpoint_monitors TO atlas_api_runtime;
-GRANT INSERT ON TABLE public.endpoint_monitor_checks TO atlas_api_runtime;
+GRANT INSERT ON TABLE public.endpoint_monitor_checks, public.audit_events, public.backup_runs TO atlas_api_runtime;
 GRANT INSERT, UPDATE ON TABLE public.agent_jobs, public.integration_registrations TO atlas_api_runtime;
 
--- Audit and backup records are append-only from the API runtime.
-GRANT INSERT ON TABLE public.audit_events, public.backup_runs TO atlas_api_runtime;
 
 -- Only the four serial sequences used by API INSERT paths.
 GRANT USAGE ON SEQUENCE
