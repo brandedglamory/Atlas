@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRoleScopedSql } from "./role-scoped-sql.mjs";
 
-function fakeFactory({ login = "atlas_monitor_runtime", database = "atlas_staging", capability = "atlas_monitor_writer" } = {}) {
+function fakeFactory({
+  login = "atlas_monitor_runtime",
+  database = "atlas_staging",
+  capability = "atlas_monitor_writer",
+  membershipRole = capability,
+  loginFlags = {},
+  capabilityFlags = {},
+} = {}) {
   const calls = [];
   let ended = false;
   const factory = (url, options) => {
@@ -13,8 +20,17 @@ function fakeFactory({ login = "atlas_monitor_runtime", database = "atlas_stagin
         const tx = {
           async unsafe(query, parameters = []) {
             calls.push({ type: "query", query, parameters });
-            if (query.includes("session_user")) return [{ login_role: login, database_name: database }];
-            if (query.includes("current_user")) return [{ capability_role: capability }];
+            if (query.includes("session_user")) return [{
+              login_role: login, database_name: database, rolinherit: false, rolsuper: false,
+              rolcreatedb: false, rolcreaterole: false, rolreplication: false, rolbypassrls: false,
+              login_memberships: 1, granted_role: membershipRole, membership_inherit: false, membership_set: true,
+              ...loginFlags,
+            }];
+            if (query.includes("current_user")) return [{
+              capability_role: capability, rolcanlogin: false, rolsuper: false, rolcreatedb: false,
+              rolcreaterole: false, rolreplication: false, rolbypassrls: false, parent_members: 0,
+              ...capabilityFlags,
+            }];
             if (query.startsWith("SELECT payload")) return [{ payload: "ok" }];
             return [];
           },
@@ -43,9 +59,9 @@ test("role-scoped SQL verifies login/database and activates SET LOCAL ROLE befor
   const result = await sql.unsafe("SELECT payload FROM endpoint_monitors WHERE id=$1", ["id-1"]);
   assert.deepEqual(result, [{ payload: "ok" }]);
   const queries = fake.calls.filter(x => x.type === "query").map(x => x.query);
-  assert.equal(queries[0], "SELECT session_user AS login_role, current_database() AS database_name");
+  assert.match(queries[0], /SELECT session_user AS login_role,current_database\(\) AS database_name/);
   assert.equal(queries[1], 'SET LOCAL ROLE "atlas_monitor_writer"');
-  assert.equal(queries[2], "SELECT current_user AS capability_role");
+  assert.match(queries[2], /SELECT current_user AS capability_role/);
   assert.equal(queries[3], "SELECT payload FROM endpoint_monitors WHERE id=$1");
   assert.deepEqual(fake.calls.find(x => x.type === "query" && x.query.startsWith("SELECT payload")).parameters, ["id-1"]);
   assert.equal(fake.calls[0].options.max, 1);
@@ -100,7 +116,7 @@ test("role-scoped SQL fails closed when the connected login or database is unexp
 });
 
 test("role-scoped SQL verifies the active capability and supports multi-statement transactions", async () => {
-  const fake = fakeFactory({ login: "atlas_queue_runtime", capability: "atlas_api_runtime" });
+  const fake = fakeFactory({ login: "atlas_queue_runtime", membershipRole: "atlas_queue_writer", capability: "atlas_api_runtime" });
   const sql = createRoleScopedSql({
     url: "postgres://atlas_queue_runtime:secret@db.example.test/atlas_staging",
     loginRole: "atlas_queue_runtime",
