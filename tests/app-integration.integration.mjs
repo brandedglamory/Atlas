@@ -7,9 +7,10 @@ import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
 
 const base = "http://127.0.0.1:8080";
+const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(10000) });
 const emails = [];
 
-test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits and archive-ingest", { timeout: 90000 }, async t => {
+test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits and archive-ingest", { timeout: 180000 }, async t => {
   const adminSql = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
   await runMigrations(adminSql);
   await adminSql.unsafe("CREATE ROLE atlas_api_runtime_test LOGIN PASSWORD 'atlas_runtime_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
@@ -18,6 +19,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("CREATE ROLE atlas_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
+  const apiRoleAcl = await readFile(new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(apiRoleAcl.replaceAll("atlas_api_runtime", "atlas_api_runtime_test"));
+  const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update");
+  assert.equal(apiRoleCheck[0].users_read, true);
+  assert.equal(apiRoleCheck[0].graph_insert, false);
+  assert.equal(apiRoleCheck[0].graph_update, false);
+  assert.equal(apiRoleCheck[0].graph_sequence, false);
+  assert.equal(apiRoleCheck[0].queue_update, true);
   await adminSql.unsafe("CREATE ROLE atlas_archive_runtime LOGIN PASSWORD 'atlas_archive_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_archive_runtime");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_archive_runtime");
@@ -25,12 +34,122 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_archive_runtime");
   const archiveRoleAcl = await readFile(new URL("../cloudflare/staging-archive-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(archiveRoleAcl);
+  console.log("ACL integration: archive capability SQL applied");
   const archiveRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_archive_runtime','public.knowledge_nodes','INSERT') AS login_graph_insert, has_table_privilege('atlas_archive_writer','public.knowledge_nodes','INSERT') AS writer_graph_insert, has_table_privilege('atlas_archive_writer','public.users','SELECT') AS writer_user_read");
   assert.equal(archiveRoleCheck[0].login_graph_insert, false);
   assert.equal(archiveRoleCheck[0].writer_graph_insert, true);
   assert.equal(archiveRoleCheck[0].writer_user_read, false);
-  await adminSql.unsafe("REVOKE INSERT, UPDATE, DELETE ON TABLE public.knowledge_nodes, public.knowledge_edges FROM atlas_api_runtime_test");
-  await adminSql.unsafe("REVOKE USAGE, SELECT ON SEQUENCE public.knowledge_edges_id_seq FROM atlas_api_runtime_test");
+  await adminSql.unsafe("CREATE ROLE atlas_monitor_runtime LOGIN PASSWORD 'atlas_monitor_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  await adminSql.unsafe("CREATE ROLE atlas_queue_runtime LOGIN PASSWORD 'atlas_queue_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  for (const role of ["atlas_monitor_runtime", "atlas_queue_runtime"]) {
+    await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO " + role);
+    await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO " + role);
+    await adminSql.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + role);
+    await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO " + role);
+  }
+  const monitorQueueAcl = await readFile(new URL("../cloudflare/staging-monitor-queue-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe("SET statement_timeout='15000ms'");
+  await adminSql.unsafe("SET lock_timeout='5000ms'");
+  console.log("ACL integration: applying monitor and queue capability SQL");
+  await adminSql.unsafe(monitorQueueAcl);
+  console.log("ACL integration: monitor and queue capability SQL applied");
+  const monitorRoleCheck = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
+    return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.endpoint_monitors','SELECT') AS monitor_read, has_table_privilege(current_user,'public.endpoint_monitor_checks','INSERT') AS check_insert, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_table_privilege(current_user,'public.users','SELECT') AS user_read");
+  });
+  assert.equal(monitorRoleCheck[0].monitor_read, true);
+  assert.equal(monitorRoleCheck[0].check_insert, true);
+  assert.equal(monitorRoleCheck[0].queue_read, false);
+  assert.equal(monitorRoleCheck[0].user_read, false);
+  console.log("ACL integration: monitor capability boundary verified");
+  const queueRoleCheck = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_queue_writer");
+    return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_column_privilege(current_user,'public.agent_jobs','status','UPDATE') AS status_update, has_column_privilege(current_user,'public.agent_jobs','user_id','UPDATE') AS owner_update, has_table_privilege(current_user,'public.audit_events','INSERT') AS audit_insert, has_table_privilege(current_user,'public.watchlists','SELECT') AS monitor_read, has_table_privilege(current_user,'public.sessions','SELECT') AS session_read");
+  });
+  assert.equal(queueRoleCheck[0].queue_read, true);
+  assert.equal(queueRoleCheck[0].status_update, true);
+  assert.equal(queueRoleCheck[0].owner_update, false);
+  assert.equal(queueRoleCheck[0].audit_insert, true);
+  assert.equal(queueRoleCheck[0].monitor_read, false);
+  assert.equal(queueRoleCheck[0].session_read, false);
+  console.log("ACL integration: queue capability boundary verified");
+  await adminSql.unsafe("CREATE ROLE atlas_backup_status_runtime LOGIN PASSWORD 'atlas_backup_status_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  await adminSql.unsafe("CREATE ROLE atlas_retention_runtime LOGIN PASSWORD 'atlas_retention_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  for (const role of ["atlas_backup_status_runtime", "atlas_retention_runtime"]) {
+    await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO " + role);
+    await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO " + role);
+    await adminSql.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + role);
+    await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO " + role);
+  }
+  await adminSql.unsafe("GRANT CREATE ON SCHEMA public TO atlas_owner");
+  for (const table of ["knowledge_nodes","knowledge_edges","source_checks","sessions","email_verification_tokens","auth_rate_limits","endpoint_monitor_checks","watchlist_alerts","agent_jobs"]) {
+    await adminSql.unsafe("ALTER TABLE public." + table + " OWNER TO atlas_owner");
+  }
+  const backupStatusAcl = await readFile(new URL("../cloudflare/staging-backup-status-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(backupStatusAcl);
+  const retentionAcl = await readFile(new URL("../cloudflare/staging-retention-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(retentionAcl);
+  console.log("ACL integration: backup status and retention capability SQL applied");
+  const backupStatusRoleCheck = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_backup_status_writer");
+    await tx.unsafe("SAVEPOINT backup_status_insert");
+    await tx.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES('acl-integration-backup',0,'success','disposable test')");
+    await tx.unsafe("ROLLBACK TO SAVEPOINT backup_status_insert");
+    return tx.unsafe("SELECT current_user,has_table_privilege(current_user,'public.backup_runs','INSERT') AS backup_insert,has_table_privilege(current_user,'public.backup_runs','SELECT') AS backup_read,has_table_privilege(current_user,'public.users','SELECT') AS user_read,has_sequence_privilege(current_user,'public.backup_runs_id_seq','USAGE') AS backup_sequence");
+  });
+  assert.equal(backupStatusRoleCheck[0].backup_insert, true);
+  assert.equal(backupStatusRoleCheck[0].backup_read, false);
+  assert.equal(backupStatusRoleCheck[0].user_read, false);
+  assert.equal(backupStatusRoleCheck[0].backup_sequence, true);
+  const retentionRoleCheck = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_retention_writer");
+    return tx.unsafe("SELECT current_user,has_table_privilege(current_user,'public.sessions','DELETE') AS direct_session_delete,has_table_privilege(current_user,'public.knowledge_nodes','DELETE') AS direct_graph_delete,has_table_privilege(current_user,'public.users','SELECT') AS user_read,has_function_privilege(current_user,'public.atlas_run_retention_batch()','EXECUTE') AS retention_execute");
+  });
+  assert.equal(retentionRoleCheck[0].direct_session_delete, false);
+  assert.equal(retentionRoleCheck[0].direct_graph_delete, false);
+  assert.equal(retentionRoleCheck[0].user_read, false);
+  assert.equal(retentionRoleCheck[0].retention_execute, true);
+  const retentionRun = await adminSql.begin(async tx => {
+    await tx.unsafe("SAVEPOINT retention_batch_fixture");
+    await tx.unsafe("INSERT INTO knowledge_nodes(id,type,label,properties,source_url,observed_at) VALUES('retention-acl-source','source','Retention source','{}'::jsonb,'https://example.test/source',now()-interval '120 days'),('retention-acl-node','concept','Retention concept','{}'::jsonb,'https://example.test/concept',now()-interval '120 days'),('retention-acl-recent','concept','Recent concept','{}'::jsonb,'https://example.test/recent',now())");
+    await tx.unsafe("INSERT INTO knowledge_edges(from_id,to_id,relation,source_url,observed_at) VALUES('retention-acl-source','retention-acl-node','references','https://example.test/edge',now()-interval '120 days')");
+    await tx.unsafe("SET LOCAL ROLE atlas_retention_writer");
+    const result = await tx.unsafe("SELECT public.atlas_run_retention_batch() AS deleted");
+    await tx.unsafe("RESET ROLE");
+    const retained = await tx.unsafe("SELECT id FROM knowledge_nodes WHERE id IN ('retention-acl-source','retention-acl-node','retention-acl-recent') ORDER BY id");
+    assert.deepEqual(retained.map(row => row.id), ["retention-acl-recent","retention-acl-source"]);
+    await tx.unsafe("ROLLBACK TO SAVEPOINT retention_batch_fixture");
+    return result;
+  });
+  assert.equal(retentionRun[0].deleted.old_graph_edges, 1);
+  assert.equal(retentionRun[0].deleted.old_graph_nodes, 1);
+  console.log("ACL integration: backup status insert-only and retention execute-only verified");
+  await adminSql.begin(async tx => {
+    await tx.unsafe("SAVEPOINT rollback_acl_fixtures");
+    const owner = await tx.unsafe("INSERT INTO users(email,display_name,password_hash) VALUES('monitor-queue-acl@example.test','ACL Fixture','not-a-real-password-hash') RETURNING id");
+    const monitor = await tx.unsafe("INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'ACL fixture monitor','https://example.test/health') RETURNING id", [owner[0].id]);
+    const watchlist = await tx.unsafe("INSERT INTO watchlists(user_id,name,query,kind) VALUES($1,'ACL fixture watchlist','example','news') RETURNING id", [owner[0].id]);
+    const job = await tx.unsafe("INSERT INTO agent_jobs(user_id,agent,prompt,status) VALUES($1,'analysis','ACL fixture queue job','queued') RETURNING id", [owner[0].id]);
+    await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
+    const visibleMonitor = await tx.unsafe("SELECT id FROM endpoint_monitors WHERE id=$1", [monitor[0].id]);
+    assert.equal(visibleMonitor.length, 1, "monitor capability must read scheduler targets across tenant context");
+    await tx.unsafe("INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,true,'disposable ACL test')", [monitor[0].id]);
+    await tx.unsafe("INSERT INTO watchlist_alerts(watchlist_id,source_ref,title,url) VALUES($1,'acl-test','Disposable ACL test','https://example.test/item')", [watchlist[0].id]);
+    await tx.unsafe("RESET ROLE");
+    await tx.unsafe("SET LOCAL ROLE atlas_queue_writer");
+    const visibleJob = await tx.unsafe("SELECT id FROM agent_jobs WHERE id=$1", [job[0].id]);
+    assert.equal(visibleJob.length, 1, "queue capability must claim cross-tenant jobs");
+    const claimed = await tx.unsafe("UPDATE agent_jobs SET status='running',started_at=now() WHERE id=$1 RETURNING id", [job[0].id]);
+    assert.equal(claimed.length, 1);
+    await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)", [owner[0].id]);
+    await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [owner[0].id, job[0].id]);
+    await tx.unsafe("RESET ROLE");
+    const attributedAudit = await tx.unsafe("SELECT id FROM audit_events WHERE user_id=$1 AND action='agent_job.completed' AND entity_type='agent_job' AND entity_id=$2", [owner[0].id, job[0].id]);
+    assert.equal(attributedAudit.length, 1, "queue audit must preserve the parent job owner");
+    console.log("ACL integration: RLS parent/owner attribution checks verified");
+    await tx.unsafe("ROLLBACK TO SAVEPOINT rollback_acl_fixtures");
+  });
+  console.log("ACL integration: rollback-only fixtures cleaned up");
   const graphAcl = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS node_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS edge_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS edge_sequence");
   assert.equal(graphAcl[0].node_insert, false);
   assert.equal(graphAcl[0].edge_update, false);
@@ -75,7 +194,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     while (Date.now() < until) {
       if (app.exitCode !== null) throw new Error("ATLAS exited before startup:\n" + appLogs);
       try {
-        const response = await fetch(base + "/api/system/health");
+        const response = await fetchWithTimeout(base + "/api/system/health");
         if (response.ok) return;
       } catch {}
       await new Promise(resolve => setTimeout(resolve, 250));
@@ -84,7 +203,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   }
 
   async function post(path, body, headers = { "content-type": "application/json", origin: base }) {
-    return fetch(base + path, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+    return fetchWithTimeout(base + path, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
   }
   function tokenFromLatestEmail(index) {
     const text = emails[index]?.text || "";
@@ -101,12 +220,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   try {
     await waitForApp();
 
-    const healthResponse = await fetch(base + "/api/system/health");
+    const healthResponse = await fetchWithTimeout(base + "/api/system/health");
     assert.equal(healthResponse.status, 200);
     const health = await healthResponse.json();
     assert.equal(health.capabilities.archiveIngest, "configured");
 
-    const homepageResponse = await fetch(base + "/");
+    const homepageResponse = await fetchWithTimeout(base + "/");
     assert.equal(homepageResponse.status, 200);
     const homepageHtml = await homepageResponse.text();
     assert.match(homepageHtml, /USGS CONNECTED/);
@@ -115,7 +234,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.match(homepageHtml, /NEWS SOURCE · /);
     assert.match(homepageHtml, /GDELT Project \/ Google News RSS fallback/);
 
-    const openApiResponse = await fetch(base + "/api/openapi.json");
+    const openApiResponse = await fetchWithTimeout(base + "/api/openapi.json");
     assert.equal(openApiResponse.status, 200);
     const openApi = await openApiResponse.json();
     assert.equal(openApi.servers[0].url, "/",
@@ -132,7 +251,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(emails.length, 1);
 
     const token = tokenFromLatestEmail(0);
-    const page = await fetch(base + "/verify?token=" + encodeURIComponent(token));
+    const page = await fetchWithTimeout(base + "/verify?token=" + encodeURIComponent(token));
     assert.equal(page.status, 200);
     assert.equal(page.headers.get("referrer-policy"), "no-referrer");
     assert.match(await page.text(), /Verify your email/);
@@ -145,11 +264,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
 
     const verified = await post("/api/auth/verify", { token });
     assert.equal(verified.status, 200);
+    const replayedVerification = await post("/api/auth/verify", { token });
+    assert.equal(replayedVerification.status, 400, "verification token must be single-use");
     const ownerCookie = cookieFrom(verified);
-    const unauthenticatedIntegrations = await fetch(base + "/api/integrations");
+    const unauthenticatedIntegrations = await fetchWithTimeout(base + "/api/integrations");
     assert.equal(unauthenticatedIntegrations.status, 401);
 
-    const integrationsResponse = await fetch(base + "/api/integrations", {
+    const integrationsResponse = await fetchWithTimeout(base + "/api/integrations", {
       headers: { cookie: ownerCookie }
     });
     assert.equal(integrationsResponse.status, 200);
@@ -165,13 +286,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     ));
     assert.match(integrations.validationNote, /not ATLAS verification evidence/);
 
-    const me = await fetch(base + "/api/auth/me", { headers: { cookie: ownerCookie } });
+    const me = await fetchWithTimeout(base + "/api/auth/me", { headers: { cookie: ownerCookie } });
     assert.equal(me.status, 200);
     const ownerProfile = await me.json();
     assert.equal(ownerProfile.role, "admin");
     const ownerUserId = ownerProfile.id;
     
-    const readinessResponse = await fetch(base + "/api/admin/launch-readiness", {
+    const readinessResponse = await fetchWithTimeout(base + "/api/admin/launch-readiness", {
       headers: { cookie: ownerCookie }
     });
     assert.equal(readinessResponse.status, 200, "Launch-readiness failed: " + await readinessResponse.clone().text() + "\nATLAS test-mode server logs:\n" + appLogs);
@@ -219,14 +340,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
     assert.equal(invalidRegistration.status, 400);
 
-    const quarantinedRegistration = await fetch(base + "/api/integrations/registrations", {
+    const quarantinedRegistration = await fetchWithTimeout(base + "/api/integrations/registrations", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: JSON.stringify({ ...registrationPayload, service_id: "autonomous-ai" })
     });
     assert.equal(quarantinedRegistration.status, 400);
 
-    const submittedRegistration = await fetch(base + "/api/integrations/registrations", {
+    const submittedRegistration = await fetchWithTimeout(base + "/api/integrations/registrations", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: JSON.stringify(registrationPayload)
@@ -237,7 +358,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(submitted.stagingEligible, false);
     const registrationId = submitted.id;
 
-    const duplicateRegistration = await fetch(base + "/api/integrations/registrations", {
+    const duplicateRegistration = await fetchWithTimeout(base + "/api/integrations/registrations", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: JSON.stringify(registrationPayload)
@@ -249,7 +370,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     });
     assert.equal(selfApproval.status, 403);
 
-    const ownRegistrations = await fetch(base + "/api/integrations/registrations", {
+    const ownRegistrations = await fetchWithTimeout(base + "/api/integrations/registrations", {
       headers: { cookie: ownerCookie }
     });
     assert.equal(ownRegistrations.status, 200);
@@ -274,12 +395,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const viewerVerified = await post("/api/auth/verify", { token: viewerToken });
     assert.equal(viewerVerified.status, 200);
     const viewerCookie = cookieFrom(viewerVerified);
-    const viewerMe = await fetch(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
+    const viewerMe = await fetchWithTimeout(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
     const viewerProfile = await viewerMe.json();
     assert.equal(viewerProfile.role, "viewer");
     const viewerUserId = viewerProfile.id;
     
-    const viewerRegistrations = await fetch(base + "/api/integrations/registrations", {
+    const viewerRegistrations = await fetchWithTimeout(base + "/api/integrations/registrations", {
       headers: { cookie: viewerCookie }
     });
     assert.equal(viewerRegistrations.status, 200);
@@ -290,34 +411,34 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     });
     assert.equal(viewerApproval.status, 403);
 
-    const viewerAuditBeforePromotion = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    const viewerAuditBeforePromotion = await fetchWithTimeout(base + "/api/audit", { headers: { cookie: viewerCookie } });
     assert.equal(viewerAuditBeforePromotion.status, 403);
 
     const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
     assert.equal(noSession.status, 401);
 
-    const viewerIngest = await fetch(base + "/api/knowledge/archive-ingest", {
+    const viewerIngest = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
       body: JSON.stringify({ items: [{ identifier: "viewer-forbidden" }] })
     });
     assert.equal(viewerIngest.status, 403);
 
-    const crossOriginWrite = await fetch(base + "/api/knowledge/archive-ingest", {
+    const crossOriginWrite = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: "https://attacker.example" },
       body: JSON.stringify({ items: [{ identifier: "cross-origin-forbidden" }] })
     });
     assert.equal(crossOriginWrite.status, 403);
 
-    const promoteReviewer = await fetch(base + "/api/admin/users/" + viewerUserId + "/role", {
+    const promoteReviewer = await fetchWithTimeout(base + "/api/admin/users/" + viewerUserId + "/role", {
       method: "PATCH",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: JSON.stringify({ role: "admin" })
     });
     assert.equal(promoteReviewer.status, 200);
 
-    const adminRegistrations = await fetch(base + "/api/integrations/registrations", {
+    const adminRegistrations = await fetchWithTimeout(base + "/api/integrations/registrations", {
       headers: { cookie: viewerCookie }
     });
     assert.equal(adminRegistrations.status, 200);
@@ -338,7 +459,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(rejectedRegistration.status, 200, await rejectedRegistration.clone().text());
     assert.equal((await rejectedRegistration.json()).status, "rejected");
 
-    const registrationAudit = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    const registrationAudit = await fetchWithTimeout(base + "/api/audit", { headers: { cookie: viewerCookie } });
     assert.equal(registrationAudit.status, 200);
     const auditEvents = (await registrationAudit.json()).items.filter(event => event.entity_id === registrationId);
     assert.deepEqual(auditEvents.map(event => event.action).sort(), [
@@ -357,6 +478,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     // Exercise PostgreSQL RLS directly with one pooled connection. Transaction-local
     // identity must not leak when that connection is reused by a different tenant.
     const rlsSql = postgres("postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+    const monitorRlsSql = postgres("postgres://atlas_monitor_runtime:atlas_monitor_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
     try {
       const withoutIdentity = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
       assert.equal(withoutIdentity.length, 0);
@@ -367,15 +489,22 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       });
       assert.deepEqual(ownerRows.map(row => row.id), [ownerWatchlistId]);
 
-      const ownerChildRows = await rlsSql.begin(async tx => {
+      // The API owns parent creation; the isolated monitor capability owns scheduler-generated child rows.
+      const monitor = await rlsSql.begin(async tx => {
+        await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
+        return tx.unsafe(
+          "INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'Owner-only monitor','https://example.test/health') RETURNING id",
+          [ownerUserId]
+        );
+      });
+        const ownerChildRows = await monitorRlsSql.begin(async tx => {
+        await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
+        const activeMonitorRole = await tx.unsafe("SELECT current_user");
+        assert.equal(activeMonitorRole[0].current_user, "atlas_monitor_writer");
         await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerUserId, "admin"]);
         const alert = await tx.unsafe(
           "INSERT INTO watchlist_alerts(watchlist_id,source_ref,title) VALUES($1,'ci-rls-alert','Owner-only alert') RETURNING id",
           [ownerWatchlistId]
-        );
-        const monitor = await tx.unsafe(
-          "INSERT INTO endpoint_monitors(user_id,name,url) VALUES($1,'Owner-only monitor','https://example.test/health') RETURNING id",
-          [ownerUserId]
         );
         const check = await tx.unsafe(
           "INSERT INTO endpoint_monitor_checks(monitor_id,ok,detail) VALUES($1,true,'CI fixture') RETURNING id",
@@ -424,39 +553,40 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       const afterDeniedWrite = await rlsSql.unsafe("SELECT id FROM watchlists ORDER BY id");
       assert.equal(afterDeniedWrite.length, 0);
     } finally {
+      await monitorRlsSql.end();
       await rlsSql.end();
     }
 
-    const ownerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
+    const ownerWatchlists = await fetchWithTimeout(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerWatchlists.json()).items.length, 1);
-    const viewerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: viewerCookie } });
+    const viewerWatchlists = await fetchWithTimeout(base + "/api/watchlists", { headers: { cookie: viewerCookie } });
     assert.deepEqual((await viewerWatchlists.json()).items, []);
-    const viewerAlerts = await fetch(base + "/api/watchlists/" + ownerWatchlistId + "/alerts", { headers: { cookie: viewerCookie } });
+    const viewerAlerts = await fetchWithTimeout(base + "/api/watchlists/" + ownerWatchlistId + "/alerts", { headers: { cookie: viewerCookie } });
     assert.equal(viewerAlerts.status, 404);
-    const viewerDelete = await fetch(base + "/api/watchlists/" + ownerWatchlistId, {
+    const viewerDelete = await fetchWithTimeout(base + "/api/watchlists/" + ownerWatchlistId, {
       method: "DELETE", headers: { cookie: viewerCookie, origin: base }
     });
     assert.equal(viewerDelete.status, 404);
-    const ownerWatchlistsAfterDeniedAccess = await fetch(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
+    const ownerWatchlistsAfterDeniedAccess = await fetchWithTimeout(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerWatchlistsAfterDeniedAccess.json()).items.length, 1);
 
     const ownerJob = await post("/api/agent-jobs", {
       agent: "analysis", prompt: "User-isolation integration test"
     }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
     assert.equal(ownerJob.status, 200);
-    const ownerJobs = await fetch(base + "/api/agent-jobs", { headers: { cookie: ownerCookie } });
+    const ownerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerJobs.json()).items.length, 1);
-    const viewerJobs = await fetch(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
+    const viewerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
     assert.deepEqual((await viewerJobs.json()).items, []);
 
-    const invalidJson = await fetch(base + "/api/knowledge/archive-ingest", {
+    const invalidJson = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: "{"
     });
     assert.equal(invalidJson.status, 400);
 
-    const ingested = await fetch(base + "/api/knowledge/archive-ingest", {
+    const ingested = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie },
       body: JSON.stringify({ items: [{ identifier: "ci-archive-item", title: "CI Archive Item", creator: "ATLAS CI" }] })
@@ -464,7 +594,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(ingested.status, 200);
     assert.equal((await ingested.json()).stored, 1);
 
-    const archive = await fetch(base + "/api/knowledge/archive", { headers: { cookie: ownerCookie } });
+    const archive = await fetchWithTimeout(base + "/api/knowledge/archive", { headers: { cookie: ownerCookie } });
     assert.equal(archive.status, 200);
     assert.equal((await archive.json()).total, 1);
 
@@ -472,7 +602,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(unsupported.status, 415);
 
     const oversizedBody = JSON.stringify({ items: [{ identifier: "too-large", description: "x".repeat(1024 * 1024) }] });
-    const oversized = await fetch(base + "/api/knowledge/archive-ingest", {
+    const oversized = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie },
       body: oversizedBody
@@ -480,6 +610,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(oversized.status, 413);
   } finally {
     app.kill("SIGTERM");
+    mailServer.closeAllConnections?.();
     await new Promise(resolve => mailServer.close(resolve));
   }
 });

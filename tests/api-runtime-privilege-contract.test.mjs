@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../scripts/migrate-staging.mjs", import.meta.url), "utf8");
 const acl = await readFile(new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url), "utf8");
+const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
 
 const requiredGrantStatements = [
   /GRANT INSERT, UPDATE, DELETE ON TABLE public\.users TO atlas_api_runtime/,
@@ -53,4 +54,10 @@ test("standalone staging ACL SQL matches the same least-privilege allowlist", ()
   assert.match(acl, /GRANT USAGE ON SEQUENCE[\s\S]*public\.endpoint_monitor_checks_id_seq/);
   assert.doesNotMatch(acl, /public\.knowledge_edges_id_seq/);
   assert.doesNotMatch(acl, /public\.watchlist_alerts_id_seq/);
+});
+
+
+test("email verification atomically consumes a token without UPDATE privilege", () => {
+  assert.match(app, /DELETE FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) RETURNING user_id/);
+  assert.doesNotMatch(app, /SELECT user_id FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) FOR UPDATE/);
 });

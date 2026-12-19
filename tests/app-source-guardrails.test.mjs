@@ -77,7 +77,8 @@ test("registration creates no session until a one-time email token is consumed",
   assert.match(registration, /verificationRequired:true/);
   assert.doesNotMatch(registration, /INSERT INTO sessions/);
   assert.match(auth, /if\(!r\[0\]\.email_verified\)/);
-  assert.match(source, /expires_at>now\(\) FOR UPDATE/);
+  assert.match(source, /DELETE FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) RETURNING user_id/);
+  assert.doesNotMatch(source, /SELECT user_id FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) FOR UPDATE/);
   assert.match(source, /DELETE FROM email_verification_tokens WHERE user_id=\$1/);
   assert.match(source, /INSERT INTO sessions\(user_id,token_hash,expires_at\)/);
 });
