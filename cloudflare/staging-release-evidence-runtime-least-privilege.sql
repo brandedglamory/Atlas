@@ -30,8 +30,11 @@ CREATE POLICY release_gate_evidence_writer_insert ON public.release_gate_evidenc
   FOR INSERT TO atlas_release_evidence_owner
   WITH CHECK (current_user='atlas_release_evidence_owner');
 
-REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence
-  FROM PUBLIC, atlas_release_evidence_runtime, atlas_release_evidence_writer;
+REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA public
+  FROM atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public
+  FROM atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner;
 
 SET ROLE atlas_release_evidence_owner;
 
@@ -146,6 +149,8 @@ DECLARE
   writer_runtime_members integer;
   membership_count integer;
   direct_table_privileges integer;
+  unexpected_owner_table_grants integer;
+  direct_sequence_privileges integer;
   owner_ok boolean;
   owner_parent_members integer;
   owner_members integer;
@@ -260,10 +265,25 @@ BEGIN
   SELECT count(*) INTO direct_table_privileges
   FROM information_schema.role_table_grants
   WHERE grantee IN ('atlas_release_evidence_runtime','atlas_release_evidence_writer')
-    AND table_schema='public'
-    AND table_name IN ('release_gate_definitions','release_gate_evidence');
+    AND table_schema='public';
   IF direct_table_privileges <> 0 THEN
     RAISE EXCEPTION 'release evidence runtime/capability must not have direct table grants';
+  END IF;
+
+  SELECT count(*) INTO unexpected_owner_table_grants
+  FROM information_schema.role_table_grants
+  WHERE grantee='atlas_release_evidence_owner' AND table_schema='public'
+    AND table_name NOT IN ('release_gate_definitions','release_gate_evidence');
+  IF unexpected_owner_table_grants <> 0 THEN
+    RAISE EXCEPTION 'release evidence function owner has unexpected table grants';
+  END IF;
+
+  SELECT count(*) INTO direct_sequence_privileges
+  FROM information_schema.role_usage_grants
+  WHERE grantee IN ('atlas_release_evidence_runtime','atlas_release_evidence_writer','atlas_release_evidence_owner')
+    AND object_type='SEQUENCE' AND object_schema='public';
+  IF direct_sequence_privileges <> 0 THEN
+    RAISE EXCEPTION 'release evidence roles must not have direct sequence grants';
   END IF;
 
   IF NOT has_function_privilege('atlas_release_evidence_writer',
