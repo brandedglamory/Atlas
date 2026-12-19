@@ -18,7 +18,18 @@ BEGIN
      (SELECT rolcanlogin FROM pg_roles WHERE rolname='atlas_ingest_writer') THEN
     RAISE EXCEPTION 'Staging login/capability role attributes are not least-privilege';
   END IF;
-END $$;
+END $;
+
+ALTER ROLE atlas_api_reader NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE atlas_ingest_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+
+DO $
+BEGIN
+  IF (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_api_reader') OR
+     (SELECT rolinherit FROM pg_roles WHERE rolname='atlas_ingest_writer') THEN
+    RAISE EXCEPTION 'Staging capability roles must be NOINHERIT';
+  END IF;
+END $;
 
 -- Capability roles own the only application data grants.
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_worker;
