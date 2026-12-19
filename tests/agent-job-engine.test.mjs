@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  retryDelaySeconds,
+  enqueueAgentJob,
+  claimAgentJobs,
+  heartbeatAgentJob,
+  completeAgentJob,
+  failAgentJob,
+  reclaimExpiredAgentJobs
+} from "../src/agent-job-engine.mjs";
+
+test("retry delay is bounded, exponential and deterministic per job", () => {
+  const first = retryDelaySeconds("job-a", 1);
+  assert.equal(first, retryDelaySeconds("job-a", 1));
+  assert.ok(first >= 24 && first <= 36);
+  assert.ok(retryDelaySeconds("job-a", 5) > first);
+  assert.ok(retryDelaySeconds("job-a", 20) <= 86400);
+});
+
+test("enqueue validates tenant and returns the existing row for an idempotency conflict", async () => {
+  let inserted = false;
+  const sql = { async unsafe(query, args) {
+    if (query.startsWith("INSERT")) {
+      assert.match(query, /ON CONFLICT \(user_id,idempotency_key\)/);
+      assert.equal(args[0], "tenant-1");
+      if (inserted) return [];
+      inserted = true;
+      return [{ id: "job-1", status: "queued" }];
+    }
+    assert.match(query, /WHERE user_id=\$1 AND idempotency_key=\$2/);
+    return [{ id: "job-1", status: "queued" }];
+  }};
+  assert.deepEqual(await enqueueAgentJob(sql, { userId:"tenant-1",agent:"analysis",prompt:"brief",idempotencyKey:"event-1" }), {job:{id:"job-1",status:"queued"},created:true});
+  assert.deepEqual(await enqueueAgentJob(sql, { userId:"tenant-1",agent:"analysis",prompt:"brief",idempotencyKey:"event-1" }), {job:{id:"job-1",status:"queued"},created:false});
+  await assert.rejects(() => enqueueAgentJob(sql,{userId:"",agent:"analysis",prompt:"brief"}),/userId/);
+});
+
+test("claim uses tenant-scoped SKIP LOCKED and increments attempts under a lease", async () => {
+  let captured;
+  const sql = { async begin(fn) { return fn({ async unsafe(query,args) { captured={query,args}; return [{id:"job-1",attempts:1}]; }}); }};
+  const rows = await claimAgentJobs(sql,{userId:"tenant-1",workerId:"worker-a",limit:4,leaseSeconds:60});
+  assert.equal(rows[0].attempts,1);
+  assert.match(captured.query,/FOR UPDATE SKIP LOCKED/);
+  assert.match(captured.query,/lease_expires_at/);
+  assert.equal(captured.args[0],"tenant-1");
+  await assert.rejects(() => claimAgentJobs(sql,{userId:"tenant-1",workerId:"",limit:4}),/workerId/);
+});
+
+test("heartbeat only renews a live lease owned by this worker", async () => {
+  let captured;
+  const sql={async unsafe(query,args){captured={query,args};return [];}};
+  assert.equal(await heartbeatAgentJob(sql,{jobId:"job-1",workerId:"worker-a"}),null);
+  assert.match(captured.query,/lease_owner=\$2/);
+  assert.match(captured.query,/lease_expires_at>now\(\)/);
+});
+
+test("completion is fenced by lease owner and accounts usage", async () => {
+  let captured;
+  const sql={async unsafe(query,args){captured={query,args};return [{id:"job-1",status:"completed"}];}};
+  const row=await completeAgentJob(sql,{jobId:"job-1",workerId:"worker-a",result:{ok:true},tokensIn:10,tokensOut:20,costMicros:30});
+  assert.equal(row.status,"completed");
+  assert.match(captured.query,/lease_owner=\$2/);
+  assert.deepEqual(captured.args.slice(3),[10,20,30]);
+  await assert.rejects(() => completeAgentJob(sql,{jobId:"job-1",workerId:"worker-a",tokensIn:-1}),/Usage counters/);
+});
+
+test("failed jobs retry until max attempts, then dead-letter", async () => {
+  let selected={id:"job-1",attempts:1,max_attempts:3};
+  let update;
+  const sql={async unsafe(query,args){if(query.startsWith("SELECT"))return [selected];update={query,args};return [{id:"job-1",status:args[2]}];}};
+  const retry=await failAgentJob(sql,{jobId:"job-1",workerId:"worker-a",error:"provider unavailable"});
+  assert.equal(retry.status,"queued");
+  assert.match(update.query,/next_run_at/);
+  selected={id:"job-1",attempts:3,max_attempts:3};
+  const dead=await failAgentJob(sql,{jobId:"job-1",workerId:"worker-a",error:"provider unavailable"});
+  assert.equal(dead.status,"dead_letter");
+});
+
+test("expired leases are reclaimed under row locks and dead-lettered at exhaustion", async () => {
+  let selected=[{id:"job-1",attempts:1,max_attempts:3},{id:"job-2",attempts:3,max_attempts:3}];
+  const queries=[];
+  const sql={async begin(fn){return fn({async unsafe(query,args){queries.push(query);if(query.startsWith("SELECT"))return selected;return [{id:args[0],status:args[1]}];}});}};
+  const rows=await reclaimExpiredAgentJobs(sql,{limit:10});
+  assert.deepEqual(rows.map(x=>x.status),["queued","dead_letter"]);
+  assert.match(queries[0],/FOR UPDATE SKIP LOCKED/);
+});
