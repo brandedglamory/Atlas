@@ -4,6 +4,12 @@ import { readFile } from "node:fs/promises";
 
 const sql = await readFile(new URL("../cloudflare/staging-restore-runner-least-privilege.sql", import.meta.url), "utf8");
 
+test("restore ACL script uses valid dollar-quoted PL/pgSQL blocks", () => {
+  assert.equal((sql.match(/DO \\$\\$/g) || []).length, 3);
+  assert.equal((sql.match(/END\\s*\\$\\$;/g) || []).length, 3);
+  assert.doesNotMatch(sql, /DO \\$\\s+BEGIN/);
+});
+
 test("restore runner is a SET-only capability limited to disposable staging", () => {
   assert.match(sql, /current_database\(\) !~\* '\(restore\|disposable\)'/);
   assert.match(sql, /current_database\(\) !~\* 'staging'/);
