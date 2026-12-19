@@ -21,7 +21,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
-  await adminSql.unsafe("CREATE ROLE atlas_owner LOGIN PASSWORD 'atlas_owner_test_password' CREATEROLE NOSUPERUSER NOCREATEDB NOREPLICATION NOBYPASSRLS NOINHERIT");
+  await adminSql.unsafe("CREATE ROLE atlas_owner LOGIN PASSWORD 'atlas_owner_test_password' CREATEROLE CREATEDB NOSUPERUSER NOREPLICATION NOBYPASSRLS NOINHERIT");
   const apiRoleAcl = await readFile(new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(apiRoleAcl.replaceAll("atlas_api_runtime", "atlas_api_runtime_test"));
   const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','SELECT') AS release_evidence_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','INSERT') AS release_evidence_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update");
