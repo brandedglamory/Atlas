@@ -202,6 +202,7 @@ jobs:
       - name: Publish commit-bound release evidence
         env:
           ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+          ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
         run: bun scripts/publish-release-gate-evidence.mjs
       - name: Upload release evidence artifact
         uses: actions/upload-artifact@v7
