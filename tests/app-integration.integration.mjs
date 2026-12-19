@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
 import { createRoleScopedSql } from "../workers/role-scoped-sql.mjs";
-import { enqueueAgentJob, claimAgentJobs, heartbeatAgentJob, completeAgentJob, failAgentJob, reclaimExpiredAgentJobs } from "../src/agent-job-engine.mjs";
+import { enqueueAgentJob, claimAgentJobs, heartbeatAgentJob, completeAgentJob, failAgentJob, reclaimExpiredAgentJobs, claimAgentJobsForWorker, heartbeatAgentJobForWorker, completeAgentJobForWorker, failAgentJobForWorker, reclaimExpiredAgentJobsForWorker } from "../src/agent-job-engine.mjs";
 
 const base = "http://127.0.0.1:8080";
 const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(10000) });
@@ -177,7 +177,69 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     for (const action of ["agent_job.queued","agent_job.completed","agent_job.dead_lettered","agent_job.lease_expired_requeued"]) {
       assert.ok(auditActions.includes(action), "missing attributable audit action: " + action);
     }
-    console.log("ACL integration: durable queue idempotency, leases, completion, retry exhaustion, recovery and audit attribution verified");
+
+    const globalClaim = await claimAgentJobsForWorker(queueSql, {
+      workerId: "integration-global-a", limit: 10, leaseSeconds: 30
+    });
+    assert.equal(globalClaim.length, 1);
+    assert.equal(globalClaim[0].id, foreignParent.job.id);
+    assert.equal(globalClaim[0].user_id, foreignOwnerId);
+    assert.ok(await heartbeatAgentJobForWorker(queueSql, {
+      jobId: foreignParent.job.id, workerId: "integration-global-a", leaseSeconds: 45
+    }));
+    const globalCompleted = await completeAgentJobForWorker(queueSql, {
+      jobId: foreignParent.job.id, workerId: "integration-global-a", result: { workerScoped: true }
+    });
+    assert.equal(globalCompleted.status, "completed");
+
+    const globalFailEnqueue = await enqueueAgentJob(adminSql, {
+      userId: foreignOwnerId, agent: "analysis", prompt: "Global dead-letter fixture", maxAttempts: 1
+    });
+    const globalFailClaim = await claimAgentJobsForWorker(queueSql, {
+      workerId: "integration-global-b", limit: 1, leaseSeconds: 30
+    });
+    assert.equal(globalFailClaim[0].id, globalFailEnqueue.job.id);
+    const globalDeadLetter = await failAgentJobForWorker(queueSql, {
+      jobId: globalFailEnqueue.job.id, workerId: "integration-global-b", error: "global worker provider failure"
+    });
+    assert.equal(globalDeadLetter.status, "dead_letter");
+
+    const globalExpiredEnqueue = await enqueueAgentJob(adminSql, {
+      userId: foreignOwnerId, agent: "analysis", prompt: "Global expired lease fixture", maxAttempts: 2
+    });
+    const globalExpiredClaim = await claimAgentJobsForWorker(queueSql, {
+      workerId: "integration-global-c", limit: 1, leaseSeconds: 30
+    });
+    assert.equal(globalExpiredClaim[0].id, globalExpiredEnqueue.job.id);
+    await adminSql.unsafe(
+      "UPDATE agent_jobs SET lease_expires_at=now()-interval '1 second' WHERE id=$1",
+      [globalExpiredEnqueue.job.id]
+    );
+    const globalReclaimed = await reclaimExpiredAgentJobsForWorker(queueSql, { limit: 10 });
+    assert.equal(globalReclaimed.length, 1);
+    assert.equal(globalReclaimed[0].status, "queued");
+    await adminSql.unsafe(
+      "UPDATE agent_jobs SET next_run_at=now()-interval '1 second' WHERE id=$1",
+      [globalExpiredEnqueue.job.id]
+    );
+    const globalRetryClaim = await claimAgentJobsForWorker(queueSql, {
+      workerId: "integration-global-d", limit: 1, leaseSeconds: 30
+    });
+    assert.equal(globalRetryClaim[0].id, globalExpiredEnqueue.job.id);
+    const globalRetryCompleted = await completeAgentJobForWorker(queueSql, {
+      jobId: globalExpiredEnqueue.job.id, workerId: "integration-global-d", result: { recovered: true }
+    });
+    assert.equal(globalRetryCompleted.status, "completed");
+
+    const foreignAudit = await adminSql.unsafe(
+      "SELECT action,entity_id FROM audit_events WHERE user_id=$1 AND entity_type='agent_job' AND entity_id IN ($2,$3,$4) ORDER BY created_at,id",
+      [foreignOwnerId, foreignParent.job.id, globalFailEnqueue.job.id, globalExpiredEnqueue.job.id]
+    );
+    const foreignActions = foreignAudit.map(row => row.action);
+    for (const action of ["agent_job.queued","agent_job.claimed","agent_job.completed","agent_job.dead_lettered","agent_job.lease_expired_requeued"]) {
+      assert.ok(foreignActions.includes(action), "missing global worker audit action: " + action);
+    }
+    console.log("ACL integration: tenant-scoped and cross-tenant worker queue transitions, lease recovery, retry exhaustion and audit attribution verified");
   } finally {
     await queueSql.end();
     if (queueOwnerId) await adminSql.unsafe("DELETE FROM users WHERE id=$1", [queueOwnerId]);
