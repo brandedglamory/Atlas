@@ -30,6 +30,11 @@ CREATE POLICY release_gate_evidence_writer_insert ON public.release_gate_evidenc
   FOR INSERT TO atlas_release_evidence_owner
   WITH CHECK (current_user='atlas_release_evidence_owner');
 
+REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence
+  FROM PUBLIC, atlas_release_evidence_runtime, atlas_release_evidence_writer;
+
+SET ROLE atlas_release_evidence_owner;
+
 CREATE OR REPLACE FUNCTION public.atlas_record_release_gate_evidence(
   p_manifest_version integer,
   p_gate_id text,
@@ -106,8 +111,7 @@ REVOKE ALL ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,te
   FROM PUBLIC, atlas_release_evidence_runtime;
 GRANT EXECUTE ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
   TO atlas_release_evidence_writer;
-ALTER FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
-  OWNER TO atlas_release_evidence_owner;
+RESET ROLE;
 REVOKE atlas_release_evidence_owner FROM atlas_owner;
 REVOKE CREATE ON SCHEMA public FROM atlas_release_evidence_owner;
 
