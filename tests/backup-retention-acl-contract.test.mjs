@@ -27,9 +27,9 @@ test("retention capability has age-bounded RLS policies and no direct graph dele
   assert.match(retention, /detected_at < now\(\)-interval '90 days'/);
   assert.match(retention, /SECURITY DEFINER/);
   assert.match(retention, /SET search_path = pg_catalog, public/);
-  assert.match(retention, /atlas_prune_graph_retention/);
-  assert.match(retention, /REVOKE ALL ON FUNCTION public\.atlas_prune_graph_retention\(\) FROM PUBLIC/);
-  assert.match(retention, /GRANT EXECUTE ON FUNCTION public\.atlas_prune_graph_retention\(\) TO atlas_retention_writer/);
+  assert.match(retention, /atlas_run_retention_batch/);
+  assert.match(retention, /REVOKE ALL ON FUNCTION public\.atlas_run_retention_batch\(\) FROM PUBLIC/);
+  assert.match(retention, /GRANT EXECUTE ON FUNCTION public\.atlas_run_retention_batch\(\) TO atlas_retention_writer/);
   assert.match(retention, /has_table_privilege\('atlas_retention_writer','public\.knowledge_nodes','DELETE'\)/);
   assert.match(retention, /has_table_privilege\('atlas_retention_writer','public\.knowledge_edges','DELETE'\)/);
 });
