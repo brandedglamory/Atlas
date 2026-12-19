@@ -13,10 +13,12 @@ BEGIN
 END
 $$;
 
+GRANT atlas_restore_runner TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE;
 ALTER ROLE atlas_restore_runner NOLOGIN NOINHERIT;
 ALTER ROLE atlas_restore_runtime LOGIN NOINHERIT;
 DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO atlas_restore_runtime', current_database()); END $$;
 GRANT atlas_restore_runner TO atlas_restore_runtime WITH INHERIT FALSE, SET TRUE;
+REVOKE atlas_restore_runner FROM atlas_owner;
 GRANT USAGE ON SCHEMA public TO atlas_restore_runner;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM atlas_restore_runtime, atlas_restore_runner;
