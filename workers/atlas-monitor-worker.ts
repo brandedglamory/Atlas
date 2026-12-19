@@ -20,6 +20,7 @@ const queueSql=createRoleScopedSql({url:Bun.env.ATLAS_QUEUE_DATABASE_URL,loginRo
 const backupStatusSql=createRoleScopedSql({url:Bun.env.ATLAS_BACKUP_STATUS_DATABASE_URL,loginRole:"atlas_backup_status_runtime",capabilityRole:"atlas_backup_status_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS backup status"});
 const retentionSql=createRoleScopedSql({url:Bun.env.ATLAS_RETENTION_DATABASE_URL,loginRole:"atlas_retention_runtime",capabilityRole:"atlas_retention_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS retention maintenance"});
 const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:"require"}):null;
+await Promise.all([ingestSql.verify(),monitorSql.verify(),queueSql.verify(),backupStatusSql.verify(),retentionSql.verify()]);
 if(backupSql&&!testMode){
  const backupIdentity=await backupSql.unsafe("SELECT session_user AS login_role,current_user AS active_role,current_database() AS database,r.rolsuper,r.rolbypassrls,r.rolcreatedb,r.rolcreaterole,r.rolreplication FROM pg_roles r WHERE r.rolname=current_user");
  if(backupIdentity[0]?.login_role!=="atlas_backup_reader"||backupIdentity[0]?.active_role!=="atlas_backup_reader"||backupIdentity[0]?.database!==expectedDatabase||backupIdentity[0]?.rolsuper||backupIdentity[0]?.rolbypassrls||backupIdentity[0]?.rolcreatedb||backupIdentity[0]?.rolcreaterole||backupIdentity[0]?.rolreplication)throw new Error("BACKUP_DATABASE_URL must use the restricted atlas_backup_reader login in ATLAS_DATABASE_NAME");
