@@ -15,6 +15,8 @@ const emails = [];
 
 test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits and archive-ingest", { timeout: 180000 }, async t => {
   const adminSql = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+  let adminSqlClosed = false;
+  t.after(async () => { if (!adminSqlClosed) await adminSql.end(); });
   await runMigrations(adminSql);
   await adminSql.unsafe("CREATE ROLE atlas_api_runtime_test LOGIN PASSWORD 'atlas_runtime_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_api_runtime_test");
@@ -47,6 +49,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("CREATE ROLE atlas_release_evidence_runtime LOGIN PASSWORD 'atlas_release_evidence_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_release_evidence_runtime");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime");
+  await adminSql.unsafe("GRANT atlas_release_evidence_runtime TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_owner");
   await adminSql.unsafe("GRANT USAGE, CREATE ON SCHEMA public TO atlas_owner");
   await adminSql.unsafe("ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner");
@@ -105,6 +108,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     restoreAdminSql = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/" + restoreDatabaseName, { max: 1, ssl: false });
     await runMigrations(restoreAdminSql);
     await adminSql.unsafe("CREATE ROLE atlas_restore_runtime LOGIN PASSWORD 'atlas_restore_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+    await adminSql.unsafe("GRANT atlas_restore_runtime TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
     await adminSql.unsafe("GRANT CONNECT ON DATABASE " + restoreDatabaseName + " TO atlas_restore_runtime");
     await restoreAdminSql.unsafe("ALTER DATABASE " + restoreDatabaseName + " OWNER TO atlas_owner");
     await restoreAdminSql.unsafe("GRANT CONNECT ON DATABASE " + restoreDatabaseName + " TO atlas_owner");
@@ -527,6 +531,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(graphAcl[0].edge_update, false);
   assert.equal(graphAcl[0].edge_sequence, false);
   await adminSql.end();
+  adminSqlClosed = true;
 
   const mailServer = createServer(async (req, res) => {
     let raw = "";
