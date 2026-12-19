@@ -161,6 +161,7 @@ jobs:
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+          ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
           ATLAS_RELEASE_GATE_RESULTS: '[{"gateId":"sources.live_ingestion","result":"passed"}]'
           ATLAS_RELEASE_EVIDENCE_CONTEXT: >-
             {"worker":"atlas-staging-ingest","postDeployVerification":"success","deployedAt":"${{ steps.deployed.outputs.deployed_at }}"}
