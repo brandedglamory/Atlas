@@ -63,7 +63,7 @@ export function createRoleScopedSql({
       identity[0]?.rolcreaterole ||
       identity[0]?.rolreplication ||
       identity[0]?.rolbypassrls ||
-      identity[0]?.login_memberships !== 1 ||
+      Number(identity[0]?.login_memberships) !== 1 ||
       identity[0]?.granted_role !== capability ||
       identity[0]?.membership_inherit !== false ||
       identity[0]?.membership_set !== true ||
@@ -84,7 +84,7 @@ export function createRoleScopedSql({
       active[0]?.rolcreaterole ||
       active[0]?.rolreplication ||
       active[0]?.rolbypassrls ||
-      active[0]?.parent_members !== 0
+      Number(active[0]?.parent_members) !== 0
     ) {
       throw new Error("Worker capability role activation or privilege flags could not be verified");
     }
@@ -105,7 +105,7 @@ export function createRoleScopedSql({
       return pool.begin(tx => withCapability(tx, async () => true));
     },
     end() {
-      return pool.end();
+      return pool.end({ timeout: 5 });
     },
   });
 }
