@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   monitor-worker:
-    if: \${{ vars.ATLAS_STAGING_MONITOR_WORKER_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.confirm_staging_monitor_worker == true) }}
+    if: ${{ vars.ATLAS_STAGING_MONITOR_WORKER_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.confirm_staging_monitor_worker == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: test
@@ -38,16 +38,16 @@ jobs:
 
       - name: Require all isolated staging capability URLs
         env:
-          ATLAS_INGEST_DATABASE_URL: \${{ secrets.ATLAS_INGEST_DATABASE_URL }}
-          ATLAS_MONITOR_DATABASE_URL: \${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
-          ATLAS_QUEUE_DATABASE_URL: \${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
-          ATLAS_BACKUP_STATUS_DATABASE_URL: \${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
-          ATLAS_RETENTION_DATABASE_URL: \${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+          ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+          ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+          ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
         shell: bash
         run: |
           set -euo pipefail
           for key in ATLAS_INGEST_DATABASE_URL ATLAS_MONITOR_DATABASE_URL ATLAS_QUEUE_DATABASE_URL ATLAS_BACKUP_STATUS_DATABASE_URL ATLAS_RETENTION_DATABASE_URL; do
-            if [[ -z "\${!key:-}" ]]; then
+            if [[ -z "${!key:-}" ]]; then
               echo "::error::Missing required staging environment secret: $key"
               exit 1
             fi
@@ -58,9 +58,9 @@ jobs:
           ATLAS_ENV: staging
           ATLAS_DATABASE_NAME: atlas_staging
           ATLAS_BACKUP_ENABLED: "false"
-          ATLAS_INGEST_DATABASE_URL: \${{ secrets.ATLAS_INGEST_DATABASE_URL }}
-          ATLAS_MONITOR_DATABASE_URL: \${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
-          ATLAS_QUEUE_DATABASE_URL: \${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
-          ATLAS_BACKUP_STATUS_DATABASE_URL: \${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
-          ATLAS_RETENTION_DATABASE_URL: \${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+          ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+          ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+          ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
         run: bun run workers/atlas-monitor-worker.ts
