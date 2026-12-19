@@ -103,3 +103,10 @@ The script is tested in disposable PostgreSQL by the app integration suite, but 
 ## Production deployment inventory (read-only audit, 2026-12-19)
 
 Railway production service `atlas-monitor-worker` is currently an inline Function Bun image with a base64-encoded start command and a five-minute cron schedule. The latest observed successful deployment is `d21937b7-6422-447b-b193-2a966ff0f95d` (2026-12-17). Its environment variable names include `DATABASE_URL`, `FORCE_BACKUP_BEFORE`, and S3-compatible storage settings; no explicit `ATLAS_ENV`, `ATLAS_DATABASE_NAME`, monitor/queue/ingest role URLs, or separate backup-status/retention capability URLs were present in the service's variable-name inventory. Secret values were not retrieved. This production service was not changed. It must be replaced by a versioned repository-backed worker only after the connection split, roles, RLS policies, and staging acceptance tests are complete.
+
+
+## Adjacent restore-drill deployment gap (read-only audit, 2026-12-19)
+
+The Railway production `atlas-restore-drill` service is also an inline Function Bun image. Its encoded command uses `DATABASE_URL` to read the latest successful backup, creates a timestamped `atlas_restore_drill_*` schema inside that same database, restores all snapshot tables there, validates row counts, and drops the schema in the same transaction. It does not use the isolated restore target or explicit confirmation variables. The service currently has no cron schedule; it was not triggered during this audit.
+
+The repository already contains the safer `workers/restore-staging-backup.mjs` implementation and `workers/restore-safety.mjs` guard: `ATLAS_ENV=staging`, explicit `RESTORE_TO_DISPOSABLE_STAGING` confirmation, a dedicated `ATLAS_RESTORE_DATABASE_URL`, and an exact `ATLAS_RESTORE_ALLOWED_HOST` match are required before connecting. The inline production service must not be used as evidence of a safe staging restore drill; replace it only through an explicitly approved isolated staging deployment, then verify a fresh backup and restore read-back. No Railway production service was modified or executed.
