@@ -64,10 +64,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   console.log("ACL integration: monitor capability boundary verified");
   const queueRoleCheck = await adminSql.begin(async tx => {
     await tx.unsafe("SET LOCAL ROLE atlas_queue_writer");
-    return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_column_privilege(current_user,'public.agent_jobs','status','UPDATE') AS status_update, has_column_privilege(current_user,'public.agent_jobs','user_id','UPDATE') AS owner_update, has_table_privilege(current_user,'public.audit_events','INSERT') AS audit_insert, has_table_privilege(current_user,'public.watchlists','SELECT') AS monitor_read, has_table_privilege(current_user,'public.sessions','SELECT') AS session_read");
+    return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_column_privilege(current_user,'public.agent_jobs','status','UPDATE') AS status_update, has_column_privilege(current_user,'public.agent_jobs','attempts','UPDATE') AS attempts_update, has_column_privilege(current_user,'public.agent_jobs','lease_expires_at','UPDATE') AS lease_update, has_column_privilege(current_user,'public.agent_jobs','cost_micros','UPDATE') AS usage_update, has_column_privilege(current_user,'public.agent_jobs','user_id','UPDATE') AS owner_update, has_table_privilege(current_user,'public.audit_events','INSERT') AS audit_insert, has_table_privilege(current_user,'public.watchlists','SELECT') AS monitor_read, has_table_privilege(current_user,'public.sessions','SELECT') AS session_read");
   });
   assert.equal(queueRoleCheck[0].queue_read, true);
   assert.equal(queueRoleCheck[0].status_update, true);
+  assert.equal(queueRoleCheck[0].attempts_update, true);
+  assert.equal(queueRoleCheck[0].lease_update, true);
+  assert.equal(queueRoleCheck[0].usage_update, true);
   assert.equal(queueRoleCheck[0].owner_update, false);
   assert.equal(queueRoleCheck[0].audit_insert, true);
   assert.equal(queueRoleCheck[0].monitor_read, false);
