@@ -42,3 +42,11 @@ Do not enable a schedule merely because the secret binding exists. Binding prese
 - The Render staging service logs contain repeated requests to `/internal/staging/backup`, but the staging `backup_runs` table has no new rows from these calls. Its latest successful object remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`; the ten prior failed records include HTTP 404 outcomes. A secret binding's presence is not proof of matching values or successful backup execution.
 - No fresh schema-9 backup, B2 read-back, or schema-9 restore has been verified. Keep the schedule disabled. Before re-enabling it, synchronize the write-only secrets through the platform secret managers, manually verify one complete backup and object integrity, restore into the separate disposable restore database, compare checksums and row counts, and measure RTO.
 - The production release gate remains closed. No production database, service, credential, DNS record or traffic was changed.
+
+
+## Backup trigger containment — 2026-12-19
+
+- Cloudflare telemetry proved the previous `atlas-staging-backup-trigger` deployment was firing every minute and receiving HTTP 401 Unauthorized from the Render backup endpoint. This was a secret mismatch, not a successful backup. The same period had no new `backup_runs` success rows; earlier B2 storage attempts were recorded as HTTP 404.
+- The Worker has now been redeployed from the repository at 2026-12-19 11:06 UTC. Its live settings show `ATLAS_BACKUP_TRIGGER_ENABLED=false`, `workers_dev=false`, and no Cron schedules. The scheduled handler is a no-op unless explicitly enabled. The latest telemetry events from the previous Worker version were 401 failures; no post-deployment backup trigger execution has been observed.
+- The Render and Cloudflare trigger secret values still need to be synchronized by an authorized operator through the respective secret managers. The trigger must remain disabled until the matching secret is set on both sides and the B2 bucket/credentials are verified. Do not paste the secret into chat or source control.
+- The latest successful encrypted backup remains the 2026-12-16 object. The schema-7 restore drill is not a schema-9 restore. A fresh encrypted backup, object read-back, and isolated schema-9 restore are still release blockers.
