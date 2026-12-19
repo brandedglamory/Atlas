@@ -105,9 +105,13 @@ BEGIN
 
   DELETE FROM public.knowledge_nodes
   WHERE id IN (
-    SELECT id FROM public.knowledge_nodes
-    WHERE type <> 'source' AND observed_at < now()-interval '90 days'
-    ORDER BY observed_at LIMIT 500
+    SELECT n.id FROM public.knowledge_nodes n
+    WHERE n.type <> 'source' AND n.observed_at < now()-interval '90 days'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.knowledge_edges e
+        WHERE e.from_id=n.id OR e.to_id=n.id
+      )
+    ORDER BY n.observed_at LIMIT 500
   );
   GET DIAGNOSTICS old_graph_nodes = ROW_COUNT;
 
