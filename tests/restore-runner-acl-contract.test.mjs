@@ -14,7 +14,8 @@ test("restore runner is a SET-only capability limited to disposable staging", ()
   assert.match(sql, /current_database\(\) !~\* '\(restore\|disposable\)'/);
   assert.match(sql, /current_database\(\) !~\* 'staging'/);
   assert.match(sql, /CREATE ROLE atlas_restore_runner NOLOGIN/);
-  assert.match(sql, /ALTER ROLE atlas_restore_runtime LOGIN NOINHERIT/);
+  assert.match(sql, /ALTER ROLE atlas_restore_runtime LOGIN NOINHERIT;/);
+  assert.doesNotMatch(sql, /ALTER ROLE atlas_restore_runtime[^;]*NOSUPERUSER/);
   assert.match(sql, /GRANT atlas_restore_runner TO atlas_restore_runtime WITH INHERIT FALSE, SET TRUE/);
   assert.doesNotMatch(sql, /CREATE ROLE atlas_restore_runtime/);
   assert.doesNotMatch(sql, /PASSWORD\s+'[^']+'/i);
