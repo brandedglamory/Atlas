@@ -123,6 +123,8 @@ DECLARE
   queue_direct_tables integer;
   queue_direct_sequences integer;
   monitor_writer_members integer;
+  monitor_login_members integer;
+  queue_login_members integer;
   queue_writer_members integer;
   monitor_writer_parents integer;
   queue_writer_parents integer;
@@ -148,6 +150,8 @@ BEGIN
   SELECT count(*) INTO queue_direct_tables FROM information_schema.role_table_grants WHERE table_schema='public' AND grantee='atlas_queue_runtime';
   SELECT count(*) INTO queue_direct_sequences FROM information_schema.role_usage_grants WHERE object_schema='public' AND grantee='atlas_queue_runtime';
   SELECT count(*) INTO monitor_writer_members FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_monitor_writer';
+  SELECT count(*) INTO monitor_login_members FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_monitor_runtime';
+  SELECT count(*) INTO queue_login_members FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_queue_runtime';
   SELECT count(*) INTO queue_writer_members FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_queue_writer';
   SELECT count(*) INTO monitor_writer_parents FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid WHERE granted.rolname='atlas_monitor_writer';
   SELECT count(*) INTO queue_writer_parents FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid WHERE granted.rolname='atlas_queue_writer';
@@ -157,7 +161,7 @@ BEGIN
      OR monitor_writer_safe IS DISTINCT FROM true OR queue_writer_safe IS DISTINCT FROM true
      OR monitor_membership_safe IS DISTINCT FROM true OR queue_membership_safe IS DISTINCT FROM true
      OR monitor_direct_tables<>0 OR monitor_direct_sequences<>0 OR queue_direct_tables<>0 OR queue_direct_sequences<>0
-     OR monitor_writer_members<>0 OR queue_writer_members<>0
+     OR monitor_writer_members<>0 OR queue_writer_members<>0 OR monitor_login_members<>1 OR queue_login_members<>1
      OR monitor_writer_parents NOT IN (1,2) OR queue_writer_parents NOT IN (1,2)
      OR unexpected_monitor_members<>0 OR unexpected_queue_members<>0
      OR NOT has_table_privilege('atlas_monitor_writer','public.endpoint_monitors','SELECT')
@@ -167,7 +171,11 @@ BEGIN
      OR has_table_privilege('atlas_monitor_writer','public.agent_jobs','SELECT')
      OR has_table_privilege('atlas_monitor_writer','public.users','SELECT')
      OR NOT has_table_privilege('atlas_queue_writer','public.agent_jobs','SELECT')
-     OR NOT has_table_privilege('atlas_queue_writer','public.agent_jobs','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','status','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','started_at','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','result','UPDATE')
+     OR NOT has_column_privilege('atlas_queue_writer','public.agent_jobs','completed_at','UPDATE')
+     OR has_column_privilege('atlas_queue_writer','public.agent_jobs','user_id','UPDATE')
      OR NOT has_table_privilege('atlas_queue_writer','public.audit_events','INSERT')
      OR has_table_privilege('atlas_queue_writer','public.watchlists','SELECT')
      OR has_table_privilege('atlas_queue_writer','public.sessions','SELECT')
