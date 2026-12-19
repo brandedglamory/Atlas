@@ -22,7 +22,7 @@ GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime, atlas_release_ev
 GRANT CREATE ON SCHEMA public TO atlas_release_evidence_owner;
 GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHERIT FALSE, SET TRUE;
 -- Temporary SET-only membership lets the migration owner assume the function owner while creating its SECURITY DEFINER function.
-GRANT atlas_release_evidence_owner TO atlas_owner WITH INHERIT FALSE, SET TRUE;
+GRANT atlas_release_evidence_owner TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET TRUE;
 GRANT SELECT ON TABLE public.release_gate_definitions TO atlas_release_evidence_owner;
 GRANT SELECT, INSERT ON TABLE public.release_gate_evidence TO atlas_release_evidence_owner;
 
