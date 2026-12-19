@@ -13,6 +13,8 @@ BEGIN
 END
 $$;
 
+REVOKE INHERIT OPTION FOR atlas_restore_runner FROM atlas_owner;
+REVOKE SET OPTION FOR atlas_restore_runner FROM atlas_owner;
 ALTER ROLE atlas_restore_runner NOLOGIN NOINHERIT;
 ALTER ROLE atlas_restore_runtime LOGIN NOINHERIT;
 DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO atlas_restore_runtime', current_database()); END $$;
@@ -79,8 +81,11 @@ DECLARE
   login_row record;
   capability_row record;
   capability_total_members integer;
+  capability_owner_members integer;
+  capability_owner_bad_options integer;
   capability_admin_members integer;
   capability_runtime_members integer;
+  capability_other_members integer;
   direct_login_grants integer;
   unexpected_table_grants integer;
   forbidden_write_grants integer;
@@ -102,6 +107,13 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO capability_total_members FROM pg_auth_members WHERE roleid=capability_row.capability_oid;
+  SELECT count(*) INTO capability_owner_members
+  FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+  WHERE m.roleid=capability_row.capability_oid AND member.rolname='atlas_owner';
+  SELECT count(*) INTO capability_owner_bad_options
+  FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+  WHERE m.roleid=capability_row.capability_oid AND member.rolname='atlas_owner'
+    AND (m.inherit_option OR m.set_option);
   SELECT count(*) INTO capability_admin_members
   FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
   WHERE m.roleid=capability_row.capability_oid AND member.rolname='atlas_owner'
@@ -110,8 +122,10 @@ BEGIN
   FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
   WHERE m.roleid=capability_row.capability_oid AND member.rolname='atlas_restore_runtime'
     AND NOT m.admin_option AND NOT m.inherit_option AND m.set_option;
-  IF capability_total_members<>2 OR capability_admin_members<>1 OR capability_runtime_members<>1 THEN
-    RAISE EXCEPTION 'restore capability must have only migration-owner admin and runtime SET-only memberships';
+  capability_other_members := capability_total_members - capability_owner_members - capability_runtime_members;
+  IF capability_owner_members<1 OR capability_owner_members>2 OR capability_owner_bad_options<>0 OR
+     capability_admin_members<>1 OR capability_runtime_members<>1 OR capability_other_members<>0 THEN
+    RAISE EXCEPTION 'restore capability must have migration-owner admin and runtime SET-only memberships only';
   END IF;
 
   IF (SELECT count(*) FROM pg_auth_members m
