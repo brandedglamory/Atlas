@@ -30,6 +30,6 @@ test("release evidence function enforces identity, manifest type, immutable refe
   assert.match(sql, /make_interval\(secs=>gate\.validity_seconds\)/);
   assert.match(sql, /p_details \?\| ARRAY\['password','secret','token','credential','database_url','api_key','authorization'\]/);
   assert.match(sql, /ON CONFLICT\(manifest_version,gate_id,commit_sha,run_ref\) DO NOTHING/);
-  assert.match(sql, /existing\\.result IS DISTINCT FROM p_result/);
+  assert.match(sql, /existing[.]result IS DISTINCT FROM p_result/);
   assert.match(sql, /conflicting release evidence payload for immutable run reference/);
 });
