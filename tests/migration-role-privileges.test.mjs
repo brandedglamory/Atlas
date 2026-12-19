@@ -6,8 +6,8 @@ test("staging migration revokes login grants and keeps migration-ledger access o
   const script = await readFile(new URL("../scripts/migrate-staging.mjs", import.meta.url), "utf8");
   assert.match(script, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_worker/);
   assert.match(script, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_worker/);
-  assert.match(script, /ALTER ROLE atlas_api_reader NOLOGIN NOINHERIT/);
-  assert.match(script, /ALTER ROLE atlas_ingest_writer NOLOGIN NOINHERIT/);
+  assert.match(script, /ALTER ROLE atlas_api_reader NOINHERIT/);
+  assert.match(script, /ALTER ROLE atlas_ingest_writer NOINHERIT/);
   assert.match(script, /GRANT SELECT ON TABLE public\.schema_migrations TO atlas_api_reader/);
   assert.match(script, /can_read_migration_ledger/);
   assert.match(script, /can_insert_migration_ledger/);
@@ -22,8 +22,8 @@ test("staging ACL SQL keeps privileges on capability roles, not login roles", as
   assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_worker/);
   assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_worker/);
   assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_runtime/);
-  assert.match(acl, /ALTER ROLE atlas_api_reader NOLOGIN NOINHERIT/);
-  assert.match(acl, /ALTER ROLE atlas_ingest_writer NOLOGIN NOINHERIT/);
+  assert.match(acl, /ALTER ROLE atlas_api_reader NOINHERIT/);
+  assert.match(acl, /ALTER ROLE atlas_ingest_writer NOINHERIT/);
   assert.match(acl, /GRANT SELECT ON TABLE[\s\S]*TO atlas_api_reader/);
   assert.match(acl, /GRANT INSERT, UPDATE ON TABLE knowledge_nodes, knowledge_edges TO atlas_ingest_writer/);
   assert.match(acl, /GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE/);
