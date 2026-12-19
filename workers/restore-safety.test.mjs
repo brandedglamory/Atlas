@@ -49,6 +49,8 @@ test("restore command is guarded and never drops or truncates target data", asyn
   assert.match(script, /Restore checksum mismatch/);
   assert.match(script, /createReleaseEvidencePayload/);
   assert.match(script, /publishReleaseEvidence/);
+  assert.match(script, /loginRole: "atlas_restore_runtime"/);
+  assert.match(script, /capabilityRole: "atlas_restore_runner"/);
   assert.ok(script.indexOf("table_restore:verify") < script.indexOf("evidence_publication"));
   assert.doesNotMatch(script, /\b(?:DROP|TRUNCATE)\s+(?:TABLE|SCHEMA)\b/i);
 });
