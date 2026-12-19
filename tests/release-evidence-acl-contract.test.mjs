@@ -21,7 +21,9 @@ test("release evidence writer is a single-purpose SET-only capability", () => {
   assert.match(sql, /writer_total_members<>2/);
   assert.match(sql, /writer_admin_members<>1/);
   assert.match(sql, /writer_runtime_members<>1/);
-  assert.match(sql, /REVOKE ALL ON TABLE public\.release_gate_definitions, public\.release_gate_evidence/);
+  assert.match(sql, /REVOKE ALL ON ALL TABLES IN SCHEMA public/);
+  assert.match(sql, /REVOKE ALL ON ALL SEQUENCES IN SCHEMA public/);
+  assert.match(sql, /unexpected_owner_table_grants <> 0/);
   assert.equal((sql.match(/CREATE OR REPLACE FUNCTION/g) || []).length, 1);
   assert.equal((sql.match(/COMMIT;/g) || []).length, 1);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.atlas_record_release_gate_evidence/);
