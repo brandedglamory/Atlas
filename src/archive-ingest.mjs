@@ -1,6 +1,6 @@
 export async function persistArchiveBatch(sql, userId, items, submitted) {
   return sql.begin(async tx => {
-    await tx.unsafe("SET LOCAL ROLE atlas_ingest_writer");
+    await tx.unsafe("SET LOCAL ROLE atlas_archive_writer");
     await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)", [userId]);
     await tx.unsafe(
       "INSERT INTO knowledge_nodes(id,type,label,properties,source_url,observed_at) VALUES('source:internet-archive','source','Internet Archive',$1::jsonb,'https://archive.org/',now()) ON CONFLICT(id) DO UPDATE SET observed_at=now()",
