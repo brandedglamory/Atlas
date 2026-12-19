@@ -33,3 +33,12 @@ This record supplements (and does not override) the production-readiness gates. 
 ## Safety note
 
 Do not enable a schedule merely because the secret binding exists. Binding presence is not proof that the write-only values match. Do not run staging migration, restore, or backup commands against production.
+
+
+## Live backup/restore gate update — 2026-12-19
+
+- The isolated staging database has advanced to schema version 9. The existing independent restore drill remains on schema version 7; it is not evidence of a successful schema-9 restore.
+- Cloudflare's live configuration showed `atlas-staging-backup-trigger` running on `*/1 * * * *`, contrary to the prior record that its schedule was empty. The schedule has now been removed and read-back returned an empty schedule list. It remains paused until the trigger secret and end-to-end backup path are validated.
+- The Render staging service logs contain repeated requests to `/internal/staging/backup`, but the staging `backup_runs` table has no new rows from these calls. Its latest successful object remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`; the ten prior failed records include HTTP 404 outcomes. A secret binding's presence is not proof of matching values or successful backup execution.
+- No fresh schema-9 backup, B2 read-back, or schema-9 restore has been verified. Keep the schedule disabled. Before re-enabling it, synchronize the write-only secrets through the platform secret managers, manually verify one complete backup and object integrity, restore into the separate disposable restore database, compare checksums and row counts, and measure RTO.
+- The production release gate remains closed. No production database, service, credential, DNS record or traffic was changed.
