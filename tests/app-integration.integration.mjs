@@ -16,6 +16,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
+  await adminSql.unsafe("CREATE ROLE atlas_archive_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
+  await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_archive_writer");
+  await adminSql.unsafe("GRANT SELECT, INSERT, UPDATE ON TABLE public.knowledge_nodes, public.knowledge_edges TO atlas_archive_writer");
+  await adminSql.unsafe("GRANT INSERT ON TABLE public.audit_events TO atlas_archive_writer");
+  await adminSql.unsafe("GRANT USAGE ON SEQUENCE public.knowledge_edges_id_seq, public.audit_events_id_seq TO atlas_archive_writer");
+  await adminSql.unsafe("GRANT atlas_archive_writer TO atlas_api_runtime_test WITH INHERIT FALSE, SET TRUE");
   await adminSql.end();
 
   const mailServer = createServer(async (req, res) => {
@@ -35,6 +41,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     env: {
       ...process.env,
       DATABASE_URL: "postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test",
+      ATLAS_ARCHIVE_DATABASE_URL: "postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test",
       ATLAS_RUN_MIGRATIONS: "false",
       ATLAS_TEST_MODE: "true",
       PORT: "8080",
