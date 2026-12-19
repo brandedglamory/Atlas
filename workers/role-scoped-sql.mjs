@@ -51,16 +51,40 @@ export function createRoleScopedSql({
 
   async function withCapability(tx, callback) {
     const identity = await tx.unsafe(
-      "SELECT session_user AS login_role, current_database() AS database_name"
+      "SELECT session_user AS login_role,current_database() AS database_name,r.rolinherit,r.rolsuper,r.rolcreatedb,r.rolcreaterole,r.rolreplication,r.rolbypassrls,(SELECT count(*) FROM pg_auth_members m WHERE m.member=r.oid) AS login_memberships,(SELECT granted.rolname FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid WHERE m.member=r.oid LIMIT 1) AS granted_role,(SELECT m.inherit_option FROM pg_auth_members m WHERE m.member=r.oid LIMIT 1) AS membership_inherit,(SELECT m.set_option FROM pg_auth_members m WHERE m.member=r.oid LIMIT 1) AS membership_set FROM pg_roles r WHERE r.rolname=session_user"
     );
-    if (identity[0]?.login_role !== login || identity[0]?.database_name !== databaseName) {
-      throw new Error("Worker database identity does not match the configured login and database");
+    if (
+      identity[0]?.login_role !== login ||
+      identity[0]?.database_name !== databaseName ||
+      identity[0]?.rolinherit ||
+      identity[0]?.rolsuper ||
+      identity[0]?.rolcreatedb ||
+      identity[0]?.rolcreaterole ||
+      identity[0]?.rolreplication ||
+      identity[0]?.rolbypassrls ||
+      identity[0]?.login_memberships !== 1 ||
+      identity[0]?.granted_role !== capability ||
+      identity[0]?.membership_inherit !== false ||
+      identity[0]?.membership_set !== true
+    ) {
+      throw new Error("Worker database login identity, flags, or SET-only capability membership is unsafe");
     }
 
     await tx.unsafe('SET LOCAL ROLE "' + capability + '"');
-    const active = await tx.unsafe("SELECT current_user AS capability_role");
-    if (active[0]?.capability_role !== capability) {
-      throw new Error("Worker capability role activation could not be verified");
+    const active = await tx.unsafe(
+      "SELECT current_user AS capability_role,r.rolcanlogin,r.rolsuper,r.rolcreatedb,r.rolcreaterole,r.rolreplication,r.rolbypassrls,(SELECT count(*) FROM pg_auth_members m WHERE m.member=r.oid) AS parent_members FROM pg_roles r WHERE r.rolname=current_user"
+    );
+    if (
+      active[0]?.capability_role !== capability ||
+      active[0]?.rolcanlogin ||
+      active[0]?.rolsuper ||
+      active[0]?.rolcreatedb ||
+      active[0]?.rolcreaterole ||
+      active[0]?.rolreplication ||
+      active[0]?.rolbypassrls ||
+      active[0]?.parent_members !== 0
+    ) {
+      throw new Error("Worker capability role activation or privilege flags could not be verified");
     }
     return callback(tx);
   }
