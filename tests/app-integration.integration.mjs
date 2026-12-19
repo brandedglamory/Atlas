@@ -147,6 +147,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     await restoreAdminSql.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA public TO atlas_restore_runner");
     await restoreAdminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_restore_runner");
     await restoreAdminSql.unsafe("GRANT atlas_restore_runner TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
+    await restoreAdminSql.unsafe("SET ROLE atlas_owner");
+    await restoreAdminSql.unsafe("GRANT atlas_restore_runner TO atlas_owner WITH INHERIT TRUE, SET TRUE");
+    await restoreAdminSql.unsafe("RESET ROLE");
     const restoreAcl = await readFile(new URL("../cloudflare/staging-restore-runner-least-privilege.sql", import.meta.url), "utf8");
     const restoreMigrationOwnerSql = postgres("postgres://atlas_owner:atlas_owner_test_password@127.0.0.1:5432/" + restoreDatabaseName, { max: 1, ssl: false });
     try {
