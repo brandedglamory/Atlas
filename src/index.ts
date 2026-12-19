@@ -67,7 +67,7 @@ async function executeStagingBackup(){
  if(required.some(k=>!Bun.env[k]))throw new Error("Backup configuration incomplete");
  const last=await backupSql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'");
  if(!isBackupDueToday(last[0].last_at,Date.now()))return {status:"skipped",reason:"A successful backup already exists for the current UTC day",lastBackupAt:last[0].last_at};
- const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs","email_verification_tokens","integration_registrations","schema_migrations"];
+ const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs","email_verification_tokens","integration_registrations","release_gate_definitions","release_gate_evidence","schema_migrations"];
  const snapshot=await backupSql.begin(async tx=>{await tx.unsafe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");const data={};for(const table of tables)data[table]=await tx.unsafe("SELECT * FROM "+table);return {format:"ATLAS-DB-JSON-SNAPSHOT",schemaVersion:1,createdAt:new Date().toISOString(),tables:data}});
  const encryptionKey=decodeBackupEncryptionKey(Bun.env.ATLAS_BACKUP_ENCRYPTION_KEY);
  const payload=encryptBackupPayload(gzipSync(Buffer.from(JSON.stringify(snapshot))),encryptionKey);
