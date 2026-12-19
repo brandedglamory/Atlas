@@ -172,8 +172,9 @@ if(backupResult.status==="failed"&&backupResult.error==="Backup bucket credentia
 const appBase=Bun.env.RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL;
 const candidates=[appBase,"http://atlas-command-centre.railway.internal:8080"].filter(Boolean);
 let selfStatus="unavailable",selfDetail="No candidate URL";
+if(candidates.length===0&&atlasEnv==="staging"){selfStatus="not-configured";selfDetail="Staging external runner; no self URL configured"}
 for(const candidate of candidates){try{const base=candidate.startsWith("http://")||candidate.startsWith("https://")?candidate:"http://"+candidate;const t=Date.now(),response=await fetch(new URL("/healthz",base),{signal:AbortSignal.timeout(8000)});selfStatus=response.ok?"healthy":"unhealthy";selfDetail="HTTP "+response.status+" via "+new URL(base).host;await ingestSql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES('atlas_self',$1,$2,$3)",[response.ok,Date.now()-t,selfDetail]);if(response.ok)break}catch(err){selfDetail=String(err)}}
-if(selfStatus!=="healthy"){failed++;console.log("ATLAS self-check: "+selfDetail)}
+if(selfStatus!=="healthy"&&selfStatus!=="not-configured"){failed++;console.log("ATLAS self-check: "+selfDetail)}
 const jarvisBase=Bun.env.RAILWAY_SERVICE_JARVIS_COMMAND_INTERFACE_URL;
 if(jarvisBase){try{const base=jarvisBase.startsWith("http://")||jarvisBase.startsWith("https://")?jarvisBase:"http://"+jarvisBase;const t=Date.now(),response=await fetch(new URL("/healthz",base),{signal:AbortSignal.timeout(8000)});const healthy=response.ok;const detail="HTTP "+response.status+" via "+new URL(base).host;await ingestSql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES('jarvis_self',$1,$2,$3)",[healthy,Date.now()-t,detail]);if(!healthy){failed++;console.log("J.A.R.V.I.S. self-check: "+detail)}}catch(err){failed++;await ingestSql.unsafe("INSERT INTO source_checks(source_key,ok,detail) VALUES('jarvis_self',false,$1)",[String(err)]);console.log("J.A.R.V.I.S. self-check failed: "+String(err))}}
 const retentionResult=await retentionSql.unsafe("SELECT public.atlas_run_retention_batch() AS deleted");
