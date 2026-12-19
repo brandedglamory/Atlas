@@ -46,3 +46,11 @@ test("worker closes every scoped pool and verifies the backup reader identity", 
   assert.match(worker, /rolbypassrls/);
   assert.match(worker, /Promise\.all\(\[ingestSql\.end\(\),monitorSql\.end\(\),queueSql\.end\(\),backupStatusSql\.end\(\),retentionSql\.end\(\),backupSql\?\.end\(\)\]\)/);
 });
+
+test("backup can be explicitly disabled only for staging worker runs", () => {
+  assert.match(worker, /const backupEnabled=Bun\\.env\\.ATLAS_BACKUP_ENABLED!=="false"/);
+  assert.match(worker, /if\\(!backupEnabled&&atlasEnv!=="staging"\\)/);
+  assert.match(worker, /status:"skipped",reason:"Backup disabled by staging configuration"/);
+  assert.match(worker, /if\\(backupEnabled&&Bun\\.env\\.ATLAS_TEST_MODE!=="true"&&backupSql&&backupRequired\\.every/);
+  assert.match(worker, /else if\\(backupEnabled&&Bun\\.env\\.ATLAS_TEST_MODE!=="true"\\)/);
+});
