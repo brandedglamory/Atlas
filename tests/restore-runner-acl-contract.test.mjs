@@ -6,8 +6,8 @@ const sql = await readFile(new URL("../cloudflare/staging-restore-runner-least-p
 
 test("restore ACL script uses valid dollar-quoted PL/pgSQL blocks", () => {
   assert.equal((sql.match(/DO [$]{2}/g) || []).length, 3);
-  assert.equal((sql.match(/END\\s*[$]{2};/g) || []).length, 3);
-  assert.doesNotMatch(sql, /DO [$]\\s+BEGIN/);
+  assert.equal((sql.match(/END[ \t\r\n]*[$]{2};/g) || []).length, 3);
+  assert.doesNotMatch(sql, /DO [$][ \t\r\n]+BEGIN/);
 });
 
 test("restore runner is a SET-only capability limited to disposable staging", () => {
