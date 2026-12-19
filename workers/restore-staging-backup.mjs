@@ -48,7 +48,7 @@ try {
   if (!env.ATLAS_RELEASE_EVIDENCE_DATABASE_URL) throw new Error("Protected release evidence writer is required for an accepted restore drill");
   const evidenceDbUrl = new URL(env.ATLAS_RELEASE_EVIDENCE_DATABASE_URL);
   const targetDbUrl = new URL(env.ATLAS_RESTORE_DATABASE_URL);
-  const evidenceDatabaseName = decodeURIComponent(evidenceDbUrl.pathname.replace(/^\\//, ""));
+  const evidenceDatabaseName = decodeURIComponent(evidenceDbUrl.pathname.replace(/^\//, ""));
   if (evidenceDatabaseName.toLowerCase() === targetInfo.databaseName.toLowerCase() ||
       (evidenceDbUrl.hostname === targetDbUrl.hostname && evidenceDbUrl.pathname === targetDbUrl.pathname)) {
     throw new Error("Release evidence ledger must be separate from the disposable restore target");
