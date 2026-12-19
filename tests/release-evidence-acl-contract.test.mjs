@@ -5,7 +5,6 @@ import { readFile } from "node:fs/promises";
 const sql = await readFile(new URL("../cloudflare/staging-release-evidence-runtime-least-privilege.sql", import.meta.url), "utf8");
 
 test("release evidence writer is a single-purpose SET-only capability", () => {
-  assert.match(sql, /CREATE ROLE atlas_release_evidence_writer NOLOGIN/);
   assert.match(sql, /Provision release evidence writer and owner as NOLOGIN Neon roles/);
   assert.match(sql, /ALTER ROLE atlas_release_evidence_runtime LOGIN NOINHERIT;/);
   assert.doesNotMatch(sql, /ALTER ROLE atlas_release_evidence_runtime[^;]*NOSUPERUSER/);
@@ -19,6 +18,9 @@ test("release evidence writer is a single-purpose SET-only capability", () => {
   assert.match(sql, /CREATE POLICY release_gate_evidence_writer_insert ON public[.]release_gate_evidence/);
   assert.doesNotMatch(sql, /ALTER TABLE public[.]release_gate_(?:definitions|evidence) OWNER TO/);
   assert.match(sql, /GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHERIT FALSE, SET TRUE/);
+  assert.match(sql, /writer_total_members<>2/);
+  assert.match(sql, /writer_admin_members<>1/);
+  assert.match(sql, /writer_runtime_members<>1/);
   assert.match(sql, /REVOKE ALL ON TABLE public\.release_gate_definitions, public\.release_gate_evidence/);
   assert.equal((sql.match(/CREATE OR REPLACE FUNCTION/g) || []).length, 1);
   assert.equal((sql.match(/COMMIT;/g) || []).length, 1);
