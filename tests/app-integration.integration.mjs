@@ -29,6 +29,34 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(archiveRoleCheck[0].login_graph_insert, false);
   assert.equal(archiveRoleCheck[0].writer_graph_insert, true);
   assert.equal(archiveRoleCheck[0].writer_user_read, false);
+  await adminSql.unsafe("CREATE ROLE atlas_monitor_runtime LOGIN PASSWORD 'atlas_monitor_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  await adminSql.unsafe("CREATE ROLE atlas_queue_runtime LOGIN PASSWORD 'atlas_queue_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  for (const role of ["atlas_monitor_runtime", "atlas_queue_runtime"]) {
+    await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO " + role);
+    await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO " + role);
+    await adminSql.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + role);
+    await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO " + role);
+  }
+  const monitorQueueAcl = await readFile(new URL("../cloudflare/staging-monitor-queue-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(monitorQueueAcl);
+  const monitorRoleCheck = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
+    return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.endpoint_monitors','SELECT') AS monitor_read, has_table_privilege(current_user,'public.endpoint_monitor_checks','INSERT') AS check_insert, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_table_privilege(current_user,'public.users','SELECT') AS user_read");
+  });
+  assert.equal(monitorRoleCheck[0].monitor_read, true);
+  assert.equal(monitorRoleCheck[0].check_insert, true);
+  assert.equal(monitorRoleCheck[0].queue_read, false);
+  assert.equal(monitorRoleCheck[0].user_read, false);
+  const queueRoleCheck = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_queue_writer");
+    return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_column_privilege(current_user,'public.agent_jobs','status','UPDATE') AS status_update, has_column_privilege(current_user,'public.agent_jobs','user_id','UPDATE') AS owner_update, has_table_privilege(current_user,'public.audit_events','INSERT') AS audit_insert, has_table_privilege(current_user,'public.watchlists','SELECT') AS monitor_read, has_table_privilege(current_user,'public.sessions','SELECT') AS session_read");
+  });
+  assert.equal(queueRoleCheck[0].queue_read, true);
+  assert.equal(queueRoleCheck[0].status_update, true);
+  assert.equal(queueRoleCheck[0].owner_update, false);
+  assert.equal(queueRoleCheck[0].audit_insert, true);
+  assert.equal(queueRoleCheck[0].monitor_read, false);
+  assert.equal(queueRoleCheck[0].session_read, false);
   await adminSql.unsafe("REVOKE INSERT, UPDATE, DELETE ON TABLE public.knowledge_nodes, public.knowledge_edges FROM atlas_api_runtime_test");
   await adminSql.unsafe("REVOKE USAGE, SELECT ON SEQUENCE public.knowledge_edges_id_seq FROM atlas_api_runtime_test");
   const graphAcl = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS node_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS edge_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS edge_sequence");
