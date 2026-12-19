@@ -34,7 +34,7 @@ test("archive records, source edges and audit event commit as one capability-sco
   const stored = await persistArchiveBatch(db, "user-1", records, 2);
   assert.equal(stored, 2);
   assert.equal(db.committed.length, 8);
-  assert.match(db.committed[0].query, /SET LOCAL ROLE atlas_ingest_writer/);
+  assert.match(db.committed[0].query, /SET LOCAL ROLE atlas_archive_writer/);
   assert.match(db.committed[1].query, /set_config\('atlas.user_id'/);
   assert.match(db.committed[2].query, /source:internet-archive/);
   assert.match(db.committed[3].query, /archive_item/);
@@ -52,6 +52,6 @@ test("an empty accepted batch still records the source and audit atomically", as
   const db = transactionalFake();
   assert.equal(await persistArchiveBatch(db, "user-1", [], 0), 0);
   assert.equal(db.committed.length, 4);
-  assert.match(db.committed[0].query, /SET LOCAL ROLE atlas_ingest_writer/);
+  assert.match(db.committed[0].query, /SET LOCAL ROLE atlas_archive_writer/);
   assert.match(db.committed[3].query, /INSERT INTO audit_events/);
 });
