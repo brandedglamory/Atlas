@@ -8,6 +8,7 @@ const roleAcl = await readFile(new URL("../cloudflare/staging-archive-runtime-le
 
 test("archive ingest delegates persistence to a separate database capability", () => {
   assert.match(app, /ATLAS_ARCHIVE_DATABASE_URL/);
+  assert.match(app, /capabilities:\{archiveIngest:archiveSql\?"configured":"unavailable"\}/);
   assert.match(app, /persistArchiveBatch\(archiveSql,me\.id,items,b\.items\.length\)/);
   assert.match(app, /if\(!archiveSql\)return Response\.json\(\{error:"Archive ingestion capability is not configured"\},\{status:503,headers\}\)/);
   assert.match(app, /session_user AS login,current_user AS active_role,current_database\(\) AS database/);

@@ -101,6 +101,11 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   try {
     await waitForApp();
 
+    const healthResponse = await fetch(base + "/api/system/health");
+    assert.equal(healthResponse.status, 200);
+    const health = await healthResponse.json();
+    assert.equal(health.capabilities.archiveIngest, "configured");
+
     const homepageResponse = await fetch(base + "/");
     assert.equal(homepageResponse.status, 200);
     const homepageHtml = await homepageResponse.text();
