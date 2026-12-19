@@ -7,6 +7,7 @@ import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
 
 const base = "http://127.0.0.1:8080";
+const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(10000) });
 const emails = [];
 
 test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits and archive-ingest", { timeout: 90000 }, async t => {
@@ -148,7 +149,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     while (Date.now() < until) {
       if (app.exitCode !== null) throw new Error("ATLAS exited before startup:\n" + appLogs);
       try {
-        const response = await fetch(base + "/api/system/health");
+        const response = await fetchWithTimeout(base + "/api/system/health");
         if (response.ok) return;
       } catch {}
       await new Promise(resolve => setTimeout(resolve, 250));
@@ -157,7 +158,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   }
 
   async function post(path, body, headers = { "content-type": "application/json", origin: base }) {
-    return fetch(base + path, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+    return fetchWithTimeout(base + path, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
   }
   function tokenFromLatestEmail(index) {
     const text = emails[index]?.text || "";
@@ -174,12 +175,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   try {
     await waitForApp();
 
-    const healthResponse = await fetch(base + "/api/system/health");
+    const healthResponse = await fetchWithTimeout(base + "/api/system/health");
     assert.equal(healthResponse.status, 200);
     const health = await healthResponse.json();
     assert.equal(health.capabilities.archiveIngest, "configured");
 
-    const homepageResponse = await fetch(base + "/");
+    const homepageResponse = await fetchWithTimeout(base + "/");
     assert.equal(homepageResponse.status, 200);
     const homepageHtml = await homepageResponse.text();
     assert.match(homepageHtml, /USGS CONNECTED/);
@@ -188,7 +189,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.match(homepageHtml, /NEWS SOURCE · /);
     assert.match(homepageHtml, /GDELT Project \/ Google News RSS fallback/);
 
-    const openApiResponse = await fetch(base + "/api/openapi.json");
+    const openApiResponse = await fetchWithTimeout(base + "/api/openapi.json");
     assert.equal(openApiResponse.status, 200);
     const openApi = await openApiResponse.json();
     assert.equal(openApi.servers[0].url, "/",
@@ -205,7 +206,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(emails.length, 1);
 
     const token = tokenFromLatestEmail(0);
-    const page = await fetch(base + "/verify?token=" + encodeURIComponent(token));
+    const page = await fetchWithTimeout(base + "/verify?token=" + encodeURIComponent(token));
     assert.equal(page.status, 200);
     assert.equal(page.headers.get("referrer-policy"), "no-referrer");
     assert.match(await page.text(), /Verify your email/);
@@ -219,10 +220,10 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const verified = await post("/api/auth/verify", { token });
     assert.equal(verified.status, 200);
     const ownerCookie = cookieFrom(verified);
-    const unauthenticatedIntegrations = await fetch(base + "/api/integrations");
+    const unauthenticatedIntegrations = await fetchWithTimeout(base + "/api/integrations");
     assert.equal(unauthenticatedIntegrations.status, 401);
 
-    const integrationsResponse = await fetch(base + "/api/integrations", {
+    const integrationsResponse = await fetchWithTimeout(base + "/api/integrations", {
       headers: { cookie: ownerCookie }
     });
     assert.equal(integrationsResponse.status, 200);
@@ -238,13 +239,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     ));
     assert.match(integrations.validationNote, /not ATLAS verification evidence/);
 
-    const me = await fetch(base + "/api/auth/me", { headers: { cookie: ownerCookie } });
+    const me = await fetchWithTimeout(base + "/api/auth/me", { headers: { cookie: ownerCookie } });
     assert.equal(me.status, 200);
     const ownerProfile = await me.json();
     assert.equal(ownerProfile.role, "admin");
     const ownerUserId = ownerProfile.id;
     
-    const readinessResponse = await fetch(base + "/api/admin/launch-readiness", {
+    const readinessResponse = await fetchWithTimeout(base + "/api/admin/launch-readiness", {
       headers: { cookie: ownerCookie }
     });
     assert.equal(readinessResponse.status, 200, "Launch-readiness failed: " + await readinessResponse.clone().text() + "\nATLAS test-mode server logs:\n" + appLogs);
@@ -292,14 +293,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
     assert.equal(invalidRegistration.status, 400);
 
-    const quarantinedRegistration = await fetch(base + "/api/integrations/registrations", {
+    const quarantinedRegistration = await fetchWithTimeout(base + "/api/integrations/registrations", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: JSON.stringify({ ...registrationPayload, service_id: "autonomous-ai" })
     });
     assert.equal(quarantinedRegistration.status, 400);
 
-    const submittedRegistration = await fetch(base + "/api/integrations/registrations", {
+    const submittedRegistration = await fetchWithTimeout(base + "/api/integrations/registrations", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: JSON.stringify(registrationPayload)
@@ -310,7 +311,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(submitted.stagingEligible, false);
     const registrationId = submitted.id;
 
-    const duplicateRegistration = await fetch(base + "/api/integrations/registrations", {
+    const duplicateRegistration = await fetchWithTimeout(base + "/api/integrations/registrations", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: JSON.stringify(registrationPayload)
@@ -322,7 +323,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     });
     assert.equal(selfApproval.status, 403);
 
-    const ownRegistrations = await fetch(base + "/api/integrations/registrations", {
+    const ownRegistrations = await fetchWithTimeout(base + "/api/integrations/registrations", {
       headers: { cookie: ownerCookie }
     });
     assert.equal(ownRegistrations.status, 200);
@@ -347,12 +348,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const viewerVerified = await post("/api/auth/verify", { token: viewerToken });
     assert.equal(viewerVerified.status, 200);
     const viewerCookie = cookieFrom(viewerVerified);
-    const viewerMe = await fetch(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
+    const viewerMe = await fetchWithTimeout(base + "/api/auth/me", { headers: { cookie: viewerCookie } });
     const viewerProfile = await viewerMe.json();
     assert.equal(viewerProfile.role, "viewer");
     const viewerUserId = viewerProfile.id;
     
-    const viewerRegistrations = await fetch(base + "/api/integrations/registrations", {
+    const viewerRegistrations = await fetchWithTimeout(base + "/api/integrations/registrations", {
       headers: { cookie: viewerCookie }
     });
     assert.equal(viewerRegistrations.status, 200);
@@ -363,34 +364,34 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     });
     assert.equal(viewerApproval.status, 403);
 
-    const viewerAuditBeforePromotion = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    const viewerAuditBeforePromotion = await fetchWithTimeout(base + "/api/audit", { headers: { cookie: viewerCookie } });
     assert.equal(viewerAuditBeforePromotion.status, 403);
 
     const noSession = await post("/api/knowledge/archive-ingest", { items: [] });
     assert.equal(noSession.status, 401);
 
-    const viewerIngest = await fetch(base + "/api/knowledge/archive-ingest", {
+    const viewerIngest = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: viewerCookie, origin: base },
       body: JSON.stringify({ items: [{ identifier: "viewer-forbidden" }] })
     });
     assert.equal(viewerIngest.status, 403);
 
-    const crossOriginWrite = await fetch(base + "/api/knowledge/archive-ingest", {
+    const crossOriginWrite = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: "https://attacker.example" },
       body: JSON.stringify({ items: [{ identifier: "cross-origin-forbidden" }] })
     });
     assert.equal(crossOriginWrite.status, 403);
 
-    const promoteReviewer = await fetch(base + "/api/admin/users/" + viewerUserId + "/role", {
+    const promoteReviewer = await fetchWithTimeout(base + "/api/admin/users/" + viewerUserId + "/role", {
       method: "PATCH",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: JSON.stringify({ role: "admin" })
     });
     assert.equal(promoteReviewer.status, 200);
 
-    const adminRegistrations = await fetch(base + "/api/integrations/registrations", {
+    const adminRegistrations = await fetchWithTimeout(base + "/api/integrations/registrations", {
       headers: { cookie: viewerCookie }
     });
     assert.equal(adminRegistrations.status, 200);
@@ -411,7 +412,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(rejectedRegistration.status, 200, await rejectedRegistration.clone().text());
     assert.equal((await rejectedRegistration.json()).status, "rejected");
 
-    const registrationAudit = await fetch(base + "/api/audit", { headers: { cookie: viewerCookie } });
+    const registrationAudit = await fetchWithTimeout(base + "/api/audit", { headers: { cookie: viewerCookie } });
     assert.equal(registrationAudit.status, 200);
     const auditEvents = (await registrationAudit.json()).items.filter(event => event.entity_id === registrationId);
     assert.deepEqual(auditEvents.map(event => event.action).sort(), [
@@ -500,36 +501,36 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       await rlsSql.end();
     }
 
-    const ownerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
+    const ownerWatchlists = await fetchWithTimeout(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerWatchlists.json()).items.length, 1);
-    const viewerWatchlists = await fetch(base + "/api/watchlists", { headers: { cookie: viewerCookie } });
+    const viewerWatchlists = await fetchWithTimeout(base + "/api/watchlists", { headers: { cookie: viewerCookie } });
     assert.deepEqual((await viewerWatchlists.json()).items, []);
-    const viewerAlerts = await fetch(base + "/api/watchlists/" + ownerWatchlistId + "/alerts", { headers: { cookie: viewerCookie } });
+    const viewerAlerts = await fetchWithTimeout(base + "/api/watchlists/" + ownerWatchlistId + "/alerts", { headers: { cookie: viewerCookie } });
     assert.equal(viewerAlerts.status, 404);
-    const viewerDelete = await fetch(base + "/api/watchlists/" + ownerWatchlistId, {
+    const viewerDelete = await fetchWithTimeout(base + "/api/watchlists/" + ownerWatchlistId, {
       method: "DELETE", headers: { cookie: viewerCookie, origin: base }
     });
     assert.equal(viewerDelete.status, 404);
-    const ownerWatchlistsAfterDeniedAccess = await fetch(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
+    const ownerWatchlistsAfterDeniedAccess = await fetchWithTimeout(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerWatchlistsAfterDeniedAccess.json()).items.length, 1);
 
     const ownerJob = await post("/api/agent-jobs", {
       agent: "analysis", prompt: "User-isolation integration test"
     }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
     assert.equal(ownerJob.status, 200);
-    const ownerJobs = await fetch(base + "/api/agent-jobs", { headers: { cookie: ownerCookie } });
+    const ownerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerJobs.json()).items.length, 1);
-    const viewerJobs = await fetch(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
+    const viewerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
     assert.deepEqual((await viewerJobs.json()).items, []);
 
-    const invalidJson = await fetch(base + "/api/knowledge/archive-ingest", {
+    const invalidJson = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
       body: "{"
     });
     assert.equal(invalidJson.status, 400);
 
-    const ingested = await fetch(base + "/api/knowledge/archive-ingest", {
+    const ingested = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie },
       body: JSON.stringify({ items: [{ identifier: "ci-archive-item", title: "CI Archive Item", creator: "ATLAS CI" }] })
@@ -537,7 +538,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(ingested.status, 200);
     assert.equal((await ingested.json()).stored, 1);
 
-    const archive = await fetch(base + "/api/knowledge/archive", { headers: { cookie: ownerCookie } });
+    const archive = await fetchWithTimeout(base + "/api/knowledge/archive", { headers: { cookie: ownerCookie } });
     assert.equal(archive.status, 200);
     assert.equal((await archive.json()).total, 1);
 
@@ -545,7 +546,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(unsupported.status, 415);
 
     const oversizedBody = JSON.stringify({ items: [{ identifier: "too-large", description: "x".repeat(1024 * 1024) }] });
-    const oversized = await fetch(base + "/api/knowledge/archive-ingest", {
+    const oversized = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ownerCookie },
       body: oversizedBody
@@ -553,6 +554,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(oversized.status, 413);
   } finally {
     app.kill("SIGTERM");
+    mailServer.closeAllConnections?.();
     await new Promise(resolve => mailServer.close(resolve));
   }
 });
