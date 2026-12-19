@@ -77,3 +77,8 @@ Remaining staging activation and release gates:
 - No production role creation, grants, revokes, migrations, credentials, service deployment, DNS or traffic changes.
 - No broad RLS bypass, owner connection, superuser connection, or reuse of `atlas_api_runtime` for scheduled cross-tenant work.
 - No fabricated health/source status or synthetic production evidence.
+
+
+## No-card scheduled runtime option — 2026-12-19
+
+The Render Cron API rejected the `free` plan; the available Cron plans are paid, so no paid service was created. The repository now contains `.github/workflows/atlas-staging-monitor-worker.yml`, a free GitHub Actions scheduled runner gated by the `test` environment variable `ATLAS_STAGING_MONITOR_WORKER_ENABLED=true`. It requires five independent role-scoped staging URL secrets (`ATLAS_INGEST_DATABASE_URL`, `ATLAS_MONITOR_DATABASE_URL`, `ATLAS_QUEUE_DATABASE_URL`, `ATLAS_BACKUP_STATUS_DATABASE_URL`, `ATLAS_RETENTION_DATABASE_URL`). It runs only against `atlas_staging` and sets `ATLAS_BACKUP_ENABLED=false` until the separate B2 backup/restore path is repaired. Do not enable it until all five URLs are stored in the GitHub environment; never substitute the owner `DATABASE_URL`.
