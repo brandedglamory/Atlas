@@ -86,8 +86,8 @@ test("failure diagnostics redact credentials and external URLs", async () => {
   let stored;
   const sql=mockSql(async (query,args)=>{if(query.startsWith("SELECT id,attempts"))return [{id:"job-1",attempts:3,max_attempts:3}];stored=JSON.parse(args[4]);return [{id:"job-1",status:"dead_letter"}];});
   await failAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",error:"Bearer abc123 api_key=secret postgres://user:pass@db.example/app https://provider.example/path"});
-  assert.doesNotMatch(stored.message,/abc123|secret|user:pass|provider\\.example/);
-  assert.match(stored.message,/\\[redacted\\]/);
+  assert.doesNotMatch(stored.message,/abc123|secret|user:pass|provider\.example/);
+  assert.match(stored.message,/\[redacted\]/);
 });
 
 test("failed jobs retry until max attempts, then dead-letter", async () => {
