@@ -70,13 +70,22 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(await releaseEvidenceSql.verify(), true);
   const evidenceVerifiedAt = new Date();
   const evidenceExpiresAt = new Date(evidenceVerifiedAt.getTime() + 24 * 60 * 60 * 1000);
-  const publishedEvidence = await releaseEvidenceSql.unsafe(
-    "SELECT public.atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id",
-    [RELEASE_GATE_MANIFEST_VERSION, "tests.unit", "passed", "a".repeat(40),
-      "https://github.com/brandedglamory/Atlas/actions/runs/777?attempt=1", "unit_test",
-      "b".repeat(64), evidenceVerifiedAt, evidenceExpiresAt, JSON.stringify({ source: "integration-test" })]
-  );
+  const evidenceArguments = [
+    RELEASE_GATE_MANIFEST_VERSION, "tests.unit", "passed", "a".repeat(40),
+    "https://github.com/brandedglamory/Atlas/actions/runs/777?attempt=1", "unit_test",
+    "b".repeat(64), evidenceVerifiedAt, evidenceExpiresAt, JSON.stringify({ source: "integration-test" })
+  ];
+  const evidenceWriterQuery = "SELECT public.atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id";
+  const publishedEvidence = await releaseEvidenceSql.unsafe(evidenceWriterQuery, evidenceArguments);
   assert.ok(publishedEvidence[0].id);
+  const duplicateEvidence = await releaseEvidenceSql.unsafe(evidenceWriterQuery, evidenceArguments);
+  assert.equal(duplicateEvidence[0].id, publishedEvidence[0].id, "identical retries must return the original append-only evidence row");
+  const conflictingEvidenceArguments = [...evidenceArguments];
+  conflictingEvidenceArguments[2] = "failed";
+  await assert.rejects(
+    () => releaseEvidenceSql.unsafe(evidenceWriterQuery, conflictingEvidenceArguments),
+    /conflicting release evidence payload for immutable run reference/
+  );
   const publishedEvidenceCount = await adminSql.unsafe(
     "SELECT count(*)::int AS count FROM public.release_gate_evidence WHERE commit_sha=$1",
     ["a".repeat(40)]
