@@ -504,3 +504,10 @@ The intended design is a no-login `atlas_monitor_writer` capability role and a `
 - The plan requires explicit user approval before applying: https://dashboard.render.com/blueprint/exs-dci8t3ss728c738319eg/sync/exe-dci8t7avcj2c73cdba50
 - Production Railway remains on commit 816dff7cd85efda0512216edbd578bc24e07d0d7; no production deployment or traffic change has been made.
 - The backup-trigger schedule remains paused after a scheduled HTTP 401; the Render/Cloudflare secret parity issue remains unresolved. The monitor-worker image is build-validated only and blocked by issue #236 until its dedicated least-privilege role and RLS scope are implemented.
+
+
+## Evidence-backed release gate (2026-12-19)
+
+The launch-readiness endpoint now evaluates the versioned `release_gate_definitions` and append-only `release_gate_evidence` ledger. It requires current-commit evidence with a valid digest, immutable run reference and unexpired validity window. The legacy `ATLAS_RESTORE_TESTED` and `ATLAS_LEGAL_REVIEWED` environment flags have been removed; setting an environment variable cannot mark a gate passed.
+
+Migration 10 and the protected release-evidence writer are source-reviewed but not applied to Neon staging. Staging remains at schema version 7, the `atlas_release_evidence_runtime` login is not provisioned, and `ATLAS_RELEASE_EVIDENCE_DATABASE_URL` is not configured in CI. The readiness endpoint therefore remains blocked until the isolated staging migration, writer role, CI evidence publication and operational evidence are verified. No production configuration or data has been changed.
