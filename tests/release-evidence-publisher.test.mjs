@@ -20,6 +20,7 @@ test("release evidence payload is bound to immutable commit and workflow attempt
     serverUrl: "https://github.com",
     workflow: "ATLAS validation checks",
     gateResults,
+    context: { buildManifestDigest: "c".repeat(64) },
     verifiedAt: new Date("2026-12-19T10:00:00.000Z")
   });
   assert.equal(result.artifact.commitSha, commitSha);
@@ -27,6 +28,7 @@ test("release evidence payload is bound to immutable commit and workflow attempt
   assert.equal(result.artifact.gates.length, 2);
   assert.match(result.evidenceDigest, /^[a-f0-9]{64}$/);
   assert.ok(result.serialized.includes("tests.integration"));
+  assert.ok(result.serialized.includes("buildManifestDigest"));
 });
 
 test("release evidence payload rejects unknown, duplicate and malformed gate results", () => {
@@ -45,6 +47,13 @@ test("release evidence payload rejects unknown, duplicate and malformed gate res
   assert.throws(() => createReleaseEvidencePayload({
     commitSha, runId: "1", gateResults: [{ gateId: "tests.unit", result: "unknown" }]
   }), /passed or failed/);
+});
+
+test("release evidence context rejects secret-bearing keys", () => {
+  assert.throws(() => createReleaseEvidencePayload({
+    commitSha, runId: "1", gateResults: [{ gateId: "tests.unit", result: "passed" }],
+    context: { databaseUrl: "must-not-be-stored" }
+  }), /operational secrets/);
 });
 
 test("publisher writes one immutable ledger row per gate and closes its connection", async () => {
