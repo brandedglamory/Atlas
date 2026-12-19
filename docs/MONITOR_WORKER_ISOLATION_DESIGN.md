@@ -56,3 +56,33 @@ All runtime logins must be LOGIN, NOINHERIT, non-superuser, non-CREATEROLE, non-
 - The staging API service has no `ATLAS_MONITOR_DATABASE_URL` key.
 - The API runtime's graph sequence privilege was revoked and independently verified absent in staging.
 - This document is a design checkpoint only; no new database privilege or runtime deployment is implied.
+
+
+## Verified source-level inventory of the current worker
+
+The current `workers/atlas-monitor-worker.ts` was read from the main branch. It creates one pool from `DATABASE_URL` with up to three connections and uses that pool for all of the following:
+
+- Public-provider telemetry and global graph writes: `source_checks`, `knowledge_nodes`, `knowledge_edges`.
+- Cross-tenant scheduled queue transitions: select queued jobs, mark stale running jobs failed, update job results, and write per-owner audit events in `agent_jobs` and `audit_events`.
+- Cross-tenant monitor/watchlist scheduling: list all `endpoint_monitors` and `watchlists`, write `endpoint_monitor_checks` and `watchlist_alerts`.
+- Backup-run status writes: `backup_runs` (the actual snapshot reads use the separate `BACKUP_DATABASE_URL` connection).
+- Retention deletes: `knowledge_edges`, `knowledge_nodes`, `agent_jobs`, `email_verification_tokens`, `auth_rate_limits`, `sessions`, `endpoint_monitor_checks`, `watchlist_alerts`, and `source_checks`.
+
+The worker currently does not call `SET ROLE` on its primary connection. It therefore executes using the direct grants of the login in `DATABASE_URL`. The scheduler's unscoped reads are cross-tenant by design, but ordinary tenant policies in migration 0007 do not grant a dedicated scheduler identity. Reusing the API login or relying on a user-controlled `atlas.user_role='admin'` setting would be an unsafe shortcut.
+
+The current monitor worker's source URL is validated and DNS-pinned before endpoint requests. That protection does not solve the database authorization problem. Database least privilege and outbound-request SSRF protection are separate controls and both must remain in place.
+
+## Retention split is mandatory
+
+Do not give the monitor capability broad delete access to all operational tables just to preserve the current worker's cleanup block. Move cleanup into a separate maintenance capability with table-by-table grants and tests. In particular, deletion from `sessions`, `email_verification_tokens`, and `auth_rate_limits` affects authentication and must not be granted to the monitor scheduler. Global graph retention belongs with the ingestion/knowledge maintenance domain; tenant monitor-check and alert retention belongs with their owning monitor domain; agent-job retention belongs with queue maintenance. Each deletion must have a bounded batch and a supporting index.
+
+## Additional code-level release gates
+
+- The current queue claim is an UPDATE from a `FOR UPDATE SKIP LOCKED` CTE. Preserve atomic claiming and add a concurrent-worker test proving no job is claimed twice.
+- The worker writes per-user audit rows when expiring/completing jobs. Queue capability must be able to append only the corresponding owner-attributed audit records; it must not gain general tenant audit mutation.
+- Monitor result writes must be tied to the same parent monitor and tenant. Alert writes must be tied to the same parent watchlist and tenant.
+- The current worker has separate provider fetch logic inside watchlist and agent-job execution. Consolidate it with the validated provider result and bounded response parsing before enabling the isolated worker.
+- The current RSS watchlist path calls `response.text()` without the bounded-reader helper used by the validated feed path. Add a strict response-size limit and XML parser/field validation as part of the refactor.
+- Backup run writes and backup snapshot reads are different privilege domains; do not accidentally place either in the monitor or queue capability.
+- Worker-level self-health probes currently write to `source_checks`; classify these explicitly as telemetry rather than granting general graph/ingestion permissions to the monitor role.
+
