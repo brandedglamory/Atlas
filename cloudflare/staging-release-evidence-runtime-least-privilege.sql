@@ -21,7 +21,6 @@ GRANT CREATE ON SCHEMA public TO atlas_release_evidence_owner;
 GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHERIT FALSE, SET TRUE;
 -- Temporary SET-only membership lets the migration owner assume the function owner while creating its SECURITY DEFINER function.
 GRANT atlas_release_evidence_owner TO atlas_owner WITH INHERIT FALSE, SET TRUE;
-REVOKE ADMIN OPTION FOR atlas_release_evidence_owner FROM atlas_owner;
 REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public
   FROM atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner;
@@ -153,8 +152,10 @@ DECLARE
   direct_sequence_privileges integer;
   owner_ok boolean;
   owner_parent_members integer;
-  owner_members integer;
   owner_total_members integer;
+  owner_admin_members integer;
+  owner_set_members integer;
+  owner_other_members integer;
   owner_can_read_definitions boolean;
   owner_can_read_evidence boolean;
   owner_can_insert_evidence boolean;
@@ -189,19 +190,21 @@ BEGIN
   FROM pg_auth_members m
   JOIN pg_roles member ON member.oid=m.member
   WHERE member.rolname='atlas_release_evidence_owner';
-  SELECT count(*) INTO owner_members
-  FROM pg_auth_members m
-  JOIN pg_roles granted ON granted.oid=m.roleid
-  JOIN pg_roles member ON member.oid=m.member
-  WHERE granted.rolname='atlas_release_evidence_owner'
-    AND member.rolname='atlas_owner'
-    AND NOT m.inherit_option AND m.set_option AND NOT m.admin_option;
   SELECT count(*) INTO owner_total_members
-  FROM pg_auth_members m
-  JOIN pg_roles granted ON granted.oid=m.roleid
+  FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid
   WHERE granted.rolname='atlas_release_evidence_owner';
-  IF owner_ok IS DISTINCT FROM true OR owner_parent_members<>0 OR owner_members<>1 OR owner_total_members<>1 THEN
-    RAISE EXCEPTION 'release evidence owner must be non-login and SET-assumable only by the migration owner';
+  SELECT count(*) INTO owner_admin_members
+  FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid JOIN pg_roles member ON member.oid=m.member
+  WHERE granted.rolname='atlas_release_evidence_owner' AND member.rolname='atlas_owner'
+    AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option;
+  SELECT count(*) INTO owner_set_members
+  FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid JOIN pg_roles member ON member.oid=m.member
+  WHERE granted.rolname='atlas_release_evidence_owner' AND member.rolname='atlas_owner'
+    AND NOT m.admin_option AND NOT m.inherit_option AND m.set_option;
+  owner_other_members := owner_total_members - owner_admin_members - owner_set_members;
+  IF owner_ok IS DISTINCT FROM true OR owner_parent_members<>0 OR owner_total_members<>2 OR
+     owner_admin_members<>1 OR owner_set_members<>1 OR owner_other_members<>0 THEN
+    RAISE EXCEPTION 'release evidence owner must be isolated with migration-owner admin and SET-only memberships';
   END IF;
 
   SELECT
