@@ -78,7 +78,7 @@ const expiredJobs=await queueSql.begin(async tx=>{
  for(const job of jobs){await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)",[job.user_id]);await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.expired','agent_job',$2,$3::jsonb)",[job.user_id,job.id,JSON.stringify({agent:job.agent,reason:"worker_lease_expired"})]);}
  return jobs;
 })
-const queuedJobs=await queueSql.unsafe("WITH picked AS (SELECT id FROM agent_jobs WHERE status='queued' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 5) UPDATE agent_jobs j SET status='running',started_at=now() FROM picked WHERE j.id=picked.id RETURNING j.id,j.user_id,j.agent,j.prompt");
+const queuedJobs=await queueSql.unsafe("WITH picked AS (SELECT id FROM agent_jobs WHERE status='queued' ORDER BY created_at LIMIT 5 FOR UPDATE SKIP LOCKED) UPDATE agent_jobs j SET status='running',started_at=now() FROM picked WHERE j.id=picked.id RETURNING j.id,j.user_id,j.agent,j.prompt");
 let agentJobsCompleted=0,agentJobsFailed=expiredJobs.length;
 if(queuedJobs.length){
  const quakeData=kgQuakes,naturalData=kgEonet;
@@ -103,8 +103,8 @@ if(queuedJobs.length){
   if(updated[0]){await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)",[updated[0].user_id]);await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.failed','agent_job',$2,$3::jsonb)",[updated[0].user_id,updated[0].id,JSON.stringify({agent:updated[0].agent,reason:"worker_job_failed"})]);}
  });}}
 }
-const monitors=await monitorSql.unsafe("WITH due AS (SELECT id FROM endpoint_monitors WHERE next_check_at IS NULL OR next_check_at<=now() ORDER BY COALESCE(next_check_at,created_at),created_at FOR UPDATE SKIP LOCKED LIMIT 50) UPDATE endpoint_monitors m SET next_check_at=now()+interval '5 minutes' FROM due WHERE m.id=due.id RETURNING m.id,m.url");
-const watchlists=await monitorSql.unsafe("WITH due AS (SELECT id FROM watchlists WHERE next_check_at IS NULL OR next_check_at<=now() ORDER BY COALESCE(next_check_at,created_at),created_at FOR UPDATE SKIP LOCKED LIMIT 20) UPDATE watchlists w SET next_check_at=now()+interval '5 minutes' FROM due WHERE w.id=due.id RETURNING w.id,w.query,w.kind");
+const monitors=await monitorSql.unsafe("WITH due AS (SELECT id FROM endpoint_monitors WHERE next_check_at IS NULL OR next_check_at<=now() ORDER BY COALESCE(next_check_at,created_at),created_at LIMIT 50 FOR UPDATE SKIP LOCKED) UPDATE endpoint_monitors m SET next_check_at=now()+interval '5 minutes' FROM due WHERE m.id=due.id RETURNING m.id,m.url");
+const watchlists=await monitorSql.unsafe("WITH due AS (SELECT id FROM watchlists WHERE next_check_at IS NULL OR next_check_at<=now() ORDER BY COALESCE(next_check_at,created_at),created_at LIMIT 20 FOR UPDATE SKIP LOCKED) UPDATE watchlists w SET next_check_at=now()+interval '5 minutes' FROM due WHERE w.id=due.id RETURNING w.id,w.query,w.kind");
 let alertCount=0,watchlistFailures=0;let quakeFeed=null;
 for(const w of watchlists){try{let records=[];
  if(w.kind==="earthquake"){if(!kgQuakes)throw Error("USGS feed unavailable: "+usgsCheck.error);if(!quakeFeed)quakeFeed=kgQuakes;const q=String(w.query||"").toLowerCase();records=(quakeFeed.features||[]).filter(f=>String(f.properties.title||"").toLowerCase().includes(q)||String(f.properties.place||"").toLowerCase().includes(q)).map(f=>({ref:f.id,title:f.properties.title,url:f.properties.url,summary:f.properties.place,published:new Date(f.properties.time).toISOString()})).slice(0,30)}
