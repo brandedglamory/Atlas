@@ -14,11 +14,11 @@ const testMode=Bun.env.ATLAS_TEST_MODE==="true";
 if(!["staging","production"].includes(atlasEnv)||!expectedDatabase){console.error("ATLAS_ENV and ATLAS_DATABASE_NAME must be explicitly configured.");process.exit(1)}
 if(testMode&&atlasEnv==="production"){console.error("ATLAS_TEST_MODE is forbidden in production.");process.exit(1)}
 if((atlasEnv==="staging"&&expectedDatabase!=="atlas_staging")||(atlasEnv==="production"&&expectedDatabase==="atlas_staging")){console.error("ATLAS_ENV does not match the configured database name.");process.exit(1)}
-const ingestSql=createRoleScopedSql({url:Bun.env.ATLAS_INGEST_DATABASE_URL,loginRole:"atlas_ingest_runtime",capabilityRole:"atlas_ingest_writer",expectedDatabase,applicationName:"ATLAS monitor ingestion"});
-const monitorSql=createRoleScopedSql({url:Bun.env.ATLAS_MONITOR_DATABASE_URL,loginRole:"atlas_monitor_runtime",capabilityRole:"atlas_monitor_writer",expectedDatabase,applicationName:"ATLAS monitor scheduler"});
-const queueSql=createRoleScopedSql({url:Bun.env.ATLAS_QUEUE_DATABASE_URL,loginRole:"atlas_queue_runtime",capabilityRole:"atlas_queue_writer",expectedDatabase,applicationName:"ATLAS agent queue"});
-const backupStatusSql=createRoleScopedSql({url:Bun.env.ATLAS_BACKUP_STATUS_DATABASE_URL,loginRole:"atlas_backup_status_runtime",capabilityRole:"atlas_backup_status_writer",expectedDatabase,applicationName:"ATLAS backup status"});
-const retentionSql=createRoleScopedSql({url:Bun.env.ATLAS_RETENTION_DATABASE_URL,loginRole:"atlas_retention_runtime",capabilityRole:"atlas_retention_writer",expectedDatabase,applicationName:"ATLAS retention maintenance"});
+const ingestSql=createRoleScopedSql({url:Bun.env.ATLAS_INGEST_DATABASE_URL,loginRole:"atlas_ingest_runtime",capabilityRole:"atlas_ingest_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS monitor ingestion"});
+const monitorSql=createRoleScopedSql({url:Bun.env.ATLAS_MONITOR_DATABASE_URL,loginRole:"atlas_monitor_runtime",capabilityRole:"atlas_monitor_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS monitor scheduler"});
+const queueSql=createRoleScopedSql({url:Bun.env.ATLAS_QUEUE_DATABASE_URL,loginRole:"atlas_queue_runtime",capabilityRole:"atlas_queue_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS agent queue"});
+const backupStatusSql=createRoleScopedSql({url:Bun.env.ATLAS_BACKUP_STATUS_DATABASE_URL,loginRole:"atlas_backup_status_runtime",capabilityRole:"atlas_backup_status_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS backup status"});
+const retentionSql=createRoleScopedSql({url:Bun.env.ATLAS_RETENTION_DATABASE_URL,loginRole:"atlas_retention_runtime",capabilityRole:"atlas_retention_writer",expectedDatabase,ssl:testMode?false:"require",applicationName:"ATLAS retention maintenance"});
 const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:"require"}):null;
 if(backupSql&&!testMode){
  const backupIdentity=await backupSql.unsafe("SELECT session_user AS login_role,current_user AS active_role,current_database() AS database,r.rolsuper,r.rolbypassrls,r.rolcreatedb,r.rolcreaterole,r.rolreplication FROM pg_roles r WHERE r.rolname=current_user");
