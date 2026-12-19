@@ -63,6 +63,55 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(releaseWriterRoleCheck[0].login_read, false);
   assert.equal(releaseWriterRoleCheck[0].writer_insert, false);
   assert.equal(releaseWriterRoleCheck[0].writer_execute, true);
+
+  const restoreDatabaseName = "atlas_staging_restore_test";
+  await adminSql.unsafe("CREATE DATABASE " + restoreDatabaseName);
+  let restoreAdminSql;
+  let restoreSql;
+  let rawRestoreSql;
+  try {
+    restoreAdminSql = postgres("postgres://atlas:atlas_test_password@127.0.0.1:5432/" + restoreDatabaseName, { max: 1, ssl: false });
+    await runMigrations(restoreAdminSql);
+    await adminSql.unsafe("CREATE ROLE atlas_restore_runtime LOGIN PASSWORD 'atlas_restore_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+    await adminSql.unsafe("GRANT CONNECT ON DATABASE " + restoreDatabaseName + " TO atlas_restore_runtime");
+    const restoreAcl = await readFile(new URL("../cloudflare/staging-restore-runner-least-privilege.sql", import.meta.url), "utf8");
+    await restoreAdminSql.unsafe(restoreAcl);
+    const restoreUrl = "postgres://atlas_restore_runtime:atlas_restore_test_password@127.0.0.1:5432/" + restoreDatabaseName;
+    restoreSql = createRoleScopedSql({
+      url: restoreUrl,
+      loginRole: "atlas_restore_runtime",
+      capabilityRole: "atlas_restore_runner",
+      expectedDatabase: restoreDatabaseName,
+      applicationName: "ATLAS integration restore runner",
+      postgresFactory: postgres,
+      ssl: false
+    });
+    assert.equal(await restoreSql.verify(), true);
+    const manifestRows = await restoreSql.unsafe("SELECT count(*)::int AS count FROM release_gate_definitions");
+    assert.equal(manifestRows[0].count, RELEASE_GATES.length);
+    const restoreVerifiedAt = new Date();
+    const restoreExpiresAt = new Date(restoreVerifiedAt.getTime() + 7 * 86400000);
+    await restoreSql.unsafe(
+      "INSERT INTO release_gate_evidence(manifest_version,gate_id,result,commit_sha,run_ref,evidence_type,evidence_digest,verified_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      [RELEASE_GATE_MANIFEST_VERSION, "tests.unit", "passed", "c".repeat(40),
+        "https://github.com/brandedglamory/Atlas/actions/runs/777?attempt=1", "unit_test",
+        "d".repeat(64), restoreVerifiedAt, restoreExpiresAt]
+    );
+    const restoredEvidence = await restoreSql.unsafe("SELECT count(*)::int AS count FROM release_gate_evidence");
+    assert.equal(restoredEvidence[0].count, 1, "restore capability may insert evidence only through its RLS policy");
+    rawRestoreSql = postgres(restoreUrl, { max: 1, ssl: false });
+    await assert.rejects(() => rawRestoreSql.unsafe("SELECT * FROM release_gate_evidence"), /permission denied/i);
+    await assert.rejects(() => rawRestoreSql.unsafe("INSERT INTO release_gate_evidence(manifest_version,gate_id,result,commit_sha,run_ref,evidence_type,evidence_digest,verified_at,expires_at) VALUES(1,'tests.unit','passed',$1,$2,'unit_test',$3,now(),now()+interval '1 day')",
+      ["e".repeat(40), "https://github.com/brandedglamory/Atlas/actions/runs/778", "f".repeat(64)]), /permission denied/i);
+  } finally {
+    await rawRestoreSql?.end();
+    await restoreSql?.end();
+    await restoreAdminSql?.end();
+    await adminSql.unsafe("DROP DATABASE " + restoreDatabaseName + " WITH (FORCE)").catch(() => {});
+    await adminSql.unsafe("DROP ROLE IF EXISTS atlas_restore_runtime").catch(() => {});
+    await adminSql.unsafe("DROP ROLE IF EXISTS atlas_restore_runner").catch(() => {});
+  }
+
   await adminSql.unsafe("CREATE ROLE atlas_monitor_runtime LOGIN PASSWORD 'atlas_monitor_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("CREATE ROLE atlas_queue_runtime LOGIN PASSWORD 'atlas_queue_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   for (const role of ["atlas_monitor_runtime", "atlas_queue_runtime"]) {
