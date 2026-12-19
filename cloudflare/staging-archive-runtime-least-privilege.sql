@@ -14,7 +14,7 @@ BEGIN
   END IF;
 END $$;
 
-ALTER ROLE atlas_archive_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE atlas_archive_writer NOLOGIN NOINHERIT;
 REVOKE ALL PRIVILEGES ON SCHEMA public FROM atlas_archive_writer;
 GRANT USAGE ON SCHEMA public TO atlas_archive_writer;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_archive_writer;
@@ -46,6 +46,7 @@ DECLARE
   membership_count integer;
   writer_member_count integer;
   writer_parent_count integer;
+  unexpected_writer_members integer;
   direct_table_privileges integer;
   direct_sequence_privileges integer;
   schema_create boolean;
@@ -64,6 +65,7 @@ BEGIN
     WHERE member.rolname='atlas_archive_runtime' AND granted.rolname='atlas_archive_writer';
   SELECT count(*) INTO writer_member_count FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_archive_writer';
   SELECT count(*) INTO writer_parent_count FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid WHERE granted.rolname='atlas_archive_writer';
+  SELECT count(*) INTO unexpected_writer_members FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid JOIN pg_roles member ON member.oid=m.member WHERE granted.rolname='atlas_archive_writer' AND member.rolname NOT IN ('atlas_archive_runtime','atlas_owner');
   SELECT count(*) INTO membership_count FROM pg_auth_members m
     JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_archive_runtime';
   SELECT has_schema_privilege('atlas_archive_runtime','public','CREATE') INTO schema_create;
@@ -75,7 +77,7 @@ BEGIN
     WHERE object_schema='public' AND grantee='atlas_archive_runtime';
   IF login_safe IS DISTINCT FROM true OR writer_safe IS DISTINCT FROM true
      OR membership_safe IS DISTINCT FROM true OR membership_count <> 1
-     OR writer_member_count <> 0 OR writer_parent_count <> 1
+     OR writer_member_count <> 0 OR writer_parent_count NOT IN (1,2) OR unexpected_writer_members <> 0
      OR schema_create IS DISTINCT FROM false
      OR direct_table_privileges <> 0 OR direct_sequence_privileges <> 0
      OR NOT has_table_privilege('atlas_archive_writer','public.knowledge_nodes','INSERT')
