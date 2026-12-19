@@ -34,5 +34,5 @@ test("monitor and queue logins are NOINHERIT with SET-only capability membership
   assert.match(acl, /WITH INHERIT FALSE, SET TRUE/);
   assert.match(acl, /monitor_direct_tables<>0 OR monitor_direct_sequences<>0 OR queue_direct_tables<>0 OR queue_direct_sequences<>0/);
   assert.match(acl, /unexpected_monitor_members<>0 OR unexpected_queue_members<>0/);
-  assert.match(acl, /writer_parent_count NOT IN/);
+  assert.match(acl, /monitor_writer_parents NOT IN \(1,2\) OR queue_writer_parents NOT IN \(1,2\)/);
 });
