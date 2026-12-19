@@ -14,6 +14,7 @@ test("archive ingest delegates persistence to a separate database capability", (
   assert.match(app, /active_role!=="atlas_archive_writer"/);
   assert.match(app, /rolreplication FROM pg_roles/);
   assert.match(app, /login\.rolreplication/);
+  assert.match(app, /writer\?\.rolinherit/);
   assert.doesNotMatch(app, /persistArchiveBatch\(sql,me\.id/);
 });
 
