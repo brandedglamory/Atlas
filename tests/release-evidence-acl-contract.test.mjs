@@ -18,11 +18,11 @@ test("release evidence writer is a single-purpose SET-only capability", () => {
 });
 
 test("release evidence function enforces identity, manifest type, immutable references and bounded expiry", () => {
-  assert.match(sql, /session_user\s*<>\s*'atlas_release_evidence_runtime'/);
-  assert.match(sql, /current_user\s*<>\s*'atlas_release_evidence_owner'/);
-  assert.match(sql, /p_evidence_type\s*<>\s*gate\.evidence_type/);
-  assert.match(sql, /p_commit_sha\s*!~\s*'\^\[0-9a-f\]\{40\}\$'/);
-  assert.match(sql, /p_evidence_digest\s*!~\s*'\^\[0-9a-f\]\{64\}\$'/);
+  assert.ok(sql.includes("session_user <> 'atlas_release_evidence_runtime'"));
+  assert.ok(sql.includes("current_user <> 'atlas_release_evidence_owner'"));
+  assert.ok(sql.includes("p_evidence_type <> gate.evidence_type"));
+  assert.ok(sql.includes("p_commit_sha !~ '^[0-9a-f]{40}$'"));
+  assert.ok(sql.includes("p_evidence_digest !~ '^[0-9a-f]{64}$'"));
   assert.match(sql, /make_interval\(secs=>gate\.validity_seconds\)/);
   assert.match(sql, /p_details \?\| ARRAY\['password','secret','token','credential','database_url','api_key','authorization'\]/);
   assert.match(sql, /ON CONFLICT\(manifest_version,gate_id,commit_sha,run_ref\) DO NOTHING/);
