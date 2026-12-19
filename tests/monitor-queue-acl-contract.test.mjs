@@ -11,6 +11,8 @@ test("monitor capability is restricted to monitoring and watchlist tables", () =
   assert.ok(acl.includes("CREATE POLICY watchlists_scheduler_update"));
   assert.ok(acl.includes("has_column_privilege('atlas_monitor_writer','public.endpoint_monitors','next_check_at','UPDATE')"));
   assert.ok(acl.includes("has_column_privilege('atlas_monitor_writer','public.watchlists','next_check_at','UPDATE')"));
+  assert.ok(acl.includes("has_column_privilege('atlas_monitor_writer','public.endpoint_monitors','url','UPDATE')"));
+  assert.ok(acl.includes("has_column_privilege('atlas_monitor_writer','public.watchlists','query','UPDATE')"));
   assert.match(acl, /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.watchlist_alerts TO atlas_monitor_writer/);
   assert.match(acl, /GRANT USAGE ON SEQUENCE public\.endpoint_monitor_checks_id_seq, public\.watchlist_alerts_id_seq TO atlas_monitor_writer/);
   assert.match(acl, /endpoint_monitor_checks_scheduler_insert/);
