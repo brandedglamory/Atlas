@@ -26,6 +26,8 @@ export const RESTORE_TABLES = [
   "backup_runs",
   "email_verification_tokens",
   "integration_registrations",
+  "release_gate_definitions",
+  "release_gate_evidence",
 ];
 
 export function validateRestoreTarget({ environment, confirmation, databaseUrl, allowedHost }) {
