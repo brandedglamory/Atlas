@@ -51,11 +51,12 @@ export function createRoleScopedSql({
 
   async function withCapability(tx, callback) {
     const identity = await tx.unsafe(
-      "SELECT session_user AS login_role,current_database() AS database_name,r.rolinherit,r.rolsuper,r.rolcreatedb,r.rolcreaterole,r.rolreplication,r.rolbypassrls,(SELECT count(*) FROM pg_auth_members m WHERE m.member=r.oid) AS login_memberships,(SELECT granted.rolname FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid WHERE m.member=r.oid LIMIT 1) AS granted_role,(SELECT m.inherit_option FROM pg_auth_members m WHERE m.member=r.oid LIMIT 1) AS membership_inherit,(SELECT m.set_option FROM pg_auth_members m WHERE m.member=r.oid LIMIT 1) AS membership_set FROM pg_roles r WHERE r.rolname=session_user"
+      "SELECT session_user AS login_role,current_database() AS database_name,r.rolcanlogin,r.rolinherit,r.rolsuper,r.rolcreatedb,r.rolcreaterole,r.rolreplication,r.rolbypassrls,(SELECT count(*) FROM pg_auth_members m WHERE m.member=r.oid) AS login_memberships,(SELECT granted.rolname FROM pg_auth_members m JOIN pg_roles granted ON granted.oid=m.roleid WHERE m.member=r.oid LIMIT 1) AS granted_role,(SELECT m.inherit_option FROM pg_auth_members m WHERE m.member=r.oid LIMIT 1) AS membership_inherit,(SELECT m.set_option FROM pg_auth_members m WHERE m.member=r.oid LIMIT 1) AS membership_set,(SELECT m.admin_option FROM pg_auth_members m WHERE m.member=r.oid LIMIT 1) AS membership_admin FROM pg_roles r WHERE r.rolname=session_user"
     );
     if (
       identity[0]?.login_role !== login ||
       identity[0]?.database_name !== databaseName ||
+      !identity[0]?.rolcanlogin ||
       identity[0]?.rolinherit ||
       identity[0]?.rolsuper ||
       identity[0]?.rolcreatedb ||
@@ -65,7 +66,8 @@ export function createRoleScopedSql({
       identity[0]?.login_memberships !== 1 ||
       identity[0]?.granted_role !== capability ||
       identity[0]?.membership_inherit !== false ||
-      identity[0]?.membership_set !== true
+      identity[0]?.membership_set !== true ||
+      identity[0]?.membership_admin !== false
     ) {
       throw new Error("Worker database login identity, flags, or SET-only capability membership is unsafe");
     }
