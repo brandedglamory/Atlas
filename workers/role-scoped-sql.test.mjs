@@ -100,7 +100,7 @@ test("role-scoped SQL fails closed when the connected login or database is unexp
 });
 
 test("role-scoped SQL verifies the active capability and supports multi-statement transactions", async () => {
-  const fake = fakeFactory({ capability: "atlas_api_runtime" });
+  const fake = fakeFactory({ login: "atlas_queue_runtime", capability: "atlas_api_runtime" });
   const sql = createRoleScopedSql({
     url: "postgres://atlas_queue_runtime:secret@db.example.test/atlas_staging",
     loginRole: "atlas_queue_runtime",
