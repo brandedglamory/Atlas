@@ -572,6 +572,59 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(readiness.operations.lastBackupAt, null);
     assert.equal(readiness.operations.lastBackupStatus, null);
     assert.equal(readiness.operations.knowledgeGraphNodes, 0);
+    assert.equal(readiness.currentCommitSha, "a".repeat(40));
+    assert.equal(readiness.checks.find(check => check.gateId === "restore.drill").status, "missing",
+      "legacy environment flags must not satisfy the restore gate");
+
+    const releaseCommit = "a".repeat(40);
+    const releaseRunRef = "https://github.com/brandedglamory/Atlas/actions/runs/123456?attempt=1";
+    const releaseDigest = "b".repeat(64);
+    const verifiedAt = new Date();
+    let unitEvidenceId;
+    for (const gate of RELEASE_GATES.filter(item => item.required)) {
+      const expiresAt = new Date(verifiedAt.getTime() + gate.validitySeconds * 1000);
+      const inserted = await releaseEvidenceSql.unsafe(
+        "SELECT atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id",
+        [RELEASE_GATE_MANIFEST_VERSION, gate.id, "passed", releaseCommit, releaseRunRef, gate.evidenceType,
+          releaseDigest, verifiedAt, expiresAt, JSON.stringify({ workflow: "ATLAS disposable integration", runAttempt: 1 })]
+      );
+      if (gate.id === "tests.unit") {
+        unitEvidenceId = inserted[0].id;
+        const duplicate = await releaseEvidenceSql.unsafe(
+          "SELECT atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id",
+          [RELEASE_GATE_MANIFEST_VERSION, gate.id, "passed", releaseCommit, releaseRunRef, gate.evidenceType,
+            releaseDigest, verifiedAt, expiresAt, JSON.stringify({ workflow: "ATLAS disposable integration", runAttempt: 1 })]
+        );
+        assert.equal(duplicate[0].id, unitEvidenceId, "publishing the same run evidence must be idempotent");
+      }
+    }
+    await assert.rejects(
+      () => releaseEvidenceSql.unsafe("SELECT * FROM release_gate_evidence"),
+      /permission denied/i
+    );
+    await assert.rejects(
+      () => releaseEvidenceSql.unsafe("INSERT INTO release_gate_evidence(manifest_version,gate_id,result,commit_sha,run_ref,evidence_type,evidence_digest,verified_at,expires_at) VALUES(1,'tests.unit','passed',$1,$2,'unit_test',$3,now(),now()+interval '1 day')",
+        [releaseCommit, releaseRunRef, releaseDigest]),
+      /permission denied/i
+    );
+    await assert.rejects(
+      () => releaseEvidenceSql.unsafe(
+        "SELECT atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)",
+        [RELEASE_GATE_MANIFEST_VERSION, "tests.unit", "passed", releaseCommit, releaseRunRef, "restore_drill",
+          releaseDigest, verifiedAt, new Date(verifiedAt.getTime() + 86400000), "{}"]
+      ),
+      /release evidence type or result mismatch/i
+    );
+    await releaseEvidenceSql.end();
+
+    const readinessWithEvidenceResponse = await fetchWithTimeout(base + "/api/admin/launch-readiness", {
+      headers: { cookie: ownerCookie }
+    });
+    assert.equal(readinessWithEvidenceResponse.status, 200);
+    const readinessWithEvidence = await readinessWithEvidenceResponse.json();
+    assert.equal(readinessWithEvidence.readyForProduction, true);
+    assert.equal(readinessWithEvidence.summary.blocked, 0);
+    assert.ok(readinessWithEvidence.checks.filter(check => check.required).every(check => check.status === "passed"));
 
     const registrationPayload = {
       service_id: "omnis-platform",
