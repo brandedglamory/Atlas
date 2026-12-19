@@ -25,6 +25,19 @@ try {
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_ingest_runtime");
   await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_ingest_runtime");
   await sql.unsafe("ALTER ROLE atlas_api_runtime NOINHERIT");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime");
+  await sql.unsafe("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime");
+  await sql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime");
+  await sql.unsafe("GRANT SELECT ON TABLE public.users, public.sessions, public.email_verification_tokens, public.auth_rate_limits, public.watchlists, public.watchlist_alerts, public.endpoint_monitors, public.endpoint_monitor_checks, public.agent_jobs, public.audit_events, public.backup_runs, public.integration_registrations, public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.schema_migrations TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT, UPDATE, DELETE ON TABLE public.users TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT, DELETE ON TABLE public.sessions, public.email_verification_tokens TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT, UPDATE, DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT, DELETE ON TABLE public.watchlists, public.endpoint_monitors TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT ON TABLE public.endpoint_monitor_checks, public.audit_events, public.backup_runs TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT, UPDATE ON TABLE public.agent_jobs, public.integration_registrations TO atlas_api_runtime");
+  await sql.unsafe("GRANT USAGE ON SEQUENCE public.audit_events_id_seq, public.backup_runs_id_seq, public.email_verification_tokens_id_seq, public.endpoint_monitor_checks_id_seq TO atlas_api_runtime");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime");
+  await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_api_runtime");
   await sql.unsafe("REVOKE INSERT, UPDATE ON TABLE public.knowledge_nodes, public.knowledge_edges FROM atlas_api_runtime");
   await sql.unsafe("REVOKE USAGE, SELECT ON SEQUENCE public.knowledge_edges_id_seq FROM atlas_api_runtime");
   await sql.unsafe("GRANT SELECT ON TABLE public.schema_migrations TO atlas_api_reader");
@@ -67,6 +80,44 @@ try {
       JOIN pg_roles member ON member.oid=m.member
       WHERE member.rolname='atlas_ingest_runtime' AND granted.rolname='atlas_ingest_writer') AS ingest_runtime_can_set_writer_role,
     has_table_privilege('atlas_api_runtime','public.users','SELECT') AS api_runtime_read_users,
+    has_table_privilege('atlas_api_runtime','public.users','INSERT') AS api_runtime_insert_users,
+    has_table_privilege('atlas_api_runtime','public.users','UPDATE') AS api_runtime_update_users,
+    has_table_privilege('atlas_api_runtime','public.users','DELETE') AS api_runtime_delete_users,
+    has_table_privilege('atlas_api_runtime','public.sessions','INSERT') AS api_runtime_insert_sessions,
+    has_table_privilege('atlas_api_runtime','public.sessions','UPDATE') AS api_runtime_update_sessions,
+    has_table_privilege('atlas_api_runtime','public.sessions','DELETE') AS api_runtime_delete_sessions,
+    has_table_privilege('atlas_api_runtime','public.email_verification_tokens','INSERT') AS api_runtime_insert_verification_tokens,
+    has_table_privilege('atlas_api_runtime','public.email_verification_tokens','UPDATE') AS api_runtime_update_verification_tokens,
+    has_table_privilege('atlas_api_runtime','public.email_verification_tokens','DELETE') AS api_runtime_delete_verification_tokens,
+    has_table_privilege('atlas_api_runtime','public.auth_rate_limits','INSERT') AS api_runtime_insert_rate_limits,
+    has_table_privilege('atlas_api_runtime','public.auth_rate_limits','UPDATE') AS api_runtime_update_rate_limits,
+    has_table_privilege('atlas_api_runtime','public.auth_rate_limits','DELETE') AS api_runtime_delete_rate_limits,
+    has_table_privilege('atlas_api_runtime','public.watchlists','INSERT') AS api_runtime_insert_watchlists,
+    has_table_privilege('atlas_api_runtime','public.watchlists','UPDATE') AS api_runtime_update_watchlists,
+    has_table_privilege('atlas_api_runtime','public.watchlists','DELETE') AS api_runtime_delete_watchlists,
+    has_table_privilege('atlas_api_runtime','public.watchlist_alerts','INSERT') AS api_runtime_insert_watchlist_alerts,
+    has_table_privilege('atlas_api_runtime','public.watchlist_alerts','UPDATE') AS api_runtime_update_watchlist_alerts,
+    has_table_privilege('atlas_api_runtime','public.watchlist_alerts','DELETE') AS api_runtime_delete_watchlist_alerts,
+    has_table_privilege('atlas_api_runtime','public.endpoint_monitors','INSERT') AS api_runtime_insert_endpoint_monitors,
+    has_table_privilege('atlas_api_runtime','public.endpoint_monitors','UPDATE') AS api_runtime_update_endpoint_monitors,
+    has_table_privilege('atlas_api_runtime','public.endpoint_monitors','DELETE') AS api_runtime_delete_endpoint_monitors,
+    has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','INSERT') AS api_runtime_insert_monitor_checks,
+    has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','UPDATE') AS api_runtime_update_monitor_checks,
+    has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','DELETE') AS api_runtime_delete_monitor_checks,
+    has_table_privilege('atlas_api_runtime','public.agent_jobs','INSERT') AS api_runtime_insert_agent_jobs,
+    has_table_privilege('atlas_api_runtime','public.agent_jobs','UPDATE') AS api_runtime_update_agent_jobs,
+    has_table_privilege('atlas_api_runtime','public.agent_jobs','DELETE') AS api_runtime_delete_agent_jobs,
+    has_table_privilege('atlas_api_runtime','public.audit_events','UPDATE') AS api_runtime_update_audit,
+    has_table_privilege('atlas_api_runtime','public.audit_events','DELETE') AS api_runtime_delete_audit,
+    has_table_privilege('atlas_api_runtime','public.backup_runs','UPDATE') AS api_runtime_update_backups,
+    has_table_privilege('atlas_api_runtime','public.backup_runs','DELETE') AS api_runtime_delete_backups,
+    has_table_privilege('atlas_api_runtime','public.integration_registrations','INSERT') AS api_runtime_insert_registrations,
+    has_table_privilege('atlas_api_runtime','public.integration_registrations','UPDATE') AS api_runtime_update_registrations,
+    has_table_privilege('atlas_api_runtime','public.integration_registrations','DELETE') AS api_runtime_delete_registrations,
+    has_sequence_privilege('atlas_api_runtime','public.audit_events_id_seq','USAGE') AS api_runtime_audit_sequence,
+    has_sequence_privilege('atlas_api_runtime','public.backup_runs_id_seq','USAGE') AS api_runtime_backup_sequence,
+    has_sequence_privilege('atlas_api_runtime','public.email_verification_tokens_id_seq','USAGE') AS api_runtime_verification_sequence,
+    has_sequence_privilege('atlas_api_runtime','public.endpoint_monitor_checks_id_seq','USAGE') AS api_runtime_monitor_sequence,
     has_table_privilege('atlas_api_runtime','public.sessions','SELECT') AS api_runtime_read_sessions,
     has_table_privilege('atlas_api_runtime','public.knowledge_nodes','SELECT') AS api_runtime_read_graph,
     has_table_privilege('atlas_api_runtime','public.knowledge_nodes','INSERT') AS api_runtime_insert_graph,
@@ -135,12 +186,26 @@ try {
     "worker_login_noinherit", "worker_can_set_reader_role",
     "ingest_runtime_login_noinherit", "ingest_runtime_can_set_writer_role",
     "api_runtime_read_users", "api_runtime_read_sessions", "api_runtime_read_graph",
+    "api_runtime_insert_users", "api_runtime_update_users", "api_runtime_delete_users",
+    "api_runtime_insert_sessions", "api_runtime_delete_sessions",
+    "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
+    "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
+    "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
+    "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
+    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs", "api_runtime_update_agent_jobs",
+    "api_runtime_insert_registrations", "api_runtime_update_registrations",
+    "api_runtime_audit_sequence", "api_runtime_backup_sequence", "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
     "reader_read_audit", "ingest_insert_graph", "ingest_update_graph", "ingest_insert_source_checks", "ingest_insert_audit", "ingest_writer_sequence_usage",
     "backup_read_users", "backup_read_sessions",
     "runtime_read_audit", "runtime_insert_audit", "runtime_read_backups", "runtime_insert_backups"
   ];
   const mustBeFalse = [
     "api_runtime_insert_graph", "api_runtime_update_graph", "api_runtime_insert_edges", "api_runtime_update_edges", "api_runtime_graph_sequence",
+    "api_runtime_update_sessions", "api_runtime_update_verification_tokens",
+    "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
+    "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
+    "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
+    "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations",
     "worker_read_users", "worker_read_sessions", "worker_read_graph", "worker_insert_graph", "worker_delete_graph", "worker_insert_audit", "worker_insert_source_checks", "worker_sequence_usage",
     "ingest_runtime_direct_insert", "ingest_runtime_direct_user_read", "ingest_runtime_direct_source_insert", "ingest_runtime_direct_audit_insert", "ingest_runtime_direct_sequence_usage",
     "reader_read_users", "reader_read_sessions", "reader_write_graph",
