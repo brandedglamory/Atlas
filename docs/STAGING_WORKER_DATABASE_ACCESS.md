@@ -97,3 +97,9 @@ This rollout changes staging only. The Render application continues to use its s
 ## Render application runtime graph boundary — 2026-12-17
 
 The separate Render application login `atlas_api_runtime` is now `NOINHERIT` and retains read access to `knowledge_nodes` / `knowledge_edges`, plus its required account, tenant, audit and backup-run privileges. Direct `INSERT` / `UPDATE` on global graph tables and usage of the graph edge sequence were revoked. A live transaction as `atlas_api_runtime` confirmed 1,578 nodes and 1,703 edges readable, graph insert/update false, and required user/audit/backup-run writes true. This keeps global graph mutation in the dedicated ingestion writer capability.
+
+## Release evidence writer capability
+
+The launch-readiness API has read-only access to the versioned evidence ledger. CI publication uses the separate `atlas_release_evidence_runtime` LOGIN and `atlas_release_evidence_writer` NOLOGIN capability. The capability can execute only `atlas_record_release_gate_evidence`; it receives no direct table privileges. The function checks the login identity, manifest gate/type, commit SHA, run reference, digest and bounded evidence expiry.
+
+Apply `cloudflare/staging-release-evidence-runtime-least-privilege.sql` only after migration 10 on the isolated staging database. Create the login in Neon role management and store its connection URL only as the GitHub Actions secret `ATLAS_RELEASE_EVIDENCE_DATABASE_URL`. Neither the login nor the secret is provisioned yet.
