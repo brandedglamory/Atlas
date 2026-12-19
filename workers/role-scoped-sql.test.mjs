@@ -21,9 +21,9 @@ function fakeFactory({
           async unsafe(query, parameters = []) {
             calls.push({ type: "query", query, parameters });
             if (query.includes("session_user")) return [{
-              login_role: login, database_name: database, rolinherit: false, rolsuper: false,
+              login_role: login, database_name: database, rolcanlogin: true, rolinherit: false, rolsuper: false,
               rolcreatedb: false, rolcreaterole: false, rolreplication: false, rolbypassrls: false,
-              login_memberships: 1, granted_role: membershipRole, membership_inherit: false, membership_set: true,
+              login_memberships: 1, granted_role: membershipRole, membership_inherit: false, membership_set: true, membership_admin: false,
               ...loginFlags,
             }];
             if (query.includes("current_user")) return [{
