@@ -49,7 +49,7 @@ test("versioned migrations apply once in order under a transaction lock", async 
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 9);
+  assert.equal(db.applied.size, 10);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -111,7 +111,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "governed_integration_registrations",
       "tenant_row_level_security",
       "fair_monitor_scheduling",
-      "durable_agent_jobs"
+      "durable_agent_jobs",
+      "ci_backed_release_gate_evidence"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = sql.replace(/^\s*--.*$/gm, "")
       .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -127,16 +128,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 9 }];
+      return [{ version: 10 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 9, expectedVersion: 9 });
+  assert.deepEqual(result, { appliedVersion: 10, expectedVersion: 10 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 9, found 5/
+    /expected version 10, found 5/
   );
 });
 
