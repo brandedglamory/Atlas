@@ -54,6 +54,25 @@ test("role-scoped SQL verifies login/database and activates SET LOCAL ROLE befor
   assert.equal(fake.isEnded(), true);
 });
 
+test("role-scoped SQL verifies its login and capability before worker startup", async () => {
+  const fake = fakeFactory();
+  const sql = createRoleScopedSql({
+    url: "postgres://atlas_monitor_runtime:secret@db.example.test/atlas_staging",
+    loginRole: "atlas_monitor_runtime",
+    capabilityRole: "atlas_monitor_writer",
+    expectedDatabase: "atlas_staging",
+    postgresFactory: fake.factory,
+  });
+  assert.equal(await sql.verify(), true);
+  const queries = fake.calls.filter(x => x.type === "query").map(x => x.query);
+  assert.deepEqual(queries, [
+    "SELECT session_user AS login_role, current_database() AS database_name",
+    'SET LOCAL ROLE "atlas_monitor_writer"',
+    "SELECT current_user AS capability_role",
+  ]);
+  await sql.end();
+});
+
 test("role-scoped SQL fails closed when the connected login or database is unexpected", async () => {
   const wrongLogin = fakeFactory({ login: "atlas_owner" });
   const sql1 = createRoleScopedSql({
