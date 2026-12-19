@@ -93,7 +93,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   const evidenceArguments = [
     RELEASE_GATE_MANIFEST_VERSION, "tests.unit", "passed", "a".repeat(40),
     "https://github.com/brandedglamory/Atlas/actions/runs/777?attempt=1", "unit_test",
-    "b".repeat(64), evidenceVerifiedAt, evidenceExpiresAt, JSON.stringify({ source: "integration-test" })
+    "b".repeat(64), evidenceVerifiedAt, evidenceExpiresAt, { source: "integration-test" }
   ];
   const evidenceWriterQuery = "SELECT public.atlas_record_release_gate_evidence($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id";
   const publishedEvidence = await releaseEvidenceSql.unsafe(evidenceWriterQuery, evidenceArguments);
