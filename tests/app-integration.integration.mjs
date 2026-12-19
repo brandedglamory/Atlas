@@ -18,16 +18,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   let adminSqlClosed = false;
   t.after(async () => { if (!adminSqlClosed) await adminSql.end(); });
   await runMigrations(adminSql);
-  await adminSql.unsafe("ALTER DATABASE atlas_test OWNER TO atlas_owner");
-  await adminSql.unsafe("ALTER SCHEMA public OWNER TO atlas_owner");
-  await adminSql.unsafe("ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner");
-  await adminSql.unsafe("ALTER TABLE public.release_gate_evidence OWNER TO atlas_owner");
   await adminSql.unsafe("CREATE ROLE atlas_api_runtime_test LOGIN PASSWORD 'atlas_runtime_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("CREATE ROLE atlas_owner LOGIN PASSWORD 'atlas_owner_test_password' CREATEROLE CREATEDB NOSUPERUSER NOREPLICATION NOBYPASSRLS NOINHERIT");
+  await adminSql.unsafe("ALTER DATABASE atlas_test OWNER TO atlas_owner");
+  await adminSql.unsafe("ALTER SCHEMA public OWNER TO atlas_owner");
   const apiRoleAcl = await readFile(new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(apiRoleAcl.replaceAll("atlas_api_runtime", "atlas_api_runtime_test"));
   const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','SELECT') AS release_evidence_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','INSERT') AS release_evidence_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update");
@@ -54,8 +52,6 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_release_evidence_runtime");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime");
   await adminSql.unsafe("GRANT atlas_release_evidence_runtime TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
-  await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_owner");
-  await adminSql.unsafe("GRANT USAGE, CREATE ON SCHEMA public TO atlas_owner");
   await adminSql.unsafe("ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner");
   await adminSql.unsafe("ALTER TABLE public.release_gate_evidence OWNER TO atlas_owner");
   const releaseEvidenceAcl = await readFile(new URL("../cloudflare/staging-release-evidence-runtime-least-privilege.sql", import.meta.url), "utf8");
