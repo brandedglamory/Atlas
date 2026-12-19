@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
 const helper = await readFile(new URL("../src/archive-ingest.mjs", import.meta.url), "utf8");
+const roleAcl = await readFile(new URL("../cloudflare/staging-archive-runtime-least-privilege.sql", import.meta.url), "utf8");
 
 test("archive ingest delegates persistence to a separate database capability", () => {
   assert.match(app, /ATLAS_ARCHIVE_DATABASE_URL/);
@@ -19,4 +20,13 @@ test("archive writes assume the ingestion capability and set tenant audit contex
   assert.match(helper, /SET LOCAL ROLE atlas_ingest_writer/);
   assert.match(helper, /set_config\('atlas\.user_id',\$1,true\)/);
   assert.match(helper, /INSERT INTO audit_events/);
+});
+
+test("archive runtime login is non-inheriting and has no direct data grants", () => {
+  assert.match(roleAcl, /ALTER ROLE atlas_archive_runtime NOINHERIT/);
+  assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_archive_runtime/);
+  assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_archive_runtime/);
+  assert.match(roleAcl, /GRANT atlas_ingest_writer TO atlas_archive_runtime WITH INHERIT FALSE, SET TRUE/);
+  assert.match(roleAcl, /direct_table_privileges <> 0 OR direct_sequence_privileges <> 0/);
+  assert.match(roleAcl, /membership_count <> 1/);
 });
