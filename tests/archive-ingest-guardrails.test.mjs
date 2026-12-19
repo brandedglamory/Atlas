@@ -40,5 +40,5 @@ test("archive runtime login is non-inheriting and has no direct data grants", ()
   assert.match(roleAcl, /has_table_privilege\('atlas_archive_writer','public\.source_checks','INSERT'\)/);
   assert.match(roleAcl, /direct_table_privileges <> 0 OR direct_sequence_privileges <> 0/);
   assert.match(roleAcl, /membership_count <> 1/);
-  assert.match(roleAcl, /writer_member_count <> 0 OR writer_parent_count <> 1/);
+  assert.match(roleAcl, /writer_member_count <> 0 OR writer_parent_count NOT IN \\(1,2\\) OR unexpected_writer_members <> 0/);
 });
