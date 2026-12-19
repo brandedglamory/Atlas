@@ -9,8 +9,11 @@ on:
       - "cloudflare/google-news-rss.ts"
       - "cloudflare/wrangler.atlas-api-staging.jsonc"
       - "cloudflare/atlas-ui/**"
+      - "workers/bounded-response.mjs"
       - "src/migrations.mjs"
       - "migrations/**"
+      - "package.json"
+      - "bun.lock"
       - ".github/workflows/atlas-staging-api-deploy.yml"
   workflow_dispatch:
 
