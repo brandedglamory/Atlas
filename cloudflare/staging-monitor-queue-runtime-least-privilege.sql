@@ -55,7 +55,7 @@ CREATE POLICY endpoint_monitors_scheduler_read ON public.endpoint_monitors
 
 DROP POLICY IF EXISTS endpoint_monitor_checks_scheduler_read ON public.endpoint_monitor_checks;
 CREATE POLICY endpoint_monitor_checks_scheduler_read ON public.endpoint_monitor_checks
-  FOR SELECT TO public USING (CURRENT_USER='atlas_monitor_writer');
+  FOR SELECT TO atlas_monitor_writer USING (CURRENT_USER='atlas_monitor_writer');
 
 DROP POLICY IF EXISTS endpoint_monitor_checks_scheduler_insert ON public.endpoint_monitor_checks;
 CREATE POLICY endpoint_monitor_checks_scheduler_insert ON public.endpoint_monitor_checks
@@ -66,18 +66,18 @@ CREATE POLICY endpoint_monitor_checks_scheduler_insert ON public.endpoint_monito
 
 DROP POLICY IF EXISTS watchlists_scheduler_read ON public.watchlists;
 CREATE POLICY watchlists_scheduler_read ON public.watchlists
-  FOR SELECT TO public USING (CURRENT_USER='atlas_monitor_writer');
+  FOR SELECT TO atlas_monitor_writer USING (CURRENT_USER='atlas_monitor_writer');
 
 DROP POLICY IF EXISTS watchlist_alerts_scheduler_read ON public.watchlist_alerts;
 CREATE POLICY watchlist_alerts_scheduler_read ON public.watchlist_alerts
-  FOR SELECT TO public USING (
+  FOR SELECT TO atlas_monitor_writer USING (
     CURRENT_USER='atlas_monitor_writer'
     AND EXISTS (SELECT 1 FROM public.watchlists w WHERE w.id=watchlist_alerts.watchlist_id)
   );
 
 DROP POLICY IF EXISTS watchlist_alerts_scheduler_insert ON public.watchlist_alerts;
 CREATE POLICY watchlist_alerts_scheduler_insert ON public.watchlist_alerts
-  FOR INSERT TO public WITH CHECK (
+  FOR INSERT TO atlas_monitor_writer WITH CHECK (
     CURRENT_USER='atlas_monitor_writer'
     AND EXISTS (SELECT 1 FROM public.watchlists w WHERE w.id=watchlist_alerts.watchlist_id)
   );
@@ -94,7 +94,7 @@ CREATE POLICY agent_jobs_queue_update ON public.agent_jobs
 
 DROP POLICY IF EXISTS audit_events_queue_insert ON public.audit_events;
 CREATE POLICY audit_events_queue_insert ON public.audit_events
-  FOR INSERT TO public WITH CHECK (
+  FOR INSERT TO atlas_queue_writer WITH CHECK (
     CURRENT_USER='atlas_queue_writer'
     AND user_id IS NOT NULL
     AND entity_type='agent_job'
