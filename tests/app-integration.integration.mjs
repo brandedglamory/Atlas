@@ -33,6 +33,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_archive_runtime");
   const archiveRoleAcl = await readFile(new URL("../cloudflare/staging-archive-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(archiveRoleAcl);
+  console.log("ACL integration: archive capability SQL applied");
   const archiveRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_archive_runtime','public.knowledge_nodes','INSERT') AS login_graph_insert, has_table_privilege('atlas_archive_writer','public.knowledge_nodes','INSERT') AS writer_graph_insert, has_table_privilege('atlas_archive_writer','public.users','SELECT') AS writer_user_read");
   assert.equal(archiveRoleCheck[0].login_graph_insert, false);
   assert.equal(archiveRoleCheck[0].writer_graph_insert, true);
@@ -47,6 +48,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   }
   const monitorQueueAcl = await readFile(new URL("../cloudflare/staging-monitor-queue-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(monitorQueueAcl);
+  console.log("ACL integration: monitor and queue capability SQL applied");
   const monitorRoleCheck = await adminSql.begin(async tx => {
     await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
     return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.endpoint_monitors','SELECT') AS monitor_read, has_table_privilege(current_user,'public.endpoint_monitor_checks','INSERT') AS check_insert, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_table_privilege(current_user,'public.users','SELECT') AS user_read");
@@ -55,6 +57,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(monitorRoleCheck[0].check_insert, true);
   assert.equal(monitorRoleCheck[0].queue_read, false);
   assert.equal(monitorRoleCheck[0].user_read, false);
+  console.log("ACL integration: monitor capability boundary verified");
   const queueRoleCheck = await adminSql.begin(async tx => {
     await tx.unsafe("SET LOCAL ROLE atlas_queue_writer");
     return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_column_privilege(current_user,'public.agent_jobs','status','UPDATE') AS status_update, has_column_privilege(current_user,'public.agent_jobs','user_id','UPDATE') AS owner_update, has_table_privilege(current_user,'public.audit_events','INSERT') AS audit_insert, has_table_privilege(current_user,'public.watchlists','SELECT') AS monitor_read, has_table_privilege(current_user,'public.sessions','SELECT') AS session_read");
@@ -65,6 +68,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(queueRoleCheck[0].audit_insert, true);
   assert.equal(queueRoleCheck[0].monitor_read, false);
   assert.equal(queueRoleCheck[0].session_read, false);
+  console.log("ACL integration: queue capability boundary verified");
   const rollbackSentinel = new Error("rollback monitor/queue ACL fixtures");
   try {
     await adminSql.begin(async tx => {
@@ -93,11 +97,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
         await tx.unsafe("ROLLBACK TO SAVEPOINT invalid_owner_audit");
       }
       assert.equal(deniedWrongOwner, true, "queue capability must not write audit events under another job owner's identity");
+      console.log("ACL integration: RLS parent/owner attribution checks verified");
       throw rollbackSentinel;
     });
   } catch (error) {
     if (error !== rollbackSentinel) throw error;
   }
+  console.log("ACL integration: rollback-only fixtures cleaned up");
   const graphAcl = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS node_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS edge_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS edge_sequence");
   assert.equal(graphAcl[0].node_insert, false);
   assert.equal(graphAcl[0].edge_update, false);
