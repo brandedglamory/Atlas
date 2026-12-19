@@ -125,7 +125,7 @@ The repository-backed `workers/atlas-monitor-worker.ts` now routes SQL through f
 - `ATLAS_MONITOR_DATABASE_URL` → `atlas_monitor_runtime` / `atlas_monitor_writer` for monitor/watchlist reads and child result writes.
 - `ATLAS_QUEUE_DATABASE_URL` → `atlas_queue_runtime` / `atlas_queue_writer` for atomic job state + owner-attributed audit transactions.
 - `ATLAS_BACKUP_STATUS_DATABASE_URL` → `atlas_backup_status_runtime` / `atlas_backup_status_writer` for INSERT-only `backup_runs` status.
-- `ATLAS_RETENTION_DATABASE_URL` → `atlas_retention_runtime` / `atlas_retention_writer` for one fixed SECURITY DEFINER retention batch function that performs age-limited deletes across auth, monitor, queue, source-check and graph history.
+- `ATLAS_RETENTION_DATABASE_URL` → `atlas_retention_runtime` / `atlas_retention_writer` for one fixed SECURITY DEFINER retention batch function that performs age-limited deletes across auth, monitor, queue, source-check and graph history. Graph nodes are removed only after no edges reference them.
 
 Backup content reads remain on the separate `BACKUP_DATABASE_URL` login, which is verified as non-superuser/non-BYPASSRLS `atlas_backup_reader`. The worker no longer uses a shared `DATABASE_URL` or direct `sql.unsafe` connection. At startup, each capability pool is verified before any provider or user work. Each query verifies `session_user` and `current_database()`, executes `SET LOCAL ROLE`, verifies `current_user`, and only then executes the query. Queue completion/failure/lease audit writes now share a transaction. The worker closes all capability pools at completion.
 
