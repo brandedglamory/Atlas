@@ -45,12 +45,12 @@ const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL
 const archiveSql=Bun.env.ATLAS_ARCHIVE_DATABASE_URL?postgres(Bun.env.ATLAS_ARCHIVE_DATABASE_URL,{max:2,idle_timeout:10,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
 if(archiveSql&&Bun.env.ATLAS_TEST_MODE!=="true"){
  await archiveSql.begin(async tx=>{
-  await tx.unsafe("SET LOCAL ROLE atlas_ingest_writer");
+  await tx.unsafe("SET LOCAL ROLE atlas_archive_writer");
   const identity=await tx.unsafe("SELECT session_user AS login,current_user AS active_role,current_database() AS database");
-  const roles=await tx.unsafe("SELECT rolname,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname IN ('atlas_archive_runtime','atlas_ingest_writer')");
-  const membership=await tx.unsafe("SELECT m.inherit_option,m.set_option FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member JOIN pg_roles granted ON granted.oid=m.roleid WHERE member.rolname='atlas_archive_runtime' AND granted.rolname='atlas_ingest_writer'");
-  const login=roles.find(r=>r.rolname==="atlas_archive_runtime"),writer=roles.find(r=>r.rolname==="atlas_ingest_writer"),member=membership[0];
-  if(identity[0]?.login!=="atlas_archive_runtime"||identity[0]?.active_role!=="atlas_ingest_writer"||identity[0]?.database!==Bun.env.ATLAS_DATABASE_NAME||
+  const roles=await tx.unsafe("SELECT rolname,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname IN ('atlas_archive_runtime','atlas_archive_writer')");
+  const membership=await tx.unsafe("SELECT m.inherit_option,m.set_option FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member JOIN pg_roles granted ON granted.oid=m.roleid WHERE member.rolname='atlas_archive_runtime' AND granted.rolname='atlas_archive_writer'");
+  const login=roles.find(r=>r.rolname==="atlas_archive_runtime"),writer=roles.find(r=>r.rolname==="atlas_archive_writer"),member=membership[0];
+  if(identity[0]?.login!=="atlas_archive_runtime"||identity[0]?.active_role!=="atlas_archive_writer"||identity[0]?.database!==Bun.env.ATLAS_DATABASE_NAME||
      !login?.rolcanlogin||login.rolinherit||login.rolsuper||login.rolcreatedb||login.rolcreaterole||login.rolbypassrls||
      writer?.rolcanlogin||writer?.rolsuper||writer?.rolcreatedb||writer?.rolcreaterole||writer?.rolreplication||writer?.rolbypassrls||member?.inherit_option!==false||member?.set_option!==true){
    throw new Error("Archive ingest database capability identity check failed");
