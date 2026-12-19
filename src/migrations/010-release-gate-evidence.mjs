@@ -15,10 +15,9 @@ export const releaseGateEvidenceMigration = {
     "INSERT INTO release_gate_definitions(manifest_version,gate_id,title,required,evidence_type,validity_seconds) VALUES " + seed + " ON CONFLICT(manifest_version,gate_id) DO UPDATE SET title=EXCLUDED.title,required=EXCLUDED.required,evidence_type=EXCLUDED.evidence_type,validity_seconds=EXCLUDED.validity_seconds",
     "ALTER TABLE release_gate_definitions ENABLE ROW LEVEL SECURITY",
     "ALTER TABLE release_gate_evidence ENABLE ROW LEVEL SECURITY",
-    "CREATE POLICY release_gate_definitions_read ON release_gate_definitions FOR SELECT USING ((current_user IN ('atlas_api_runtime','atlas_api_reader') OR pg_has_role(current_user,'atlas_api_runtime','MEMBER')))",
-    "CREATE POLICY release_gate_evidence_read ON release_gate_evidence FOR SELECT USING ((current_user IN ('atlas_api_runtime','atlas_api_reader') OR pg_has_role(current_user,'atlas_api_runtime','MEMBER')))",
-    "REVOKE ALL ON release_gate_definitions,release_gate_evidence FROM PUBLIC",
-    "REVOKE INSERT,UPDATE,DELETE ON release_gate_definitions,release_gate_evidence FROM atlas_api_runtime,atlas_api_reader",
-    "GRANT SELECT ON release_gate_definitions,release_gate_evidence TO atlas_api_runtime,atlas_api_reader"
+    "CREATE POLICY release_gate_definitions_read ON release_gate_definitions FOR SELECT USING (true)",
+    "CREATE POLICY release_gate_evidence_read ON release_gate_evidence FOR SELECT USING (true)",
+    "CREATE POLICY release_gate_evidence_restore_insert ON release_gate_evidence FOR INSERT WITH CHECK (current_user = 'atlas_restore_runner')",
+    "REVOKE ALL ON release_gate_definitions,release_gate_evidence FROM PUBLIC"
   ]
 };
