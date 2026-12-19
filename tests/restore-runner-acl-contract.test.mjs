@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const sql = await readFile(new URL("../cloudflare/staging-restore-runner-least-privilege.sql", import.meta.url), "utf8");
+
+test("restore runner is a SET-only capability limited to disposable staging", () => {
+  assert.match(sql, /current_database\(\) !~\* '\(restore\|disposable\)'/);
+  assert.match(sql, /current_database\(\) !~\* 'staging'/);
+  assert.match(sql, /CREATE ROLE atlas_restore_runner NOLOGIN/);
+  assert.match(sql, /ALTER ROLE atlas_restore_runtime LOGIN NOINHERIT/);
+  assert.match(sql, /GRANT atlas_restore_runner TO atlas_restore_runtime WITH INHERIT FALSE, SET TRUE/);
+  assert.doesNotMatch(sql, /CREATE ROLE atlas_restore_runtime/);
+  assert.doesNotMatch(sql, /PASSWORD\s+'[^']+'/i);
+});
+
+test("restore runner can read and insert only the restore set without update or delete", () => {
+  assert.match(sql, /GRANT SELECT ON TABLE[\s\S]*public\.release_gate_definitions,[\s\S]*public\.release_gate_evidence[\s\S]*TO atlas_restore_runner/);
+  assert.match(sql, /GRANT INSERT ON TABLE[\s\S]*public\.release_gate_evidence[\s\S]*TO atlas_restore_runner/);
+  assert.match(sql, /GRANT USAGE,SELECT,UPDATE ON SEQUENCE/);
+  assert.match(sql, /privilege_type IN \('UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'\)/);
+  assert.match(sql, /release_gate_evidence','INSERT/);
+  assert.match(sql, /release_gate_definitions','INSERT/);
+});
