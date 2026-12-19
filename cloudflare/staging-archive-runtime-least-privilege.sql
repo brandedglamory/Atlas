@@ -7,7 +7,7 @@
 BEGIN;
 
 ALTER ROLE atlas_archive_runtime NOINHERIT;
-REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_archive_runtime;
+REVOKE ALL PRIVILEGES ON SCHEMA public FROM atlas_archive_runtime;\nREVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_archive_runtime;
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_archive_runtime;
 GRANT USAGE ON SCHEMA public TO atlas_archive_runtime;
 GRANT atlas_ingest_writer TO atlas_archive_runtime WITH INHERIT FALSE, SET TRUE;
@@ -38,7 +38,7 @@ BEGIN
     JOIN pg_roles member ON member.oid=m.member
     JOIN pg_roles granted ON granted.oid=m.roleid
     WHERE member.rolname='atlas_archive_runtime' AND granted.rolname='atlas_ingest_writer';
-  SELECT count(*) INTO membership_count FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_archive_runtime';
+  SELECT has_schema_privilege('atlas_archive_runtime','public','CREATE') INTO schema_create;\n  SELECT count(*) INTO membership_count FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member WHERE member.rolname='atlas_archive_runtime';
   SELECT count(*) INTO direct_table_privileges
     FROM information_schema.role_table_grants
     WHERE table_schema='public' AND grantee='atlas_archive_runtime';
@@ -47,7 +47,7 @@ BEGIN
     WHERE object_schema='public' AND grantee='atlas_archive_runtime';
   IF login_safe IS DISTINCT FROM true OR writer_safe IS DISTINCT FROM true
      OR membership_safe IS DISTINCT FROM true
-     OR membership_count <> 1 OR direct_table_privileges <> 0 OR direct_sequence_privileges <> 0 THEN
+     OR membership_count <> 1 OR schema_create IS DISTINCT FROM false OR direct_table_privileges <> 0 OR direct_sequence_privileges <> 0 THEN
     RAISE EXCEPTION 'Archive-ingest runtime privilege contract failed';
   END IF;
 END $$;
