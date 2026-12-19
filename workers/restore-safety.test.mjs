@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
+import { RESTORE_CONFIRMATION, RESTORE_SEQUENCE_TABLES, RESTORE_TABLES, digestRestoreTableRows, digestRestoreChecksums, validateRestoreTarget, validateSnapshot } from "./restore-safety.mjs";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 
 const safeTarget = {
@@ -88,4 +88,14 @@ test("restore requires client-side backup encryption and authenticated decryptio
   assert.match(script, /ATLAS_BACKUP_ENCRYPTION_KEY/);
   assert.match(script, /decryptBackupPayload\(encrypted, encryptionKey\)/);
   assert.match(script, /\.json\.gz\.enc/);
+});
+
+test("restore table checksums are deterministic across row and key ordering", () => {
+  const first = [{ id: "2", value: { z: 1, a: 2 } }, { id: "1", value: "stable" }];
+  const reordered = [{ value: "stable", id: "1" }, { value: { a: 2, z: 1 }, id: "2" }];
+  assert.equal(digestRestoreTableRows(first), digestRestoreTableRows(reordered));
+  assert.notEqual(digestRestoreTableRows(first), digestRestoreTableRows([{ id: "1", value: "changed" }]));
+  const manifestA = { users: "a".repeat(64), sessions: "b".repeat(64) };
+  const manifestB = { sessions: "b".repeat(64), users: "a".repeat(64) };
+  assert.equal(digestRestoreChecksums(manifestA), digestRestoreChecksums(manifestB));
 });
