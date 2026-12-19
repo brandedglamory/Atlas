@@ -74,6 +74,12 @@ export const migrations = [
     "ALTER TABLE watchlist_alerts ENABLE ROW LEVEL SECURITY",
     "CREATE POLICY watchlist_alerts_tenant_isolation ON watchlist_alerts FOR ALL USING (current_user IN ('atlas_backup_reader','atlas_restore_runner') OR EXISTS (SELECT 1 FROM watchlists w WHERE w.id=watchlist_id AND (w.user_id=nullif(current_setting('atlas.user_id',true),'')::uuid OR current_setting('atlas.user_role',true)='admin')))"
   ] }
+  ,{ version: 8, name: "fair_monitor_scheduling", statements: [
+    "ALTER TABLE endpoint_monitors ADD COLUMN IF NOT EXISTS next_check_at timestamptz",
+    "ALTER TABLE watchlists ADD COLUMN IF NOT EXISTS next_check_at timestamptz",
+    "CREATE INDEX IF NOT EXISTS endpoint_monitors_due_idx ON endpoint_monitors(next_check_at,created_at)",
+    "CREATE INDEX IF NOT EXISTS watchlists_due_idx ON watchlists(next_check_at,created_at)"
+  ] }
 ];
 
 export const LATEST_MIGRATION_VERSION = migrations.at(-1).version;
