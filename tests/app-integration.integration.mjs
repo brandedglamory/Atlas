@@ -106,8 +106,29 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     await runMigrations(restoreAdminSql);
     await adminSql.unsafe("CREATE ROLE atlas_restore_runtime LOGIN PASSWORD 'atlas_restore_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
     await adminSql.unsafe("GRANT CONNECT ON DATABASE " + restoreDatabaseName + " TO atlas_restore_runtime");
+    await restoreAdminSql.unsafe("ALTER DATABASE " + restoreDatabaseName + " OWNER TO atlas_owner");
+    await restoreAdminSql.unsafe("GRANT CONNECT ON DATABASE " + restoreDatabaseName + " TO atlas_owner");
+    await restoreAdminSql.unsafe("GRANT USAGE, CREATE ON SCHEMA public TO atlas_owner");
+    await restoreAdminSql.unsafe(`
+      DO $
+      DECLARE item record;
+      BEGIN
+        FOR item IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname='public' LOOP
+          EXECUTE format('ALTER TABLE %I.%I OWNER TO atlas_owner', item.schemaname, item.tablename);
+        END LOOP;
+        FOR item IN SELECT sequence_schema, sequence_name FROM information_schema.sequences WHERE sequence_schema='public' LOOP
+          EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO atlas_owner', item.sequence_schema, item.sequence_name);
+        END LOOP;
+      END
+      $;
+    `);
     const restoreAcl = await readFile(new URL("../cloudflare/staging-restore-runner-least-privilege.sql", import.meta.url), "utf8");
-    await restoreAdminSql.unsafe(restoreAcl);
+    const restoreMigrationOwnerSql = postgres("postgres://atlas_owner:atlas_owner_test_password@127.0.0.1:5432/" + restoreDatabaseName, { max: 1, ssl: false });
+    try {
+      await restoreMigrationOwnerSql.unsafe(restoreAcl);
+    } finally {
+      await restoreMigrationOwnerSql.end();
+    }
     const restoreUrl = "postgres://atlas_restore_runtime:atlas_restore_test_password@127.0.0.1:5432/" + restoreDatabaseName;
     restoreSql = createRoleScopedSql({
       url: restoreUrl,
