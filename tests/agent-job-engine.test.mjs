@@ -36,7 +36,8 @@ test("retry delay is bounded, exponential and deterministic per job", () => {
 test("enqueue validates tenant and returns the existing row for an idempotency conflict", async () => {
   let inserted = false;
   const sql = mockSql(async (query, args) => {
-    if (query.startsWith("INSERT")) {
+    if (query.startsWith("INSERT INTO audit_events")) return [];
+    if (query.startsWith("INSERT INTO agent_jobs")) {
       assert.match(query, /ON CONFLICT \(user_id,idempotency_key\)/);
       assert.equal(args[0], "tenant-1");
       if (inserted) return [];
@@ -89,7 +90,7 @@ test("heartbeat only renews a live lease owned by this worker and tenant", async
 
 test("completion is fenced by lease owner and tenant and accounts usage", async () => {
   let captured;
-  const sql=mockSql(async (query,args)=>{captured={query,args};return [{id:"job-1",status:"completed"}];});
+  const sql=mockSql(async (query,args)=>{if(query.startsWith("INSERT INTO audit_events"))return [];captured={query,args};return [{id:"job-1",status:"completed"}];});
   const row=await completeAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",result:{ok:true},tokensIn:10,tokensOut:20,costMicros:30});
   assert.equal(row.status,"completed");
   assert.match(captured.query,/lease_owner=\$2/);
@@ -100,7 +101,7 @@ test("completion is fenced by lease owner and tenant and accounts usage", async 
 
 test("failure diagnostics redact credentials and external URLs", async () => {
   let stored;
-  const sql=mockSql(async (query,args)=>{if(query.startsWith("SELECT id,attempts"))return [{id:"job-1",attempts:3,max_attempts:3}];stored=JSON.parse(args[4]);return [{id:"job-1",status:"dead_letter"}];});
+  const sql=mockSql(async (query,args)=>{if(query.startsWith("SELECT id,attempts"))return [{id:"job-1",attempts:3,max_attempts:3}];if(query.startsWith("INSERT INTO audit_events"))return [];stored=JSON.parse(args[4]);return [{id:"job-1",status:"dead_letter"}];});
   await failAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",error:"Bearer abc123 api_key=secret postgres://user:pass@db.example/app https://provider.example/path"});
   assert.doesNotMatch(stored.message,/abc123|secret|user:pass|provider\.example/);
   assert.match(stored.message,/\[redacted\]/);
@@ -109,7 +110,7 @@ test("failure diagnostics redact credentials and external URLs", async () => {
 test("failed jobs retry until max attempts, then dead-letter", async () => {
   let selected={id:"job-1",attempts:1,max_attempts:3};
   let update;
-  const sql=mockSql(async (query,args)=>{if(query.startsWith("SELECT id,attempts"))return [selected];update={query,args};return [{id:"job-1",status:args[3]}];});
+  const sql=mockSql(async (query,args)=>{if(query.startsWith("SELECT id,attempts"))return [selected];if(query.startsWith("INSERT INTO audit_events"))return [];update={query,args};return [{id:"job-1",status:args[3]}];});
   const retry=await failAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",error:"provider unavailable"});
   assert.equal(retry.status,"queued");
   assert.match(update.query,/next_run_at/);
