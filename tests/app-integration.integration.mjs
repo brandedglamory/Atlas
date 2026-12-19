@@ -130,6 +130,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(visibleJob.length, 1, "queue capability must claim cross-tenant jobs");
     const claimed = await tx.unsafe("UPDATE agent_jobs SET status='running',started_at=now() WHERE id=$1 RETURNING id", [job[0].id]);
     assert.equal(claimed.length, 1);
+    await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)", [owner[0].id]);
     await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,'{}'::jsonb)", [owner[0].id, job[0].id]);
     await tx.unsafe("SAVEPOINT invalid_owner_audit");
     let deniedWrongOwner = false;
