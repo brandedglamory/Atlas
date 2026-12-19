@@ -35,4 +35,6 @@ test("monitor and queue logins are NOINHERIT with SET-only capability membership
   assert.match(acl, /monitor_direct_tables<>0 OR monitor_direct_sequences<>0 OR queue_direct_tables<>0 OR queue_direct_sequences<>0/);
   assert.match(acl, /unexpected_monitor_members<>0 OR unexpected_queue_members<>0/);
   assert.match(acl, /monitor_writer_parents NOT IN \(1,2\) OR queue_writer_parents NOT IN \(1,2\)/);
+  assert.ok(acl.includes("monitor_login_members<>1 OR queue_login_members<>1"));
+  assert.ok(acl.includes("has_column_privilege('atlas_queue_writer','public.agent_jobs','user_id','UPDATE')"));
 });
