@@ -171,7 +171,7 @@ test("worker queue operations claim across tenants with fenced leases and audite
 
   const claimed = await claimAgentJobsForWorker(sql, { workerId:"worker-global", limit:5, leaseSeconds:600 });
   assert.equal(claimed[0].user_id, "tenant-2");
-  assert.match(queries[0].query, /LIMIT \\$1 FOR UPDATE SKIP LOCKED/);
+  assert.ok(queries[0].query.includes("LIMIT $1 FOR UPDATE SKIP LOCKED"));
   assert.doesNotMatch(queries[0].query, /user_id=\\$1/);
 
   const heartbeat = await heartbeatAgentJobForWorker(sql, { jobId:"job-1", workerId:"worker-global", leaseSeconds:600 });
