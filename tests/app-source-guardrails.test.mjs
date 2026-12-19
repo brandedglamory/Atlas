@@ -12,14 +12,19 @@ test("API failures return a generic response and correlation ID", () => {
   assert.doesNotMatch(source, /error:e instanceof Error\?e\.message/);
 });
 
-test("launch readiness blocks known incomplete security controls", () => {
-  for (const gate of [
-    "Email verification",
-    "Endpoint monitor SSRF protection",
-    "Request body size enforcement",
-    "Versioned database migrations",
-    "Reproducible application build",
-  ]) assert.ok(source.includes(gate), `Missing launch-readiness gate: ${gate}`);
+test("launch readiness uses commit-bound evidence rather than self-asserted flags", async () => {
+  assert.match(source, /evaluateReleaseGateEvidence/);
+  assert.match(source, /FROM release_gate_evidence/);
+  assert.match(source, /FROM release_gate_definitions/);
+  assert.match(source, /Bun\.env\.RENDER_GIT_COMMIT/);
+  assert.doesNotMatch(source, /ATLAS_RESTORE_TESTED|ATLAS_LEGAL_REVIEWED/);
+  const gates = await readFile(new URL("../src/release-gates.mjs", import.meta.url), "utf8");
+  for (const gate of ["legal.operator_identity","legal.popia_review","email.delivery","security.monitor_ssrf","security.request_limits","migration.compatibility","build.reproducible","tests.unit","tests.integration","artifact.provenance","backup.freshness","restore.drill","staging.acceptance","tenant.isolation"]) {
+    assert.ok(gates.includes(gate), `Missing evidence-backed release gate: ${gate}`);
+  }
+  const render = await readFile(new URL("../render.yaml", import.meta.url), "utf8");
+  const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
+  assert.doesNotMatch(render + envExample, /ATLAS_RESTORE_TESTED|ATLAS_LEGAL_REVIEWED/);
 });
 
 test("backup readiness reads status from the latest backup row", () => {
