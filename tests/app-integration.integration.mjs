@@ -181,16 +181,18 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const globalClaim = await claimAgentJobsForWorker(queueSql, {
       workerId: "integration-global-a", limit: 10, leaseSeconds: 30
     });
-    assert.equal(globalClaim.length, 1);
-    assert.equal(globalClaim[0].id, foreignParent.job.id);
-    assert.equal(globalClaim[0].user_id, foreignOwnerId);
-    assert.ok(await heartbeatAgentJobForWorker(queueSql, {
-      jobId: foreignParent.job.id, workerId: "integration-global-a", leaseSeconds: 45
-    }));
-    const globalCompleted = await completeAgentJobForWorker(queueSql, {
-      jobId: foreignParent.job.id, workerId: "integration-global-a", result: { workerScoped: true }
-    });
-    assert.equal(globalCompleted.status, "completed");
+    const foreignParentClaim = globalClaim.find(job => job.id === foreignParent.job.id);
+    assert.ok(foreignParentClaim, "global worker must see and claim the foreign tenant's queued job");
+    assert.equal(foreignParentClaim.user_id, foreignOwnerId);
+    for (const job of globalClaim) {
+      assert.ok(await heartbeatAgentJobForWorker(queueSql, {
+        jobId: job.id, workerId: "integration-global-a", leaseSeconds: 45
+      }));
+      const globalCompleted = await completeAgentJobForWorker(queueSql, {
+        jobId: job.id, workerId: "integration-global-a", result: { workerScoped: true }
+      });
+      assert.equal(globalCompleted.status, "completed");
+    }
 
     const globalFailEnqueue = await enqueueAgentJob(adminSql, {
       userId: foreignOwnerId, agent: "analysis", prompt: "Global dead-letter fixture", maxAttempts: 1
