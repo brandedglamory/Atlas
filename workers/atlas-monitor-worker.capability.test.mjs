@@ -32,9 +32,8 @@ test("monitor, queue, ingestion, backup status and retention SQL route to their 
   assert.match(worker, /queueSql\.begin\(async tx=>/);
   assert.match(worker, /queueSql\.unsafe\("INSERT INTO audit_events/);
   assert.match(worker, /backupStatusSql\.unsafe\("INSERT INTO backup_runs/);
-  assert.match(worker, /retentionSql\.unsafe\("DELETE FROM sessions/);
-  assert.match(worker, /retentionSql\.unsafe\("SELECT public\.atlas_prune_graph_retention\(\)"/);
-  assert.doesNotMatch(worker, /retentionSql\.unsafe\("DELETE FROM knowledge_(?:nodes|edges)/);
+  assert.match(worker, /retentionSql\\.unsafe\\("SELECT public\\.atlas_run_retention_batch\\(\\) AS deleted"/);
+  assert.doesNotMatch(worker, /DELETE FROM/);
 });
 
 test("worker closes every scoped pool and verifies the backup reader identity", () => {
