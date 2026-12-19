@@ -22,6 +22,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT INSERT ON TABLE public.audit_events TO atlas_archive_writer");
   await adminSql.unsafe("GRANT USAGE ON SEQUENCE public.knowledge_edges_id_seq, public.audit_events_id_seq TO atlas_archive_writer");
   await adminSql.unsafe("GRANT atlas_archive_writer TO atlas_api_runtime_test WITH INHERIT FALSE, SET TRUE");
+  await adminSql.unsafe("REVOKE INSERT, UPDATE, DELETE ON TABLE public.knowledge_nodes, public.knowledge_edges FROM atlas_api_runtime_test");
+  await adminSql.unsafe("REVOKE USAGE, SELECT ON SEQUENCE public.knowledge_edges_id_seq FROM atlas_api_runtime_test");
+  const graphAcl = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS node_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS edge_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS edge_sequence");
+  assert.equal(graphAcl[0].node_insert, false);
+  assert.equal(graphAcl[0].edge_update, false);
+  assert.equal(graphAcl[0].edge_sequence, false);
   await adminSql.end();
 
   const mailServer = createServer(async (req, res) => {
