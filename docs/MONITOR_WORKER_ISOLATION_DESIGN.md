@@ -82,13 +82,13 @@ Do not give the monitor capability broad delete access to all operational tables
 - The worker writes per-user audit rows when expiring/completing jobs. Queue capability must be able to append only the corresponding owner-attributed audit records; it must not gain general tenant audit mutation.
 - Monitor result writes must be tied to the same parent monitor and tenant. Alert writes must be tied to the same parent watchlist and tenant.
 - The current worker has separate provider fetch logic inside watchlist and agent-job execution. Consolidate it with the validated provider result and bounded response parsing before enabling the isolated worker.
-- The current RSS watchlist path calls `response.text()` without the bounded-reader helper used by the validated feed path. Add a strict response-size limit and XML parser/field validation as part of the refactor.
+- The current The RSS watchlist path now reads at most 1 MiB, processes at most 30 items, bounds title/URL/summary/date fields, accepts only credential-free HTTP(S) links, and treats invalid publication dates as null.
 - Backup run writes and backup snapshot reads are different privilege domains; do not accidentally place either in the monitor or queue capability.
 - Worker-level self-health probes currently write to `source_checks`; classify these explicitly as telemetry rather than granting general graph/ingestion permissions to the monitor role.
 
 
 
-## Prepared monitor/queue ACL contract (PR #246)
+## Prepared monitor/queue ACL contract (PR #247)
 
 A staging-only SQL contract now exists at `cloudflare/staging-monitor-queue-runtime-least-privilege.sql`. It assumes separate Neon-managed login roles and creates only NOLOGIN capability roles:
 
