@@ -349,6 +349,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(retentionRoleCheck[0].retention_execute, true);
   const retentionRun = await adminSql.begin(async tx => {
     await tx.unsafe("SAVEPOINT retention_batch_fixture");
+    const retentionOwner = await tx.unsafe(
+      "INSERT INTO users(email,display_name,password_hash) VALUES('retention-acl-owner@example.test','Retention ACL Owner','not-a-real-password-hash') RETURNING id"
+    );
+    const oldTerminalJobs = await tx.unsafe(
+      "INSERT INTO agent_jobs(user_id,agent,prompt,status,created_at) VALUES($1,'analysis','old dead-letter fixture','dead_letter',now()-interval '181 days'),($1,'analysis','old cancelled fixture','cancelled',now()-interval '181 days') RETURNING id",
+      [retentionOwner[0].id]
+    );
     await tx.unsafe("INSERT INTO knowledge_nodes(id,type,label,properties,source_url,observed_at) VALUES('retention-acl-source','source','Retention source','{}'::jsonb,'https://example.test/source',now()-interval '120 days'),('retention-acl-node','concept','Retention concept','{}'::jsonb,'https://example.test/concept',now()-interval '120 days'),('retention-acl-recent','concept','Recent concept','{}'::jsonb,'https://example.test/recent',now())");
     await tx.unsafe("INSERT INTO knowledge_edges(from_id,to_id,relation,source_url,observed_at) VALUES('retention-acl-source','retention-acl-node','references','https://example.test/edge',now()-interval '120 days')");
     await tx.unsafe("SET LOCAL ROLE atlas_retention_writer");
@@ -356,11 +363,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     await tx.unsafe("RESET ROLE");
     const retained = await tx.unsafe("SELECT id FROM knowledge_nodes WHERE id IN ('retention-acl-source','retention-acl-node','retention-acl-recent') ORDER BY id");
     assert.deepEqual(retained.map(row => row.id), ["retention-acl-recent","retention-acl-source"]);
+    const retainedJobs = await tx.unsafe("SELECT id FROM agent_jobs WHERE id=ANY($1::uuid[])", [oldTerminalJobs.map(row => row.id)]);
+    assert.equal(retainedJobs.length, 0, "dead-letter and cancelled jobs must be eligible for retention");
     await tx.unsafe("ROLLBACK TO SAVEPOINT retention_batch_fixture");
     return result;
   });
   assert.equal(retentionRun[0].deleted.old_graph_edges, 1);
   assert.equal(retentionRun[0].deleted.old_graph_nodes, 1);
+  assert.equal(retentionRun[0].deleted.old_agent_jobs, 2);
   console.log("ACL integration: backup status insert-only and retention execute-only verified");
   await adminSql.begin(async tx => {
     await tx.unsafe("SAVEPOINT rollback_acl_fixtures");
