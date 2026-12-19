@@ -92,6 +92,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   console.log("ACL integration: backup status and retention capability SQL applied");
   const backupStatusRoleCheck = await adminSql.begin(async tx => {
     await tx.unsafe("SET LOCAL ROLE atlas_backup_status_writer");
+    await tx.unsafe("SAVEPOINT backup_status_insert");
+    await tx.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES('acl-integration-backup',0,'success','disposable test')");
+    await tx.unsafe("ROLLBACK TO SAVEPOINT backup_status_insert");
     return tx.unsafe("SELECT current_user,has_table_privilege(current_user,'public.backup_runs','INSERT') AS backup_insert,has_table_privilege(current_user,'public.backup_runs','SELECT') AS backup_read,has_table_privilege(current_user,'public.users','SELECT') AS user_read,has_sequence_privilege(current_user,'public.backup_runs_id_seq','USAGE') AS backup_sequence");
   });
   assert.equal(backupStatusRoleCheck[0].backup_insert, true);
