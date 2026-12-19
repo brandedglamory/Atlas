@@ -24,7 +24,7 @@ test("archive writes assume the ingestion capability and set tenant audit contex
 
 test("archive runtime login is non-inheriting and has no direct data grants", () => {
   assert.match(roleAcl, /ALTER ROLE atlas_archive_runtime NOINHERIT/);
-  assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_archive_runtime/);
+  assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON SCHEMA public FROM atlas_archive_runtime/);\n  assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_archive_runtime/);
   assert.match(roleAcl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_archive_runtime/);
   assert.match(roleAcl, /GRANT atlas_ingest_writer TO atlas_archive_runtime WITH INHERIT FALSE, SET TRUE/);
   assert.match(roleAcl, /direct_table_privileges <> 0 OR direct_sequence_privileges <> 0/);
