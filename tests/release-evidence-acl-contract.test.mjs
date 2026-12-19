@@ -39,6 +39,7 @@ test("release evidence function enforces identity, manifest type, immutable refe
   assert.ok(sql.includes("p_evidence_type <> gate.evidence_type"));
   assert.ok(sql.includes("p_commit_sha !~ '^[0-9a-f]{40}$'"));
   assert.ok(sql.includes("p_evidence_digest !~ '^[0-9a-f]{64}$'"));
+  assert.ok(sql.includes("char_length(p_run_ref)>490"));
   assert.match(sql, /make_interval\(secs=>gate\.validity_seconds\)/);
   assert.match(sql, /p_details \?\| ARRAY\['password','secret','token','credential','database_url','api_key','authorization'\]/);
   assert.match(sql, /ON CONFLICT\(manifest_version,gate_id,commit_sha,run_ref\) DO NOTHING/);
