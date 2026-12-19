@@ -76,7 +76,7 @@ export async function claimAgentJobs(sql, { userId, workerId, limit = 5, leaseSe
   const batch = boundedInteger(limit, 5, 1, MAX_BATCH_SIZE, "limit");
   const lease = boundedInteger(leaseSeconds, 90, 15, MAX_LEASE_SECONDS, "leaseSeconds");
   return withTenant(sql, userId, async (tx, tenant) => tx.unsafe(
-    "WITH due AS (SELECT id FROM agent_jobs WHERE user_id=$1 AND status='queued' AND next_run_at<=now() AND attempts<max_attempts ORDER BY priority DESC,next_run_at,created_at FOR UPDATE SKIP LOCKED LIMIT $2) UPDATE agent_jobs j SET status='running',started_at=now(),attempts=j.attempts+1,lease_owner=$3,lease_expires_at=now()+($4::int * interval '1 second'),heartbeat_at=now(),error=NULL FROM due WHERE j.id=due.id AND j.user_id=$1 RETURNING j.id,j.user_id,j.agent,j.prompt,j.attempts,j.max_attempts,j.lease_owner,j.lease_expires_at",
+    "WITH due AS (SELECT id FROM agent_jobs WHERE user_id=$1 AND status='queued' AND next_run_at<=now() AND attempts<max_attempts ORDER BY priority DESC,next_run_at,created_at LIMIT $2 FOR UPDATE SKIP LOCKED) UPDATE agent_jobs j SET status='running',started_at=now(),attempts=j.attempts+1,lease_owner=$3,lease_expires_at=now()+($4::int * interval '1 second'),heartbeat_at=now(),error=NULL FROM due WHERE j.id=due.id AND j.user_id=$1 RETURNING j.id,j.user_id,j.agent,j.prompt,j.attempts,j.max_attempts,j.lease_owner,j.lease_expires_at",
     [tenant, batch, owner, lease]
   ));
 }
@@ -132,7 +132,7 @@ export async function reclaimExpiredAgentJobs(sql, { userId, limit = 50, retryBa
   const batch = boundedInteger(limit, 50, 1, MAX_BATCH_SIZE, "limit");
   return withTenant(sql, userId, async (tx, tenant) => {
     const expired = await tx.unsafe(
-      "SELECT id,attempts,max_attempts FROM agent_jobs WHERE user_id=$1 AND status='running' AND lease_expires_at<=now() ORDER BY lease_expires_at FOR UPDATE SKIP LOCKED LIMIT $2",
+      "SELECT id,attempts,max_attempts FROM agent_jobs WHERE user_id=$1 AND status='running' AND lease_expires_at<=now() ORDER BY lease_expires_at LIMIT $2 FOR UPDATE SKIP LOCKED",
       [tenant, batch]
     );
     const reclaimed = [];
