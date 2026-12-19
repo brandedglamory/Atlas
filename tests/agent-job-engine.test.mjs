@@ -55,7 +55,7 @@ test("enqueue validates tenant and returns the existing row for an idempotency c
 test("parent job references cannot cross tenant boundaries", async () => {
   let checked = false;
   const sql = mockSql(async (query, args) => {
-    assert.match(query, /SELECT id FROM agent_jobs WHERE id=\\$1 AND user_id=\\$2/);
+    assert.match(query, /SELECT id FROM agent_jobs WHERE id=\$1 AND user_id=\$2/);
     assert.deepEqual(args, ["foreign-parent", "tenant-1"]);
     checked = true;
     return [];
