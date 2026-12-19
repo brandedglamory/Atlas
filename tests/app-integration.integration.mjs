@@ -56,6 +56,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("CREATE ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
   await adminSql.unsafe("GRANT atlas_release_evidence_writer TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
   await adminSql.unsafe("GRANT atlas_release_evidence_owner TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
+  await adminSql.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA public TO atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner");
+  await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner");
   await adminSql.unsafe("ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner");
   await adminSql.unsafe("ALTER TABLE public.release_gate_evidence OWNER TO atlas_owner");
   const releaseEvidenceAcl = await readFile(new URL("../cloudflare/staging-release-evidence-runtime-least-privilege.sql", import.meta.url), "utf8");
