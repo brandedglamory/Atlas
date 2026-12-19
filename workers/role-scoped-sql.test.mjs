@@ -81,7 +81,7 @@ test("role-scoped SQL verifies its login and capability before worker startup", 
   });
   assert.equal(await sql.verify(), true);
   const queries = fake.calls.filter(x => x.type === "query").map(x => x.query);
-  assert.match(queries[0], /SELECT session_user AS login_role,current_database\\(\\) AS database_name/);
+  assert.ok(queries[0].includes("SELECT session_user AS login_role,current_database() AS database_name"));
   assert.equal(queries[1], 'SET LOCAL ROLE "atlas_monitor_writer"');
   assert.match(queries[2], /SELECT current_user AS capability_role/);
   await sql.end();
@@ -108,7 +108,7 @@ test("role-scoped SQL fails closed when the connected login or database is unexp
     expectedDatabase: "atlas_staging",
     postgresFactory: wrongDatabase.factory,
   });
-  await assert.rejects(sql2.unsafe("SELECT 1"), /database identity/);
+  await assert.rejects(sql2.unsafe("SELECT 1"), /login identity/);
   assert.equal(wrongDatabase.calls.some(x => x.query?.startsWith("SET LOCAL ROLE")), false);
   await sql2.end();
 });
