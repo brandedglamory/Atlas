@@ -57,9 +57,11 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   console.log("ACL integration: monitor and queue capability SQL applied");
   const monitorRoleCheck = await adminSql.begin(async tx => {
     await tx.unsafe("SET LOCAL ROLE atlas_monitor_writer");
-    return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.endpoint_monitors','SELECT') AS monitor_read, has_table_privilege(current_user,'public.endpoint_monitor_checks','INSERT') AS check_insert, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_table_privilege(current_user,'public.users','SELECT') AS user_read");
+    return tx.unsafe("SELECT current_user, has_table_privilege(current_user,'public.endpoint_monitors','SELECT') AS monitor_read, has_column_privilege(current_user,'public.endpoint_monitors','next_check_at','UPDATE') AS monitor_schedule_update, has_column_privilege(current_user,'public.endpoint_monitors','url','UPDATE') AS monitor_url_update, has_table_privilege(current_user,'public.endpoint_monitor_checks','INSERT') AS check_insert, has_table_privilege(current_user,'public.agent_jobs','SELECT') AS queue_read, has_table_privilege(current_user,'public.users','SELECT') AS user_read");
   });
   assert.equal(monitorRoleCheck[0].monitor_read, true);
+  assert.equal(monitorRoleCheck[0].monitor_schedule_update, true);
+  assert.equal(monitorRoleCheck[0].monitor_url_update, false);
   assert.equal(monitorRoleCheck[0].check_insert, true);
   assert.equal(monitorRoleCheck[0].queue_read, false);
   assert.equal(monitorRoleCheck[0].user_read, false);
