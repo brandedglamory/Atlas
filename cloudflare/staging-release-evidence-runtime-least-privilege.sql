@@ -14,9 +14,9 @@ BEGIN
 END
 $$;
 
-ALTER ROLE atlas_release_evidence_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-ALTER ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-ALTER ROLE atlas_release_evidence_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE atlas_release_evidence_writer NOLOGIN NOINHERIT;
+ALTER ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT;
+ALTER ROLE atlas_release_evidence_runtime LOGIN NOINHERIT;
 
 GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime, atlas_release_evidence_writer, atlas_release_evidence_owner;
 GRANT CREATE ON SCHEMA public TO atlas_release_evidence_owner;
