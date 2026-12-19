@@ -21,6 +21,7 @@ test("retention batch uses bounded age predicates for authentication and operati
   assert.match(retention, /status IN \('completed','failed'\)/);
   assert.match(retention, /observed_at < now\(\)-interval '90 days'/);
   assert.match(retention, /type <> 'source'/);
+  assert.match(retention, /AND NOT EXISTS\\s*\\(\\s*SELECT 1 FROM public\\.knowledge_edges e\\s*WHERE e\\.from_id=n\\.id OR e\\.to_id=n\\.id\\s*\\)/);
 });
 
 test("retention batch is SECURITY DEFINER with a fixed search path and execute-only worker role", () => {
