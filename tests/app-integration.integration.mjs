@@ -24,8 +24,10 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("CREATE ROLE atlas_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
   const apiRoleAcl = await readFile(new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(apiRoleAcl.replaceAll("atlas_api_runtime", "atlas_api_runtime_test"));
-  const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update");
+  const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','SELECT') AS release_evidence_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','INSERT') AS release_evidence_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update");
   assert.equal(apiRoleCheck[0].users_read, true);
+  assert.equal(apiRoleCheck[0].release_evidence_read, true);
+  assert.equal(apiRoleCheck[0].release_evidence_insert, false);
   assert.equal(apiRoleCheck[0].graph_insert, false);
   assert.equal(apiRoleCheck[0].graph_update, false);
   assert.equal(apiRoleCheck[0].graph_sequence, false);
