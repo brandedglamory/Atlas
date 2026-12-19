@@ -63,6 +63,20 @@ jobs:
         run: bun build cloudflare/worker.ts --target=browser --outdir /tmp/atlas-edge-build
       - name: Bundle staging Hyperdrive probe with Wrangler without deploying
         run: bunx wrangler@4 deploy --config cloudflare/wrangler.staging-connectivity.jsonc --dry-run --outdir /tmp/atlas-staging-probe-build
+      - name: Create immutable build provenance manifest
+        run: |
+          mkdir -p /tmp/atlas-build-provenance
+          find /tmp/atlas-app-build /tmp/atlas-worker-build /tmp/jarvis-build /tmp/atlas-api-staging-build /tmp/atlas-staging-ingest-build /tmp/atlas-edge-build /tmp/atlas-staging-probe-build -type f -print0 | sort -z | xargs -0 -r sha256sum > /tmp/atlas-build-provenance/files.sha256
+          FILES_DIGEST="$(sha256sum /tmp/atlas-build-provenance/files.sha256 | awk '{print $1}')"
+          printf '{"commitSha":"%s","runId":"%s","filesDigest":"%s"}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$FILES_DIGEST" > /tmp/atlas-build-provenance/manifest.json
+      - name: Upload reproducible build provenance
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-build-provenance
+          path: /tmp/atlas-build-provenance/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload staging probe bundle artifact
         uses: actions/upload-artifact@v7
         with:
@@ -134,3 +148,65 @@ jobs:
           bun-version: "1.4.4"
       - name: Test mobile staging API client contract
         run: bun test apps/mobile/src/api.test.mjs
+
+  publish-release-evidence:
+    needs: [ingestion-validation, app-integration, mobile-validation]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install release evidence publisher dependencies
+        run: bun install --frozen-lockfile
+      - name: Download build provenance when compilation succeeded
+        if: needs.ingestion-validation.result == 'success'
+        uses: actions/download-artifact@v7
+        with:
+          name: atlas-build-provenance
+          path: /tmp/atlas-build-provenance
+      - name: Calculate provenance digest and gate results
+        id: evidence
+        env:
+          INGESTION_RESULT: ${{ needs.ingestion-validation.result }}
+          INTEGRATION_RESULT: ${{ needs.app-integration.result }}
+          MOBILE_RESULT: ${{ needs.mobile-validation.result }}
+        run: |
+          BUILD_MANIFEST_DIGEST=""
+          if [ -f /tmp/atlas-build-provenance/manifest.json ]; then
+            BUILD_MANIFEST_DIGEST="$(sha256sum /tmp/atlas-build-provenance/manifest.json | awk '{print $1}')"
+          fi
+          printf 'ATLAS_RELEASE_EVIDENCE_CONTEXT={"buildManifestDigest":"%s"}\n' "$BUILD_MANIFEST_DIGEST" >> "$GITHUB_ENV"
+          BUILD_RESULT="failed"
+          UNIT_RESULT="failed"
+          INTEGRATION_RESULT_VALUE="failed"
+          MIGRATION_RESULT="failed"
+          SECURITY_RESULT="failed"
+          PROVENANCE_RESULT="failed"
+          if [ "$INGESTION_RESULT" = "success" ]; then
+            BUILD_RESULT="passed"
+            SECURITY_RESULT="passed"
+            if [ -n "$BUILD_MANIFEST_DIGEST" ]; then PROVENANCE_RESULT="passed"; fi
+          fi
+          if [ "$INGESTION_RESULT" = "success" ] && [ "$MOBILE_RESULT" = "success" ]; then UNIT_RESULT="passed"; fi
+          if [ "$INTEGRATION_RESULT" = "success" ]; then
+            INTEGRATION_RESULT_VALUE="passed"
+            MIGRATION_RESULT="passed"
+          fi
+          if [ "$INGESTION_RESULT" = "success" ] && [ "$INTEGRATION_RESULT" = "success" ]; then SECURITY_RESULT="passed"; fi
+          printf 'ATLAS_RELEASE_GATE_RESULTS=[{"gateId":"build.reproducible","result":"%s"},{"gateId":"tests.unit","result":"%s"},{"gateId":"tests.integration","result":"%s"},{"gateId":"migration.compatibility","result":"%s"},{"gateId":"security.static","result":"%s"},{"gateId":"artifact.provenance","result":"%s"}]\n' "$BUILD_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT_VALUE" "$MIGRATION_RESULT" "$SECURITY_RESULT" "$PROVENANCE_RESULT" >> "$GITHUB_ENV"
+      - name: Publish commit-bound release evidence
+        env:
+          ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+        run: bun scripts/publish-release-gate-evidence.mjs
+      - name: Upload release evidence artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-release-gate-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/release-gate-evidence.json
+          if-no-files-found: error
+          retention-days: 30
