@@ -75,3 +75,14 @@ The API Worker was updated to version `1f877432-6630-4681-af55-b7748da9eebc`; li
 ## Render runtime graph write boundary — 2026-12-17
 
 The Render application login `atlas_api_runtime` is now `NOINHERIT`, can read the global graph, but cannot insert/update graph nodes or edges and cannot use the graph edge sequence. Its account/tenant CRUD, audit append and backup-run privileges remain intact. A live read-only check as this role confirmed the graph is readable (1,578 nodes / 1,703 edges) while graph insert/update are false. All global graph mutations are now reserved for `atlas_ingest_writer`.
+
+## Live staging verification — 2026-12-19
+
+This section supersedes earlier role and schema snapshots in the historical rollout notes above.
+
+- The isolated Neon `atlas_staging` main branch is at schema version 9.
+- `atlas_worker` and `atlas_ingest_runtime` are LOGIN/NOINHERIT identities with no direct table or sequence grants; each successfully activated its one SET-only capability role in a live staging probe.
+- `atlas_api_reader` and `atlas_ingest_writer` are now NOLOGIN/NOINHERIT capability roles. Their NOINHERIT hardening was applied to the staging branch and both login handshakes were re-tested successfully.
+- The deployed Cloudflare `atlas-staging-ingest` Worker is at version `858bbb16-7a2c-4825-9688-a65d3bee9e19` (100% traffic), with its Hyperdrive binding and five-minute cron configured. Configuration is verified; this does not by itself prove a recent scheduled invocation succeeded.
+- Migration 10 and the release-evidence writer remain source-only. The disposable restore database is schema 9 but its restore login/capability ACL is not yet corrected; do not run a restore until the new runtime login and SET-only capability are verified.
+- No production database, Worker, credentials or traffic were changed.
