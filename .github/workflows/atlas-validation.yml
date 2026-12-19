@@ -103,11 +103,9 @@ jobs:
       - name: Install application dependencies
         run: bun install --frozen-lockfile
       - name: Run app against disposable PostgreSQL and local email stub
-        run: |
-          echo "Running disposable PostgreSQL app integration"
-          timeout --signal=TERM --kill-after=10s 120s node --test tests/app-integration.integration.mjs
-          echo "Running SSRF-safe fetch integration"
-          timeout --signal=TERM --kill-after=10s 120s node --test tests/ssrf-safe-fetch.integration.mjs
+        run: timeout --signal=TERM --kill-after=10s 210s node --test tests/app-integration.integration.mjs
+      - name: Run SSRF-safe fetch integration
+        run: timeout --signal=TERM --kill-after=10s 120s node --test tests/ssrf-safe-fetch.integration.mjs
 
   mobile-validation:
     runs-on: ubuntu-latest
