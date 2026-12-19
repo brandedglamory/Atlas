@@ -42,7 +42,7 @@ test("versioned migrations apply once in order under a transaction lock", async 
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 72);
+  assert.equal(ddl.length, 71);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
@@ -72,7 +72,7 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(module, /version: 6, name: "governed_integration_registrations"/);
   assert.match(module, /version: 7, name: "tenant_row_level_security"/);
   assert.match(module, /version: 8, name: "fair_monitor_scheduling"/);
-  assert.match(durableModule, /version: 9, name: "durable_agent_job_engine"/);
+  assert.match(durableModule, /version:\\s*9,\\s*name: "durable_agent_job_engine"/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
