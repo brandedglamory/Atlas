@@ -72,7 +72,9 @@ BEGIN
     RAISE EXCEPTION 'release evidence type or result mismatch';
   END IF;
   IF p_commit_sha IS NULL OR p_evidence_digest IS NULL OR p_run_ref IS NULL
-     OR p_commit_sha !~ '^[0-9a-f]{40}
+     OR p_commit_sha !~ '^[0-9a-f]{40}$'
+     OR p_evidence_digest !~ '^[0-9a-f]{64}$'
+     OR p_run_ref !~ '^https://[^[:space:]]{1,490}$' THEN
     RAISE EXCEPTION 'invalid release evidence reference';
   END IF;
   IF p_verified_at IS NULL OR p_expires_at IS NULL OR p_verified_at > now()+interval '5 minutes'
