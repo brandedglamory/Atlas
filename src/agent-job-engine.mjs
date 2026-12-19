@@ -56,6 +56,13 @@ export async function enqueueAgentJob(sql, input) {
   if (nextRunAt && Number.isNaN(nextRunAt.getTime())) throw new Error("nextRunAt must be a valid date");
 
   return withTenant(sql, input.userId, async (tx, userId) => {
+    if (parentJobId) {
+      const parent = await tx.unsafe(
+        "SELECT id FROM agent_jobs WHERE id=$1 AND user_id=$2 LIMIT 1",
+        [parentJobId, userId]
+      );
+      if (!parent[0]) throw new Error("parentJobId must reference a job owned by the same tenant");
+    }
     const rows = await tx.unsafe(
       "INSERT INTO agent_jobs(user_id,agent,prompt,status,priority,max_attempts,parent_job_id,idempotency_key,next_run_at) VALUES($1,$2,$3,'queued',$4,$5,$6,$7,COALESCE($8::timestamptz,now())) ON CONFLICT (user_id,idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id,user_id,agent,status,attempts,max_attempts,priority,next_run_at,created_at",
       [userId, agent, prompt, priority, maxAttempts, parentJobId, idempotencyKey, nextRunAt ? nextRunAt.toISOString() : null]
