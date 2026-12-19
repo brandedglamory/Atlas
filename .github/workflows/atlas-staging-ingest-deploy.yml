@@ -65,6 +65,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Record deployed Worker timestamp
+        id: deployed
+        run: echo "deployed_at=$(date -u +%s)" >> "$GITHUB_OUTPUT"
       - name: Verify public liveness and authentication guard
         shell: bash
         run: |
@@ -86,11 +89,14 @@ jobs:
           test "$post_status" = "401" || { echo "Expected unauthenticated POST /run to return 401; received $post_status."; exit 1; }
           echo "The Worker retains its existing authentication secret and runs its isolated ingestion on the configured five-minute cron."
 
-      - name: Verify fresh USGS and GDACS ingestion with explicit NASA status
+      - name: Verify fresh post-deployment USGS and GDACS ingestion with explicit NASA status
         shell: bash
+        env:
+          DEPLOYED_AT: ${{ steps.deployed.outputs.deployed_at }}
         run: |
           api="https://atlas-api-staging.brandedglamory-atlas.workers.dev"
           response_file="$(mktemp)"
+          deployed_epoch="${DEPLOYED_AT:-0}"
           trap 'rm -f "$response_file"' EXIT
           timestamp_epoch() {
             local value="$1"
@@ -115,9 +121,10 @@ jobs:
             nasa_epoch="$(timestamp_epoch "$nasa_checked")"
             gdacs_epoch="$(timestamp_epoch "$gdacs_checked")"
             fresh_after=$((now_epoch - 600))
-            echo "Ingestion record ages (seconds): run=$((now_epoch - last_run_epoch)) USGS=$((now_epoch - usgs_epoch)) NASA=$((now_epoch - nasa_epoch)) GDACS=$((now_epoch - gdacs_epoch))"
+            echo "Ingestion record ages (seconds): run=$((now_epoch - last_run_epoch)) USGS=$((now_epoch - usgs_epoch)) NASA=$((now_epoch - nasa_epoch)) GDACS=$((now_epoch - gdacs_epoch)); post-deployment run age=$((last_run_epoch - deployed_epoch))"
 
             if [ "$http_code" = "200" ] &&
+              [ "$last_run_epoch" -gt "$deployed_epoch" ] &&
               [ "$last_run_epoch" -ge "$fresh_after" ] &&
               [ "$usgs_epoch" -ge "$fresh_after" ] &&
               [ "$nasa_epoch" -ge "$fresh_after" ] &&
