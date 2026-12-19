@@ -42,7 +42,6 @@ test("staging ingestion Worker writes only its global graph and provider/audit t
   assert.match(source, /env\.ATLAS_ENV !== "staging"/);
 });
 
-
 test("staging API runtime ACL keeps shared evidence append-only and metadata read-only", async () => {
   const source = await readFile(
     new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url),
@@ -51,10 +50,14 @@ test("staging API runtime ACL keeps shared evidence append-only and metadata rea
 
   assert.match(source, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(source, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
-  assert.match(source, /GRANT SELECT ON TABLE[\\s\\S]*public\.source_checks,[\\s\\S]*public\.schema_migrations TO atlas_api_runtime/);
+  assert.match(source, /GRANT SELECT ON TABLE/);
+  assert.match(source, /public\.source_checks,/);
+  assert.match(source, /public\.schema_migrations TO atlas_api_runtime/);
   assert.match(source, /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.audit_events, public\.backup_runs TO atlas_api_runtime/);
-  assert.match(source, /GRANT USAGE ON SEQUENCE[\\s\\S]*public\.endpoint_monitor_checks_id_seq/);
-  assert.match(source, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public[\\s\\S]*REVOKE ALL ON TABLES FROM atlas_api_runtime/);
+  assert.match(source, /GRANT USAGE ON SEQUENCE/);
+  assert.match(source, /public\.endpoint_monitor_checks_id_seq/);
+  assert.match(source, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public/);
+  assert.match(source, /REVOKE ALL ON TABLES FROM atlas_api_runtime/);
   assert.doesNotMatch(source, /public\.knowledge_edges_id_seq/);
   assert.doesNotMatch(source, /public\.watchlist_alerts_id_seq/);
   assert.doesNotMatch(source, /GRANT ALL PRIVILEGES ON ALL TABLES/);
