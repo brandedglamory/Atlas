@@ -22,7 +22,7 @@ GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime, atlas_release_ev
 GRANT CREATE ON SCHEMA public TO atlas_release_evidence_owner;
 GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHERIT FALSE, SET TRUE;
 -- Temporary SET-only membership lets the migration owner assume the function owner while creating its SECURITY DEFINER function.
-GRANT atlas_release_evidence_owner TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET TRUE;
+GRANT atlas_release_evidence_owner TO atlas_owner WITH INHERIT FALSE, SET TRUE;
 GRANT SELECT ON TABLE public.release_gate_definitions TO atlas_release_evidence_owner;
 GRANT SELECT, INSERT ON TABLE public.release_gate_evidence TO atlas_release_evidence_owner;
 
@@ -127,7 +127,6 @@ GRANT EXECUTE ON FUNCTION public.atlas_record_release_gate_evidence(integer,text
   TO atlas_release_evidence_writer;
 
 RESET ROLE;
-REVOKE atlas_release_evidence_owner FROM atlas_owner;
 REVOKE CREATE ON SCHEMA public FROM atlas_release_evidence_owner;
 
 DO $$
@@ -146,6 +145,7 @@ DECLARE
   owner_ok boolean;
   owner_parent_members integer;
   owner_members integer;
+  owner_total_members integer;
   owner_can_read_definitions boolean;
   owner_can_read_evidence boolean;
   owner_can_insert_evidence boolean;
@@ -181,9 +181,16 @@ BEGIN
   SELECT count(*) INTO owner_members
   FROM pg_auth_members m
   JOIN pg_roles granted ON granted.oid=m.roleid
+  JOIN pg_roles member ON member.oid=m.member
+  WHERE granted.rolname='atlas_release_evidence_owner'
+    AND member.rolname='atlas_owner'
+    AND NOT m.inherit_option AND m.set_option AND NOT m.admin_option;
+  SELECT count(*) INTO owner_total_members
+  FROM pg_auth_members m
+  JOIN pg_roles granted ON granted.oid=m.roleid
   WHERE granted.rolname='atlas_release_evidence_owner';
-  IF owner_ok IS DISTINCT FROM true OR owner_parent_members<>0 OR owner_members<>0 THEN
-    RAISE EXCEPTION 'release evidence owner must be a non-login, unprivileged, isolated function owner';
+  IF owner_ok IS DISTINCT FROM true OR owner_parent_members<>0 OR owner_members<>1 OR owner_total_members<>1 THEN
+    RAISE EXCEPTION 'release evidence owner must be non-login and SET-assumable only by the migration owner';
   END IF;
 
   SELECT
