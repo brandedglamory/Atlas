@@ -26,7 +26,7 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
 
 test("migration verifies the required and denied API table privileges", () => {
   for (const key of [
-    "api_runtime_no_role_memberships",
+    "api_runtime_no_role_memberships", "api_runtime_read_release_definitions", "api_runtime_read_release_evidence",
     "api_runtime_insert_users", "api_runtime_update_users", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions",
     "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
@@ -46,6 +46,13 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
     "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations",
   ]) assert.match(migration, new RegExp(key));
+});
+
+test("logical backup reader receives read-only access to the release ledger", () => {
+  assert.match(migration, /GRANT SELECT ON TABLE public\.release_gate_definitions, public\.release_gate_evidence TO atlas_backup_reader/);
+  assert.match(migration, /REVOKE INSERT, UPDATE, DELETE ON TABLE public\.release_gate_definitions, public\.release_gate_evidence FROM atlas_backup_reader/);
+  for (const key of ["backup_read_release_definitions","backup_read_release_evidence"]) assert.match(migration, new RegExp(key));
+  for (const key of ["backup_insert_release_evidence","backup_update_release_evidence","backup_delete_release_evidence"]) assert.match(migration, new RegExp(key));
 });
 
 test("standalone staging ACL SQL matches the same least-privilege allowlist", () => {
