@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRoleScopedSql } from "../workers/role-scoped-sql.mjs";
 import { RELEASE_GATES, RELEASE_GATE_MANIFEST_VERSION } from "../src/release-gates.mjs";
 
 const GATE_BY_ID = new Map(RELEASE_GATES.map(gate => [gate.id, gate]));
@@ -53,12 +54,28 @@ export function createReleaseEvidencePayload({
   return { artifact, serialized, evidenceDigest };
 }
 
-export async function publishReleaseEvidence({ sqlFactory, databaseUrl, payload, evidenceDigest }) {
+export async function publishReleaseEvidence({
+  roleScopedSqlFactory = createRoleScopedSql,
+  postgresFactory = postgres,
+  databaseUrl,
+  expectedDatabase,
+  payload,
+  evidenceDigest
+}) {
   if (!databaseUrl) return { published: false, reason: "missing_writer_database_url", rows: 0 };
-  if (typeof sqlFactory !== "function") throw new Error("A SQL factory is required");
-  const sql = sqlFactory(databaseUrl, { max: 1, ssl: "require", prepare: false, connect_timeout: 10 });
+  if (typeof roleScopedSqlFactory !== "function") throw new Error("A role-scoped SQL factory is required");
+  const sql = roleScopedSqlFactory({
+    url: databaseUrl,
+    loginRole: "atlas_release_evidence_runtime",
+    capabilityRole: "atlas_release_evidence_writer",
+    expectedDatabase,
+    applicationName: "ATLAS release evidence publisher",
+    postgresFactory,
+    ssl: "require"
+  });
   let rows = 0;
   try {
+    await sql.verify();
     for (const gateResult of payload.gates) {
       const gate = GATE_BY_ID.get(gateResult.gateId);
       const verifiedAt = new Date(payload.verifiedAt);
@@ -81,7 +98,7 @@ export async function publishReleaseEvidence({ sqlFactory, databaseUrl, payload,
       rows++;
     }
   } finally {
-    await sql.end({ timeout: 5 });
+    await sql.end();
   }
   return { published: true, reason: null, rows };
 }
@@ -120,8 +137,9 @@ async function main() {
     evidenceDigest
   }));
   const result = await publishReleaseEvidence({
-    sqlFactory: postgres,
+    postgresFactory: postgres,
     databaseUrl: process.env.ATLAS_RELEASE_EVIDENCE_DATABASE_URL,
+    expectedDatabase: process.env.ATLAS_RELEASE_EVIDENCE_DATABASE_NAME || undefined,
     payload: artifact,
     evidenceDigest
   });
