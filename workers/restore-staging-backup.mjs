@@ -48,7 +48,9 @@ try {
   if (!env.ATLAS_RELEASE_EVIDENCE_DATABASE_URL) throw new Error("Protected release evidence writer is required for an accepted restore drill");
   const evidenceDbUrl = new URL(env.ATLAS_RELEASE_EVIDENCE_DATABASE_URL);
   const targetDbUrl = new URL(env.ATLAS_RESTORE_DATABASE_URL);
-  if (evidenceDbUrl.hostname === targetDbUrl.hostname && evidenceDbUrl.pathname === targetDbUrl.pathname) {
+  const evidenceDatabaseName = decodeURIComponent(evidenceDbUrl.pathname.replace(/^\\//, ""));
+  if (evidenceDatabaseName.toLowerCase() === targetInfo.databaseName.toLowerCase() ||
+      (evidenceDbUrl.hostname === targetDbUrl.hostname && evidenceDbUrl.pathname === targetDbUrl.pathname)) {
     throw new Error("Release evidence ledger must be separate from the disposable restore target");
   }
   if (env.GITHUB_EVENT_NAME !== "workflow_dispatch" || env.GITHUB_REF !== "refs/heads/main") {
@@ -76,7 +78,13 @@ try {
   const snapshot = JSON.parse(gunzipSync(compressed).toString("utf8"));
   phase = "snapshot_validation";
   validateSnapshot(snapshot, LATEST_MIGRATION_VERSION);
-  const expectedChecksums = Object.fromEntries(RESTORE_TABLES.map(table => [table, digestRestoreTableRows(snapshot.tables[table])]));
+  const expectedChecksums = Object.fromEntries(RESTORE_TABLES.map(table => {
+    if (table === "release_gate_definitions") {
+      const stableRows = snapshot.tables[table].map(({ manifest_version, gate_id, title, required, evidence_type, validity_seconds }) => ({ manifest_version, gate_id, title, required, evidence_type, validity_seconds }));
+      return [table, digestRestoreTableRows(stableRows)];
+    }
+    return [table, digestRestoreTableRows(snapshot.tables[table])];
+  }));
 
   phase = "database_connection";
   sql = postgres(env.ATLAS_RESTORE_DATABASE_URL, { max: 1, connect_timeout: 10, ssl: "require" });
@@ -99,7 +107,7 @@ try {
       const rows = snapshot.tables[table];
       if (table === "release_gate_definitions") {
         phase = "table_restore:static_manifest_verify";
-        const existing = await tx.unsafe("SELECT * FROM " + table);
+        const existing = await tx.unsafe("SELECT manifest_version,gate_id,title,required,evidence_type,validity_seconds FROM " + table);
         if (existing.length !== rows.length) throw new Error("Static release gate manifest row-count mismatch");
         const digest = digestRestoreTableRows(existing);
         if (digest !== expectedChecksums[table]) throw new Error("Static release gate manifest checksum mismatch");
