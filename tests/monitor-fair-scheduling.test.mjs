@@ -16,6 +16,7 @@ test("migration 8 adds indexed due-time scheduling for monitors and watchlists",
 test("monitor worker claims bounded due rows with SKIP LOCKED", () => {
   assert.match(worker, /endpoint_monitors WHERE next_check_at IS NULL OR next_check_at<=now\(\)/);
   assert.match(worker, /watchlists WHERE next_check_at IS NULL OR next_check_at<=now\(\)/);
-  assert.equal((worker.match(/FOR UPDATE SKIP LOCKED LIMIT (?:50|20)/g) || []).length, 2);
+  assert.equal((worker.match(/LIMIT (?:50|20) FOR UPDATE SKIP LOCKED/g) || []).length, 2);
+  assert.doesNotMatch(worker, /FOR UPDATE SKIP LOCKED LIMIT/);
   assert.doesNotMatch(worker, /ORDER BY created_at ASC LIMIT (?:100|200)/);
 });
