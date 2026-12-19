@@ -75,7 +75,7 @@ for(const ev of (kgEonet?.events||[]).slice(0,150)){const id="eonet:"+ev.id,geom
 
 const expiredJobs=await queueSql.begin(async tx=>{
  const jobs=await tx.unsafe("UPDATE agent_jobs SET status='failed',result=$1::jsonb,completed_at=now() WHERE status='running' AND COALESCE(started_at,created_at)<now()-interval '30 minutes' RETURNING id,user_id,agent",[JSON.stringify({error:"Worker lease expired after 30 minutes. Task marked failed; submit again if needed."})]);
- for(const job of jobs)await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.expired','agent_job',$2,$3::jsonb)",[job.user_id,job.id,JSON.stringify({agent:job.agent,reason:"worker_lease_expired"})]);
+ for(const job of jobs){await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)",[job.user_id]);await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.expired','agent_job',$2,$3::jsonb)",[job.user_id,job.id,JSON.stringify({agent:job.agent,reason:"worker_lease_expired"})]);}
  return jobs;
 })
 const queuedJobs=await queueSql.unsafe("WITH picked AS (SELECT id FROM agent_jobs WHERE status='queued' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 5) UPDATE agent_jobs j SET status='running',started_at=now() FROM picked WHERE j.id=picked.id RETURNING j.id,j.user_id,j.agent,j.prompt");
@@ -96,11 +96,11 @@ if(queuedJobs.length){
   let result=job.agent==="research"?{engine:"Research agent",task:job.prompt,research}:job.agent==="analysis"?{engine:"Analysis agent",task:job.prompt,analysis,interpretation:"Descriptive statistics only; no causal inference."}:job.agent==="monitoring"?{engine:"Monitoring agent",task:job.prompt,monitoring}:job.agent==="knowledge"?{engine:"Knowledge graph agent",task:job.prompt,knowledge}:{engine:"Multi-agent orchestrator",task:job.prompt,delegation:["research","analysis","monitoring","knowledge"],agents:{research,analysis,monitoring,knowledge},method:"Analysed validated source results available for this run; unavailable sources are marked explicitly."};
   result.completedAt=new Date().toISOString();await queueSql.begin(async tx=>{
   const updated=await tx.unsafe("UPDATE agent_jobs SET status='completed',result=$2::jsonb,completed_at=now() WHERE id=$1 RETURNING id,user_id,agent",[job.id,JSON.stringify(result)]);
-  if(updated[0])await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,$3::jsonb)",[updated[0].user_id,updated[0].id,JSON.stringify({agent:updated[0].agent,worker:"atlas-monitor-worker"})]);
+  if(updated[0]){await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)",[updated[0].user_id]);await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,$3::jsonb)",[updated[0].user_id,updated[0].id,JSON.stringify({agent:updated[0].agent,worker:"atlas-monitor-worker"})]);}
  });agentJobsCompleted++;
  }catch(err){agentJobsFailed++;await queueSql.begin(async tx=>{
   const updated=await tx.unsafe("UPDATE agent_jobs SET status='failed',result=$2::jsonb,completed_at=now() WHERE id=$1 RETURNING id,user_id,agent",[job.id,JSON.stringify({error:String(err).slice(0,500)})]);
-  if(updated[0])await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.failed','agent_job',$2,$3::jsonb)",[updated[0].user_id,updated[0].id,JSON.stringify({agent:updated[0].agent,reason:"worker_job_failed"})]);
+  if(updated[0]){await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)",[updated[0].user_id]);await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.failed','agent_job',$2,$3::jsonb)",[updated[0].user_id,updated[0].id,JSON.stringify({agent:updated[0].agent,reason:"worker_job_failed"})]);}
  });}}
 }
 const monitors=await monitorSql.unsafe("SELECT id,url FROM endpoint_monitors ORDER BY created_at ASC LIMIT 100");
