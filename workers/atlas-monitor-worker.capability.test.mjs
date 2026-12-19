@@ -60,3 +60,8 @@ test("monitor worker container includes its shared runtime source modules", () =
   assert.match(dockerfile, /COPY --chown=bun:bun src \.\/src/);
   assert.match(dockerfile, /COPY --chown=bun:bun workers \.\/workers/);
 });
+
+test("staging external runner does not fail solely because no in-cluster self URL is configured", () => {
+  assert.match(worker, /candidates\.length===0&&atlasEnv==="staging"/);
+  assert.match(worker, /selfStatus!=="healthy"&&selfStatus!=="not-configured"/);
+});
