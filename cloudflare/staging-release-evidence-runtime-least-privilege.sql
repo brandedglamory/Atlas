@@ -16,6 +16,8 @@ ALTER ROLE atlas_release_evidence_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB
 GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime, atlas_release_evidence_writer;
 GRANT atlas_release_evidence_writer TO atlas_release_evidence_runtime WITH INHERIT FALSE, SET TRUE;
 
+ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner;
+ALTER TABLE public.release_gate_evidence OWNER TO atlas_owner;
 REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence
   FROM PUBLIC, atlas_release_evidence_runtime, atlas_release_evidence_writer;
 REVOKE ALL ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
