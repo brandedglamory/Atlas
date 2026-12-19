@@ -169,6 +169,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(reclaimed.length, 1);
     assert.equal(reclaimed[0].id, expiredEnqueue.job.id);
     assert.equal(reclaimed[0].status, "queued");
+    await adminSql.unsafe("UPDATE agent_jobs SET next_run_at=now()+interval '1 hour' WHERE id=$1", [expiredEnqueue.job.id]);
     const jobAudit = await adminSql.unsafe(
       "SELECT action,entity_id FROM audit_events WHERE user_id=$1 AND entity_type='agent_job' AND entity_id IN ($2,$3,$4) ORDER BY created_at,id",
       [queueOwnerId, firstEnqueue.job.id, failedEnqueue.job.id, expiredEnqueue.job.id]
@@ -241,6 +242,23 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     for (const action of ["agent_job.queued","agent_job.claimed","agent_job.completed","agent_job.dead_lettered","agent_job.lease_expired_requeued"]) {
       assert.ok(foreignActions.includes(action), "missing global worker audit action: " + action);
     }
+    const concurrentEnqueue = await enqueueAgentJob(adminSql, {
+      userId: foreignOwnerId, agent: "analysis", prompt: "Concurrent global claim fixture"
+    });
+    const claimPromiseA = claimAgentJobsForWorker(queueSql, {
+      workerId: "integration-race-a", limit: 1, leaseSeconds: 30
+    });
+    const claimPromiseB = claimAgentJobsForWorker(queueSql, {
+      workerId: "integration-race-b", limit: 1, leaseSeconds: 30
+    });
+    const concurrentClaims = await Promise.all([claimPromiseA, claimPromiseB]);
+    assert.equal(concurrentClaims[0].length + concurrentClaims[1].length, 1);
+    const winner = concurrentClaims[0][0] || concurrentClaims[1][0];
+    assert.equal(winner.id, concurrentEnqueue.job.id);
+    const concurrentCompleted = await completeAgentJobForWorker(queueSql, {
+      jobId: winner.id, workerId: winner.lease_owner, result: { singleClaim: true }
+    });
+    assert.equal(concurrentCompleted.status, "completed");
     console.log("ACL integration: tenant-scoped and cross-tenant worker queue transitions, lease recovery, retry exhaustion and audit attribution verified");
   } finally {
     await queueSql.end();
