@@ -73,6 +73,45 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(queueRoleCheck[0].monitor_read, false);
   assert.equal(queueRoleCheck[0].session_read, false);
   console.log("ACL integration: queue capability boundary verified");
+  await adminSql.unsafe("CREATE ROLE atlas_backup_status_runtime LOGIN PASSWORD 'atlas_backup_status_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  await adminSql.unsafe("CREATE ROLE atlas_retention_runtime LOGIN PASSWORD 'atlas_retention_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  for (const role of ["atlas_backup_status_runtime", "atlas_retention_runtime"]) {
+    await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO " + role);
+    await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO " + role);
+    await adminSql.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + role);
+    await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO " + role);
+  }
+  await adminSql.unsafe("GRANT CREATE ON SCHEMA public TO atlas_owner");
+  for (const table of ["knowledge_nodes","knowledge_edges","source_checks","sessions","email_verification_tokens","auth_rate_limits","endpoint_monitor_checks","watchlist_alerts","agent_jobs"]) {
+    await adminSql.unsafe("ALTER TABLE public." + table + " OWNER TO atlas_owner");
+  }
+  const backupStatusAcl = await readFile(new URL("../cloudflare/staging-backup-status-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(backupStatusAcl);
+  const retentionAcl = await readFile(new URL("../cloudflare/staging-retention-runtime-least-privilege.sql", import.meta.url), "utf8");
+  await adminSql.unsafe(retentionAcl);
+  console.log("ACL integration: backup status and retention capability SQL applied");
+  const backupStatusRoleCheck = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_backup_status_writer");
+    return tx.unsafe("SELECT current_user,has_table_privilege(current_user,'public.backup_runs','INSERT') AS backup_insert,has_table_privilege(current_user,'public.backup_runs','SELECT') AS backup_read,has_table_privilege(current_user,'public.users','SELECT') AS user_read,has_sequence_privilege(current_user,'public.backup_runs_id_seq','USAGE') AS backup_sequence");
+  });
+  assert.equal(backupStatusRoleCheck[0].backup_insert, true);
+  assert.equal(backupStatusRoleCheck[0].backup_read, false);
+  assert.equal(backupStatusRoleCheck[0].user_read, false);
+  assert.equal(backupStatusRoleCheck[0].backup_sequence, true);
+  const retentionRoleCheck = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_retention_writer");
+    return tx.unsafe("SELECT current_user,has_table_privilege(current_user,'public.sessions','DELETE') AS direct_session_delete,has_table_privilege(current_user,'public.knowledge_nodes','DELETE') AS direct_graph_delete,has_table_privilege(current_user,'public.users','SELECT') AS user_read,has_function_privilege(current_user,'public.atlas_run_retention_batch()','EXECUTE') AS retention_execute");
+  });
+  assert.equal(retentionRoleCheck[0].direct_session_delete, false);
+  assert.equal(retentionRoleCheck[0].direct_graph_delete, false);
+  assert.equal(retentionRoleCheck[0].user_read, false);
+  assert.equal(retentionRoleCheck[0].retention_execute, true);
+  const retentionRun = await adminSql.begin(async tx => {
+    await tx.unsafe("SET LOCAL ROLE atlas_retention_writer");
+    return tx.unsafe("SELECT public.atlas_run_retention_batch() AS deleted");
+  });
+  assert.ok(retentionRun[0].deleted);
+  console.log("ACL integration: backup status insert-only and retention execute-only verified");
   await adminSql.begin(async tx => {
     await tx.unsafe("SAVEPOINT rollback_acl_fixtures");
     const owner = await tx.unsafe("INSERT INTO users(email,display_name,password_hash) VALUES('monitor-queue-acl@example.test','ACL Fixture','not-a-real-password-hash') RETURNING id");
