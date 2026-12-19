@@ -18,6 +18,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   let adminSqlClosed = false;
   t.after(async () => { if (!adminSqlClosed) await adminSql.end(); });
   await runMigrations(adminSql);
+  await adminSql.unsafe("ALTER DATABASE atlas_test OWNER TO atlas_owner");
   await adminSql.unsafe("ALTER SCHEMA public OWNER TO atlas_owner");
   await adminSql.unsafe("ALTER TABLE public.release_gate_definitions OWNER TO atlas_owner");
   await adminSql.unsafe("ALTER TABLE public.release_gate_evidence OWNER TO atlas_owner");
