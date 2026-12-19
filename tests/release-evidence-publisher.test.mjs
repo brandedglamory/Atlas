@@ -74,6 +74,7 @@ test("publisher writes one immutable ledger row per gate and closes its connecti
       assert.equal(options.ssl, "require");
       return {
         async verify() { return true; },
+        json(value) { return value; },
         async unsafe(query, args) { calls.push({ query, args }); return [{ id: "fixture" }]; },
         async end() { ended = true; }
       };
