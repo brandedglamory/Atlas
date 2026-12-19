@@ -92,7 +92,7 @@ export async function publishReleaseEvidence({
           evidenceDigest,
           verifiedAt,
           expiresAt,
-          JSON.stringify({ workflow: payload.workflow, runAttempt: payload.runAttempt, ...payload.context })
+          { workflow: payload.workflow, runAttempt: payload.runAttempt, ...payload.context }
         ]
       );
       rows++;
