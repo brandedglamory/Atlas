@@ -10,10 +10,10 @@ The route now requires `ATLAS_ARCHIVE_DATABASE_URL` and passes the archive write
 
 ## Staging identity contract
 
-Create a dedicated LOGIN role named `atlas_archive_runtime` on the isolated Neon staging branch/database only. It must be:
+Create a dedicated LOGIN role named `atlas_archive_runtime` on the isolated Neon staging branch/database only, and let the ACL script create the separate NOLOGIN `atlas_archive_writer` capability role. The login must be:
 
 - LOGIN, NOINHERIT, non-superuser, non-CREATEROLE, non-CREATEDB, non-REPLICATION and non-BYPASSRLS.
-- A member of NOLOGIN capability role `atlas_ingest_writer` with `INHERIT FALSE, SET TRUE`.
+- A member of NOLOGIN capability role `atlas_archive_writer` with `INHERIT FALSE, SET TRUE`. The capability role can only read/upsert graph nodes and edges, append attributable audit events, and use the two required sequences.
 - Granted no direct table or sequence privileges.
 - Used only with the staging `atlas_staging` database.
 
@@ -24,12 +24,12 @@ Apply `cloudflare/staging-archive-runtime-least-privilege.sql` after creating th
 For each archive batch, the API connection:
 
 1. Begins one transaction.
-2. Executes `SET LOCAL ROLE atlas_ingest_writer` on that same connection.
+2. Executes `SET LOCAL ROLE atlas_archive_writer` on that same connection.
 3. Sets transaction-local `atlas.user_id` to the authenticated owner, solely for the audit-event RLS policy.
 4. Upserts the source node, archive nodes and source edges, then appends the owner-attributed audit event.
 5. Commits the batch atomically or rolls back every write.
 
-Startup validation checks `session_user=atlas_archive_runtime`, `current_user=atlas_ingest_writer`, the expected database name, non-elevated login/capability attributes and SET-only membership. The role is not accepted if any identity check fails.
+Startup validation checks `session_user=atlas_archive_runtime`, `current_user=atlas_archive_writer`, the expected database name, non-elevated login/capability attributes and SET-only membership. The role is not accepted if any identity check fails.
 
 ## Provisioning sequence
 
