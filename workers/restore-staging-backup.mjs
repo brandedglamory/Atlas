@@ -178,8 +178,9 @@ try {
   await mkdir(dirname(evidencePath), { recursive: true });
   await writeFile(evidencePath, evidence.serialized, { mode: 0o600 });
   const publication = await publishReleaseEvidence({
-    sqlFactory: postgres,
+    postgresFactory: postgres,
     databaseUrl: env.ATLAS_RELEASE_EVIDENCE_DATABASE_URL,
+    expectedDatabase: env.ATLAS_RELEASE_EVIDENCE_DATABASE_NAME || undefined,
     payload: evidence.artifact,
     evidenceDigest: evidence.evidenceDigest
   });
