@@ -23,7 +23,7 @@ No production Railway service, database, credential, DNS record, Cloudflare prod
 2. The monitor worker remains gated by the GitHub `test` environment variable and five capability URL secrets. No scheduled run for the current main commit was found.
 3. The Cloudflare backup-trigger Worker remains disabled with an empty cron schedule. Its secret binding is not synchronized with the rotated Render staging secret; do not enable the schedule until both secret stores are confirmed to hold the same value.
 4. The disposable restore database has schema version 10, but its restore roles still require the documented least-privilege ACL correction and a verified runtime connection before any restore is run.
-5. A fresh encrypted backup, independent restore, checksum/row-count comparison, and measured recovery evidence remain outstanding.
+5. A fresh encrypted backup, independent restore, checksum/row-count comparison, and measured recovery evidence remain outstanding. The restore target is empty at schema 10 and the least-privilege role handshake passed; no restore has been triggered.
 6. Real tenant/account acceptance, operator/CIPC verification, POPIA/legal review, email delivery, alerting, independent security review, production domain/TLS, and formal release approval remain open.
 
 ## CI status
