@@ -153,8 +153,32 @@ jobs:
       - name: Test mobile staging API client contract
         run: bun test apps/mobile/src/api.test.mjs
 
+  security-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Audit locked dependencies for high and critical advisories
+        run: bun audit --audit-level=high
+      - name: Run security-focused source and adapter contracts
+        run: node --test tests/adapter-contract-security.test.mjs tests/jarvis-security.test.mjs tests/omnis-command-security.test.mjs tests/titan-omega-security.test.mjs
+      - name: Verify patch whitespace and conflict markers
+        run: |
+          git diff --check
+          if git grep -n -I -E '^(<<<<<<< |=======|>>>>>>> )' -- ':!*.lock'; then
+            echo "::error::Unresolved merge conflict marker found in tracked source"
+            exit 1
+          fi
+
   publish-release-evidence:
-    needs: [ingestion-validation, app-integration, mobile-validation]
+    needs: [ingestion-validation, app-integration, mobile-validation, security-validation]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -179,6 +203,7 @@ jobs:
           INGESTION_RESULT: ${{ needs.ingestion-validation.result }}
           INTEGRATION_RESULT: ${{ needs.app-integration.result }}
           MOBILE_RESULT: ${{ needs.mobile-validation.result }}
+          SECURITY_VALIDATION_RESULT: ${{ needs.security-validation.result }}
         run: |
           BUILD_MANIFEST_DIGEST=""
           if [ -f /tmp/atlas-build-provenance/manifest.json ]; then
@@ -203,8 +228,8 @@ jobs:
             INTEGRATION_RESULT_VALUE="passed"
             MIGRATION_RESULT="passed"
           fi
+          if [ "$SECURITY_VALIDATION_RESULT" = "success" ]; then SECURITY_RESULT="passed"; fi
           if [ "$INGESTION_RESULT" = "success" ] && [ "$INTEGRATION_RESULT" = "success" ]; then
-            SECURITY_RESULT="passed"
             SSRF_RESULT="passed"
           fi
           if [ "$INTEGRATION_RESULT" = "success" ]; then REQUEST_LIMITS_RESULT="passed"; fi
