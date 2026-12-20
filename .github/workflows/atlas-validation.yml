@@ -168,7 +168,7 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Audit mobile dependencies for high and critical advisories
         working-directory: apps/mobile
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -176,7 +176,7 @@ jobs:
       - name: Install locked root dependencies
         run: bun install --frozen-lockfile
       - name: Audit locked root dependencies for high and critical advisories
-        run: bun audit --audit-level=high
+        run: bun audit --audit-level=moderate
       - name: Run security-focused source and adapter contracts
         run: node --test tests/adapter-contract-security.test.mjs tests/jarvis-security.test.mjs tests/omnis-command-security.test.mjs tests/titan-omega-security.test.mjs tests/release-evidence-workflow.test.mjs
       - name: Verify patch whitespace and conflict markers
