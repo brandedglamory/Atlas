@@ -193,6 +193,7 @@ jobs:
     needs: [ingestion-validation, app-integration, mobile-validation, security-validation]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: test
     timeout-minutes: 5
     steps:
       - name: Check out source
