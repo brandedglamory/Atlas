@@ -232,7 +232,6 @@ jobs:
           REQUEST_LIMITS_RESULT="failed"
           if [ "$INGESTION_RESULT" = "success" ]; then
             BUILD_RESULT="passed"
-            SECURITY_RESULT="passed"
             if [ -n "$BUILD_MANIFEST_DIGEST" ]; then PROVENANCE_RESULT="passed"; fi
           fi
           if [ "$INGESTION_RESULT" = "success" ] && [ "$MOBILE_RESULT" = "success" ]; then UNIT_RESULT="passed"; fi
@@ -252,6 +251,7 @@ jobs:
           ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
         run: bun scripts/publish-release-gate-evidence.mjs
       - name: Upload release evidence artifact
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: atlas-release-gate-evidence-${{ github.run_id }}-${{ github.run_attempt }}
