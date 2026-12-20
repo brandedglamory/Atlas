@@ -19,7 +19,7 @@ No production Railway service, database, credential, DNS record, Cloudflare prod
 
 ## Remaining blockers
 
-1. The dedicated `atlas_release_evidence_runtime` LOGIN and `atlas_release_evidence_writer` NOLOGIN capability are now provisioned. The writer uses a SECURITY INVOKER function and narrowly scoped SELECT/INSERT grants; the runtime login has no direct table or function privileges and one SET-only membership. The function rejects invalid gate results and the runtime handshake was verified. The protected GitHub Actions secret `ATLAS_RELEASE_EVIDENCE_DATABASE_URL` is still unavailable to configure through the connected GitHub integration, so CI publication remains blocked.
+1. The dedicated `atlas_release_evidence_runtime` LOGIN, `atlas_release_evidence_writer` NOLOGIN capability and `atlas_release_evidence_owner` function-owner role are provisioned. The writer function is SECURITY DEFINER and owned by the dedicated NOLOGIN role. That owner has only SELECT on gate definitions and SELECT/INSERT on evidence; the writer capability has EXECUTE only; the runtime has no direct table/function privileges and one SET-only membership. A rollback-only insert through the real runtime→writer→function path passed and was rolled back. The protected GitHub Actions `test` environment secret `ATLAS_RELEASE_EVIDENCE_DATABASE_URL` remains to be configured.
 2. The monitor worker remains gated by the GitHub `test` environment variable and five capability URL secrets. No scheduled run for the current main commit was found.
 3. The Cloudflare backup-trigger Worker remains disabled with an empty cron schedule. Its secret binding is not synchronized with the rotated Render staging secret; do not enable the schedule until both secret stores are confirmed to hold the same value.
 4. The disposable restore database has schema version 10. Its restore-role ACL has been corrected and verified: `atlas_restore_runtime` is LOGIN/NOINHERIT with no direct table grants and one SET-only membership in `atlas_restore_runner`; the capability is NOLOGIN/NOINHERIT with scoped SELECT/INSERT rights and no UPDATE/DELETE. Render's restore database URL and allowed host now point to this isolated target; the staging application deployment that picked up these settings is live. No restore has been triggered.
@@ -31,12 +31,12 @@ No production Railway service, database, credential, DNS record, Cloudflare prod
 - Runtime: `atlas_release_evidence_runtime` is LOGIN/NOINHERIT with no elevated role attributes.
 - Capability: `atlas_release_evidence_writer` is NOLOGIN/NOINHERIT with exactly one migration-owner admin membership and one runtime SET-only membership.
 - Runtime has no direct table grants, no direct sequence grants, and no direct function EXECUTE grant.
-- Writer has only SELECT on `release_gate_definitions`, SELECT/INSERT on `release_gate_evidence`, and EXECUTE on the invoker-scoped writer function; UPDATE/DELETE are denied.
+- Writer has EXECUTE only on the SECURITY DEFINER function. The NOLOGIN function owner has SELECT on `release_gate_definitions` and SELECT/INSERT on `release_gate_evidence`; UPDATE/DELETE and schema CREATE are denied.
 - Both release-gate tables retain RLS. The writer INSERT policy is scoped to the writer role.
-- A staging runtime handshake reached the writer capability and the function rejected a deliberately invalid result before any evidence row was inserted.
+- A staging runtime handshake reached the writer capability; an invalid result was rejected, and a valid-shape rollback-only insert passed through the function and was rolled back. The evidence ledger remains empty.
 
 ## CI status
 
-The main commit `94270d5db58a73889b9ea9afa9d24d04d95c09ef` passed its post-merge GitHub Actions run `50681759059`, including ingestion validation, application integration, mobile validation, security validation, and release-evidence publication. That CI success does not itself close operational, backup/restore, legal, or production deployment gates.
+The historical main commit `94270d5db58a73889b9ea9afa9d24d04d95c09ef` passed ingestion, application integration, mobile and security checks in run `50681759059`; that run predates the fail-closed publisher and does not prove evidence rows were published. The current main run `50694803256` is validating the revised owner-role integration and fail-closed publisher. CI publication remains blocked until the protected `test` environment secret is configured.
 
 ATLAS remains pre-production. Do not infer readiness from the migration, the CI run, or the presence of the release-gate definitions.
