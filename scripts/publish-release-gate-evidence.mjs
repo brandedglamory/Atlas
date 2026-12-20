@@ -144,8 +144,7 @@ async function main() {
     evidenceDigest
   });
   if (!result.published) {
-    console.warn("Release evidence artifact created but not published: ATLAS_RELEASE_EVIDENCE_DATABASE_URL is not configured.");
-    return;
+    throw new Error("Release evidence publication is required on main; ATLAS_RELEASE_EVIDENCE_DATABASE_URL is not configured.");
   }
   console.log("Published " + result.rows + " release-gate evidence rows.");
 }
