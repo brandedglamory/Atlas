@@ -90,5 +90,4 @@ REVOKE ALL ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,te
  FROM PUBLIC,atlas_release_evidence_runtime;
 GRANT EXECUTE ON FUNCTION public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)
  TO atlas_release_evidence_writer;
-REVOKE CREATE ON SCHEMA public FROM atlas_release_evidence_owner;
 COMMIT;
