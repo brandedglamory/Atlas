@@ -62,17 +62,31 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(archiveRoleCheck[0].writer_graph_insert, true);
   assert.equal(archiveRoleCheck[0].writer_user_read, false);
   await adminSql.unsafe("CREATE ROLE atlas_release_evidence_runtime LOGIN PASSWORD 'atlas_release_evidence_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
-  await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_release_evidence_runtime");
-  await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_release_evidence_runtime");
-  await adminSql.unsafe("GRANT atlas_release_evidence_runtime TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
   await adminSql.unsafe("CREATE ROLE atlas_release_evidence_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
+  await adminSql.unsafe("CREATE ROLE atlas_release_evidence_owner LOGIN PASSWORD 'atlas_release_evidence_owner_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
+  await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_release_evidence_runtime, atlas_release_evidence_owner");
   await adminSql.unsafe("GRANT atlas_release_evidence_writer TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
+  await adminSql.unsafe("GRANT atlas_release_evidence_owner TO atlas_owner WITH ADMIN OPTION, INHERIT FALSE, SET FALSE");
   const releaseEvidenceAcl = await readFile(new URL("../cloudflare/staging-release-evidence-runtime-least-privilege.sql", import.meta.url), "utf8");
+  const ownerFunctionSql = await readFile(new URL("../cloudflare/staging-release-evidence-owner-function.sql", import.meta.url), "utf8");
+  const releaseEvidenceFinalizeSql = await readFile(new URL("../cloudflare/staging-release-evidence-finalize.sql", import.meta.url), "utf8");
   const migrationOwnerSql = postgres("postgres://atlas_owner:atlas_owner_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
   try {
     await migrationOwnerSql.unsafe(releaseEvidenceAcl);
   } finally {
     await migrationOwnerSql.end();
+  }
+  const evidenceFunctionOwnerSql = postgres("postgres://atlas_release_evidence_owner:atlas_release_evidence_owner_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+  try {
+    await evidenceFunctionOwnerSql.unsafe(ownerFunctionSql);
+  } finally {
+    await evidenceFunctionOwnerSql.end();
+  }
+  const releaseEvidenceFinalize = postgres("postgres://atlas_owner:atlas_owner_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+  try {
+    await releaseEvidenceFinalize.unsafe(releaseEvidenceFinalizeSql);
+  } finally {
+    await releaseEvidenceFinalize.end();
   }
   const releaseEvidenceSql = createRoleScopedSql({
     url: "postgres://atlas_release_evidence_runtime:atlas_release_evidence_test_password@127.0.0.1:5432/atlas_test",
@@ -109,8 +123,13 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(publishedEvidenceCount[0].count, 1);
   const releaseWriterRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_release_evidence_runtime','public.release_gate_evidence','SELECT') AS login_read, has_table_privilege('atlas_release_evidence_writer','public.release_gate_evidence','INSERT') AS writer_insert, has_function_privilege('atlas_release_evidence_writer','public.atlas_record_release_gate_evidence(integer,text,text,text,text,text,text,timestamptz,timestamptz,jsonb)','EXECUTE') AS writer_execute");
   assert.equal(releaseWriterRoleCheck[0].login_read, false);
-  assert.equal(releaseWriterRoleCheck[0].writer_insert, true);
+  assert.equal(releaseWriterRoleCheck[0].writer_insert, false);
   assert.equal(releaseWriterRoleCheck[0].writer_execute, true);
+  const evidenceOwnerCheck = await adminSql.unsafe("SELECT rolcanlogin,has_table_privilege('atlas_release_evidence_owner','public.release_gate_evidence','INSERT') AS can_insert,has_table_privilege('atlas_release_evidence_owner','public.release_gate_evidence','UPDATE') AS can_update,has_schema_privilege('atlas_release_evidence_owner','public','CREATE') AS can_create");
+  assert.equal(evidenceOwnerCheck[0].rolcanlogin,false);
+  assert.equal(evidenceOwnerCheck[0].can_insert,true);
+  assert.equal(evidenceOwnerCheck[0].can_update,false);
+  assert.equal(evidenceOwnerCheck[0].can_create,false);
 
   const restoreDatabaseName = "atlas_staging_restore_test";
   await adminSql.unsafe("CREATE DATABASE " + restoreDatabaseName);
