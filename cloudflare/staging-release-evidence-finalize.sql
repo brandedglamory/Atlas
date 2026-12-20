@@ -1,5 +1,6 @@
 -- Phase 3: run as atlas_owner after the owner-created function is installed.
 BEGIN;
+REVOKE CREATE ON SCHEMA public FROM atlas_release_evidence_owner;
 ALTER ROLE atlas_release_evidence_owner NOLOGIN NOINHERIT;
 DO $$
 DECLARE
