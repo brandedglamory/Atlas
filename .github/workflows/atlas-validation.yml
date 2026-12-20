@@ -166,7 +166,7 @@ jobs:
       - name: Resolve mobile dependency lock for audit
         working-directory: apps/mobile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Audit mobile dependencies for high and critical advisories
+      - name: Audit mobile dependencies for moderate and higher advisories
         working-directory: apps/mobile
         run: npm audit --audit-level=moderate
       - name: Set up Bun
@@ -175,13 +175,13 @@ jobs:
           bun-version: "1.4.4"
       - name: Install locked root dependencies
         run: bun install --frozen-lockfile
-      - name: Audit locked root dependencies for high and critical advisories
+      - name: Audit locked root dependencies for moderate and higher advisories
         run: bun audit --audit-level=moderate
       - name: Run security-focused source and adapter contracts
         run: node --test tests/adapter-contract-security.test.mjs tests/jarvis-security.test.mjs tests/omnis-command-security.test.mjs tests/titan-omega-security.test.mjs tests/release-evidence-workflow.test.mjs
       - name: Verify patch whitespace and conflict markers
         run: |
-          git diff --check
+          git show --check --oneline HEAD
           if git grep -n -I -E '^(<<<<<<< |=======$|>>>>>>> )' -- ':!*.lock'; then
             echo "::error::Unresolved merge conflict marker found in tracked source"
             exit 1
