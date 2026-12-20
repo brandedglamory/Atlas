@@ -6,8 +6,8 @@ const workflow = await readFile(new URL("../.github/workflows/atlas-validation.y
 
 test("release evidence requires the dedicated static security job", () => {
   assert.match(workflow, /security-validation:\n/);
-  assert.match(workflow, /run: bun audit --audit-level=high/);
-  assert.match(workflow, /run: npm audit --audit-level=high/);
+  assert.match(workflow, /run: bun audit --audit-level=moderate/);
+  assert.match(workflow, /run: npm audit --audit-level=moderate/);
   assert.match(workflow, /needs: \[ingestion-validation, app-integration, mobile-validation, security-validation\]/);
   assert.match(workflow, /SECURITY_VALIDATION_RESULT: \$\{\{ needs\.security-validation\.result \}\}/);
 });
