@@ -21,7 +21,7 @@ Status: pre-production only. The checks below describe the isolated Neon staging
 | `atlas_restore_runtime` | LOGIN/NOINHERIT, no elevated attributes and no direct table grants; one SET-only membership in `atlas_restore_runner`. | Dedicated disposable restore database connection. |
 | `atlas_restore_runner` | NOLOGIN/NOINHERIT capability; SELECT on the restore set, INSERT on restore tables except the static manifest, INSERT on evidence under a dedicated RLS policy, and scoped sequence grants; no UPDATE/DELETE. | Disposable staging restore drill only. |
 | `atlas_release_evidence_runtime` | LOGIN/NOINHERIT, no direct table grants; one SET-only membership in `atlas_release_evidence_writer`. | CI publisher connection to the staging evidence ledger. |
-| `atlas_release_evidence_writer` | NOLOGIN capability with EXECUTE only on `atlas_record_release_gate_evidence`; no direct table privileges. | CI evidence publication only. |
+| `atlas_release_evidence_writer` | NOLOGIN/NOINHERIT; SELECT on `release_gate_definitions`, SELECT/INSERT on `release_gate_evidence`, EXECUTE on the SECURITY INVOKER writer function; no UPDATE/DELETE or sequence grants. | CI evidence publication only; runtime login has no direct table or function privileges. |
 
 The Worker ACL and API-runtime ACL scripts were first applied and verified on a disposable validation branch, then applied in one transaction to the isolated staging parent at 21:32 UTC. The API Worker successfully executed `SET ROLE atlas_api_reader`, read graph data and reset to `atlas_worker`; ingestion continued with all three providers healthy. No production database was changed.
 
@@ -130,3 +130,16 @@ The separate Render application login `atlas_api_runtime` is now `NOINHERIT` and
 ## External GitHub Actions runner self-check behavior
 
 The isolated GitHub Actions staging worker is an external runner, not a process inside the ATLAS application network. When `ATLAS_ENV=staging` and neither `RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL` nor the internal Railway fallback is configured, the worker marks its optional in-cluster self-check as `not-configured` rather than degrading the run. Configured self-check targets are still checked normally. Production behavior is unchanged. The scheduled job remains gated by `vars.ATLAS_STAGING_MONITOR_WORKER_ENABLED=true` and the five dedicated staging capability URL secrets in the `test` GitHub Environment.
+
+
+## Current verified state — 2026-12-21 23:23 UTC (supersedes earlier dated status above)
+
+- The isolated parent database `atlas_staging` is at migration version 10. All 18 version-1 release-gate definitions exist; the append-only evidence table is empty unless CI publication is subsequently verified.
+- `atlas_release_evidence_runtime` is LOGIN/NOINHERIT with no elevated attributes, no direct table/sequence grants and no direct function EXECUTE privilege. It has exactly one SET-only membership in `atlas_release_evidence_writer`.
+- `atlas_release_evidence_writer` is NOLOGIN/NOINHERIT. It has only SELECT on the gate definitions, SELECT/INSERT on the evidence table and EXECUTE on the fixed SECURITY INVOKER function. UPDATE/DELETE and sequence access are denied. The function checks the immutable session login and active capability role, validates gate type, commit SHA, digest, immutable run reference, bounded expiry and safe details.
+- The writer SQL was applied transactionally to the isolated staging parent. A runtime-role handshake reached the writer capability and a deliberately invalid evidence result was rejected; no evidence row was created. The unused provisional `atlas_release_evidence_owner` role was removed.
+- The protected GitHub Actions secret `ATLAS_RELEASE_EVIDENCE_DATABASE_URL` is still not configured. The connected GitHub integration exposes repository contents and workflow status but does not provide a secret-write operation. Do not claim CI publication is enabled until the secret is added through GitHub's protected `test` environment and a successful main-commit publisher run is verified.
+- The code/test changes for the invoker-scoped publisher are committed. The first CI run was cancelled by a subsequent push; the latest main run is queued/pending and must finish with all jobs passing before the change is accepted.
+- The disposable restore target `atlas_staging_restore_20261219` remains empty at schema version 10. `atlas_restore_runtime` has one SET-only membership in `atlas_restore_runner`; direct-login table access is denied. The restore route is live in Render staging but has not been triggered.
+- The backup-trigger Cloudflare cron remains disabled. Render and Cloudflare backup-trigger secret synchronization is still unresolved; no backup/restore schedule may be re-enabled until the same secret is independently confirmed in both providers.
+- No production database, Railway service, production Worker, DNS or traffic was changed. ATLAS remains pre-production.
