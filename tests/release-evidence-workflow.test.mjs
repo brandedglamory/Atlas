@@ -14,5 +14,6 @@ test("release evidence requires the dedicated static security job", () => {
 
 test("static security evidence cannot be inferred from ingestion or integration success", () => {
   assert.match(workflow, /if \[ "\$SECURITY_VALIDATION_RESULT" = "success" \]; then SECURITY_RESULT="passed"; fi/);
-  assert.doesNotMatch(workflow, /if \[ "\$INGESTION_RESULT" = "success" \] && \[ "\$INTEGRATION_RESULT" = "success" \]; then\s+SECURITY_RESULT="passed"/);
+  assert.doesNotMatch(workflow, /if \[ "\$INGESTION_RESULT" = "success" \]; then\s+BUILD_RESULT="passed"\s+SECURITY_RESULT="passed"/);
+  assert.match(workflow, /if \[ "\$SECURITY_VALIDATION_RESULT" = "success" \]; then SECURITY_RESULT="passed"; fi/);
 });
