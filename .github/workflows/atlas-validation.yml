@@ -159,13 +159,23 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Resolve mobile dependency lock for audit
+        working-directory: apps/mobile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Audit mobile dependencies for high and critical advisories
+        working-directory: apps/mobile
+        run: npm audit --audit-level=high
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
-      - name: Install locked dependencies
+      - name: Install locked root dependencies
         run: bun install --frozen-lockfile
-      - name: Audit locked dependencies for high and critical advisories
+      - name: Audit locked root dependencies for high and critical advisories
         run: bun audit --audit-level=high
       - name: Run security-focused source and adapter contracts
         run: node --test tests/adapter-contract-security.test.mjs tests/jarvis-security.test.mjs tests/omnis-command-security.test.mjs tests/titan-omega-security.test.mjs tests/release-evidence-workflow.test.mjs
