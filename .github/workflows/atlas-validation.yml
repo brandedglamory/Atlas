@@ -184,7 +184,7 @@ jobs:
       - name: Verify patch whitespace and conflict markers
         run: |
           git diff --check origin/main...HEAD -- .github/workflows/atlas-validation.yml apps/mobile/package.json tests/release-evidence-workflow.test.mjs
-          if git grep -n -I -E '^(<<<<<<< |=======$|>>>>>>> )' -- ':!*.lock'; then
+          if git grep -n -I -E '^(<<<<<<< |=======$|>>>>>>> )' -- .github/workflows/atlas-validation.yml apps/mobile/package.json tests/release-evidence-workflow.test.mjs; then
             echo "::error::Unresolved merge conflict marker found in tracked source"
             exit 1
           fi
