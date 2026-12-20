@@ -168,7 +168,7 @@ jobs:
       - name: Audit locked dependencies for high and critical advisories
         run: bun audit --audit-level=high
       - name: Run security-focused source and adapter contracts
-        run: node --test tests/adapter-contract-security.test.mjs tests/jarvis-security.test.mjs tests/omnis-command-security.test.mjs tests/titan-omega-security.test.mjs
+        run: node --test tests/adapter-contract-security.test.mjs tests/jarvis-security.test.mjs tests/omnis-command-security.test.mjs tests/titan-omega-security.test.mjs tests/release-evidence-workflow.test.mjs
       - name: Verify patch whitespace and conflict markers
         run: |
           git diff --check
