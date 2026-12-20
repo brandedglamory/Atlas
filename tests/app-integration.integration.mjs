@@ -126,7 +126,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(releaseWriterRoleCheck[0].login_read, false);
   assert.equal(releaseWriterRoleCheck[0].writer_insert, false);
   assert.equal(releaseWriterRoleCheck[0].writer_execute, true);
-  const evidenceOwnerCheck = await adminSql.unsafe("SELECT rolcanlogin,has_table_privilege('atlas_release_evidence_owner','public.release_gate_evidence','INSERT') AS can_insert,has_table_privilege('atlas_release_evidence_owner','public.release_gate_evidence','UPDATE') AS can_update,has_schema_privilege('atlas_release_evidence_owner','public','CREATE') AS can_create");
+  const evidenceOwnerCheck = await adminSql.unsafe("SELECT r.rolcanlogin,has_table_privilege('atlas_release_evidence_owner','public.release_gate_evidence','INSERT') AS can_insert,has_table_privilege('atlas_release_evidence_owner','public.release_gate_evidence','UPDATE') AS can_update,has_schema_privilege('atlas_release_evidence_owner','public','CREATE') AS can_create FROM pg_roles r WHERE r.rolname='atlas_release_evidence_owner'");
   assert.equal(evidenceOwnerCheck[0].rolcanlogin,false);
   assert.equal(evidenceOwnerCheck[0].can_insert,true);
   assert.equal(evidenceOwnerCheck[0].can_update,false);
