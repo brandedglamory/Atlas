@@ -6,6 +6,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import { createRoleScopedSql } from "./role-scoped-sql.mjs";
+import { assertStagingDatabaseUrl } from "./staging-db-url.mjs";
 import { createReleaseEvidencePayload, publishReleaseEvidence } from "../scripts/publish-release-gate-evidence.mjs";
 
 const SOURCE_MAX_AGE_MS = 15 * 60 * 1000;
@@ -294,6 +295,15 @@ async function main() {
     ];
     const missing = required.filter(key => !env[key]);
     if (missing.length) throw new Error("Missing required staging acceptance configuration: " + missing.join(", "));
+    for (const key of [
+      "ATLAS_API_DATABASE_URL",
+      "ATLAS_INGEST_DATABASE_URL",
+      "ATLAS_MONITOR_DATABASE_URL",
+      "ATLAS_QUEUE_DATABASE_URL",
+      "ATLAS_BACKUP_STATUS_DATABASE_URL",
+      "ATLAS_RETENTION_DATABASE_URL",
+      "ATLAS_RELEASE_EVIDENCE_DATABASE_URL"
+    ]) assertStagingDatabaseUrl(env[key], key);
 
     phase = "health_check";
     const health = await verifyHealth(env.ATLAS_STAGING_API_URL || "https://atlas-staging-app.onrender.com");
