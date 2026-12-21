@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { isVerifiedBackupSuccess } from "./atlas-staging-backup-trigger.mjs";
 
 const config = JSON.parse(fs.readFileSync("cloudflare/wrangler.atlas-staging-backup-trigger.jsonc", "utf8"));
 const source = fs.readFileSync("cloudflare/atlas-staging-backup-trigger.mjs", "utf8");
@@ -29,5 +30,13 @@ test("scheduled backup uses HTTPS, exact Render host/path, bearer secret, and re
   assert.match(source, /url\.pathname !== "\/internal\/staging\/backup"/);
   assert.match(source, /"Authorization": "Bearer " \+ token/);
   assert.match(source, /redirect: "manual"/);
-  assert.match(source, /45_000|45000/);
+  assert.match(source, /45000/);
+});
+
+test("only a successful response with verified=true is accepted", () => {
+  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "success", verified: true }), true);
+  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "success", verified: false }), false);
+  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: true }), false);
+  assert.equal(isVerifiedBackupSuccess({ ok: false }, { status: "success", verified: true }), false);
+  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "failed", verified: false }), false);
 });
