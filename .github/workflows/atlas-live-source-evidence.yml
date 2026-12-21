@@ -1,0 +1,43 @@
+name: ATLAS live source ingestion evidence
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-live-source-ingestion-evidence
+  cancel-in-progress: false
+
+jobs:
+  verify-and-publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: test
+    env:
+      ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+      ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
+      ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/live-source-ingestion-evidence.json
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify recent persisted staging ingestion and publish commit-bound evidence
+        run: bun workers/verify-live-source-ingestion.mjs
+      - name: Upload live-source evidence artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-live-source-ingestion-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/live-source-ingestion-evidence.json
+          if-no-files-found: error
+          retention-days: 30
