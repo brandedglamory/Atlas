@@ -34,7 +34,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
-    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs",
+    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs", "api_runtime_insert_agent_jobs",
     "api_runtime_insert_registrations", "api_runtime_update_registrations",
     "api_runtime_audit_sequence", "api_runtime_backup_sequence",
     "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
