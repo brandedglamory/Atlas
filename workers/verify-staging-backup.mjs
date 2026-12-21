@@ -11,6 +11,7 @@ import { decodeBackupEncryptionKey, decryptBackupPayload } from "./backup-encryp
 import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 import { createReleaseEvidencePayload, publishReleaseEvidence } from "../scripts/publish-release-gate-evidence.mjs";
 import { safeBackupErrorCode } from "./backup-outcome.mjs";
+import { createRoleScopedSql } from "./role-scoped-sql.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -93,7 +94,7 @@ async function main() {
     if (!["schedule", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) || env.GITHUB_REF !== "refs/heads/main") {
       throw new Error("Backup freshness evidence is permitted only from the scheduled or manual main-branch workflow");
     }
-    const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
+    const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "ATLAS_BACKUP_STATUS_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
     if (required.some(key => !env[key])) throw new Error("Backup verification configuration is incomplete");
     const encryptionKey = decodeBackupEncryptionKey(env.ATLAS_BACKUP_ENCRYPTION_KEY);
     client = new S3Client({
@@ -120,6 +121,39 @@ async function main() {
       now: new Date()
     });
 
+    phase = "backup_ledger_verification";
+    const statusSql = createRoleScopedSql({
+      url: env.ATLAS_BACKUP_STATUS_DATABASE_URL,
+      loginRole: "atlas_backup_status_runtime",
+      capabilityRole: "atlas_backup_status_writer",
+      expectedDatabase: env.ATLAS_BACKUP_STATUS_DATABASE_NAME || "atlas_staging",
+      applicationName: "ATLAS backup freshness verifier",
+      postgresFactory: postgres,
+      ssl: "require"
+    });
+    let ledgerRow;
+    try {
+      await statusSql.verify();
+      const rows = await statusSql.unsafe(
+        "SELECT object_key,bytes,status,created_at FROM public.backup_runs WHERE object_key=$1 AND status='success' ORDER BY created_at DESC LIMIT 1",
+        [verified.objectKey]
+      );
+      ledgerRow = rows[0] || null;
+    } finally {
+      await statusSql.end();
+    }
+    const ledgerCreatedAt = new Date(ledgerRow?.created_at).getTime();
+    const verifiedAt = Date.now();
+    if (!ledgerRow || ledgerRow.object_key !== verified.objectKey ||
+        Number(ledgerRow.bytes) !== verified.objectBytes ||
+        ledgerRow.status !== "success" ||
+        !Number.isFinite(ledgerCreatedAt) ||
+        ledgerCreatedAt > verifiedAt + FUTURE_TOLERANCE_MS ||
+        verifiedAt - ledgerCreatedAt > DAY_MS) {
+      throw new Error("No fresh successful backup ledger row matches the verified encrypted object");
+    }
+    const verification = { ...verified, ledgerCreatedAt: new Date(ledgerCreatedAt).toISOString() };
+
     phase = "evidence_publication";
     const evidence = createReleaseEvidencePayload({
       commitSha: env.GITHUB_SHA,
@@ -130,15 +164,16 @@ async function main() {
       workflow: env.GITHUB_WORKFLOW,
       gateResults: [{ gateId: "backup.freshness", result: "passed" }],
       context: {
-        objectKey: verified.objectKey,
-        objectBytes: verified.objectBytes,
+        objectKey: verification.objectKey,
+        objectBytes: verification.objectBytes,
         objectSha256: verified.objectSha256,
-        backupLastModified: verified.backupLastModified,
-        snapshotCreatedAt: verified.snapshotCreatedAt,
-        schemaVersion: verified.schemaVersion,
-        tableCount: verified.tableCount,
-        encryptedReadBackVerified: verified.encryptedReadBackVerified,
-        serverSideEncryption: verified.serverSideEncryption
+        backupLastModified: verification.backupLastModified,
+        snapshotCreatedAt: verification.snapshotCreatedAt,
+        ledgerCreatedAt: verification.ledgerCreatedAt,
+        schemaVersion: verification.schemaVersion,
+        tableCount: verification.tableCount,
+        encryptedReadBackVerified: verification.encryptedReadBackVerified,
+        serverSideEncryption: verification.serverSideEncryption
       }
     });
     const artifactPath = resolve(env.ATLAS_RELEASE_EVIDENCE_ARTIFACT || "artifacts/backup-freshness-evidence.json");
@@ -156,7 +191,7 @@ async function main() {
 
     console.log(JSON.stringify({
       status: "success",
-      ...verified,
+      ...verification,
       evidencePublished: true,
       evidenceDigest: evidence.evidenceDigest
     }));
