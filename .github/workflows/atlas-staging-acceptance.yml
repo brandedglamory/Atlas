@@ -70,7 +70,7 @@ jobs:
               echo "The following GitHub `test` environment secrets are not configured: ${missing[*]}"
               echo "No staging database writes or release evidence publication were attempted."
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            exit 1
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
