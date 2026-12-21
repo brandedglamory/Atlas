@@ -1,5 +1,19 @@
 # ATLAS production-readiness gates
 
+## Latest verified staging checkpoint — 2026-12-21
+
+This checkpoint supersedes earlier dated staging snapshots below; historical records are retained for audit context.
+
+- Main commit: `64cbeb4718f22d1e8a90603fb08514f12c54e0e8`.
+- GitHub validation run [#2612](https://github.com/brandedglamory/Atlas/actions/runs/50699639778) completed successfully; security, ingestion, mobile and app-integration jobs passed.
+- Neon release evidence for this exact commit: 8/8 required evidence rows passed.
+- Neon staging schema migration ledger: version 10.
+- The five dedicated runtime logins (`atlas_ingest_runtime`, `atlas_monitor_runtime`, `atlas_queue_runtime`, `atlas_backup_status_runtime`, `atlas_retention_runtime`) are LOGIN/NOINHERIT, non-superuser, non-creator, non-BYPASSRLS, with SET-only membership to their matching NOLOGIN capability roles and zero direct table ACL entries.
+- Live ingestion is scheduled every five minutes. The latest observed USGS and GDACS source checks passed; NASA EONET returned HTTP 429 and is explicitly recorded as degraded. GDACS fallback is independently attributed; unavailable NASA data is not fabricated or relabelled.
+- The private staging backup Worker is deployed and configured for daily 03:00 UTC execution. Its secret was synchronized across Cloudflare and Render, and the Render staging deployment is live. The first fresh scheduled backup, encrypted read-back and current restore drill are still unverified; the latest verified backup remains 2026-12-16.
+- No production deployment, production database mutation, DNS cutover or production credential change has been performed.
+
+
 This document is an evidence checklist, not a declaration that ATLAS is production-ready. A gate is complete only when its evidence is attached to the release record and independently verified.
 
 ## Release policy
