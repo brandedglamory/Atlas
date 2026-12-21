@@ -168,6 +168,6 @@ test("agent job API uses durable leases, idempotent enqueue and tenant cancellat
   assert.doesNotMatch(runRoute, /claimQueuedAgentJob/);
   assert.ok(source.includes("createRoleScopedSql"));
   assert.ok(source.includes("ATLAS_QUEUE_DATABASE_URL"));
-  assert.ok(source.includes("enqueueAgentJob(queueSql,{userId:me.id,agent,prompt,idempotencyKey}"));
+  assert.ok(source.includes("enqueueAgentJob(sql,{userId:me.id,agent,prompt,idempotencyKey}"));
   assert.ok(source.includes("cancelAgentJob(queueSql,{userId:me.id,jobId:id}"));
 });
