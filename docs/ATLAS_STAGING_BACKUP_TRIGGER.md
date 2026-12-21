@@ -4,16 +4,30 @@ The backup trigger is a private Cloudflare Worker with one permitted entry point
 
 The scheduled handler calls only the exact HTTPS Render staging endpoint `/internal/staging/backup`, sends a bearer secret from a Cloudflare secret binding, rejects redirects, and logs only redacted status metadata. It accepts a result only when the HTTP response is successful and the endpoint body reports both `status: "success"` and `verified: true`; skipped, failed, malformed, or unverified results are treated as failures.
 
-## Current state: enabled; first scheduled backup pending
+## Current state: enabled; backup recorded; independent freshness verification blocked
 
-Verified 2026-12-21:
+Verified 2026-12-21 against Cloudflare, Render, Neon, and GitHub Actions:
 
-- A new high-entropy `ATLAS_BACKUP_TRIGGER_SECRET` was generated and installed into the Cloudflare Worker secret binding and Render staging service environment. The value is not exposed in repository files, logs, or chat.
-- Render staging app deployment `dep-dck7hsl6e07s73f3h3sg` completed with status `live` on main commit `a49f6983dd6d9f810ae7a09a9f1de549a8e1d10b`. The subsequent changes in this PR affect only backup verification and documentation, not the Render application source.
-- Cloudflare Worker `atlas-staging-backup-trigger` deployed successfully from the repository workflow. Its settings read-back confirms the private target, secret binding metadata, enabled flag, query-string redaction, and daily cron schedule.
-- The Worker is configured with `ATLAS_BACKUP_TRIGGER_ENABLED=true` and cron `0 3 * * *` (03:00 UTC daily).
-- A short temporary higher-frequency schedule was used earlier to check for an immediate invocation, but no new backup ledger row or endpoint request was observed before the cadence was restored to daily. The temporary cadence is not left enabled.
-- The latest successful encrypted B2 backup observed before the next scheduled run remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc`. A fresh scheduled backup and encrypted read-back are still unverified.
+- Cloudflare Worker `atlas-staging-backup-trigger` is deployed and enabled with the daily `0 3 * * *` UTC schedule. It targets only the Render staging internal backup endpoint, uses the secret binding, and has query-string redaction and persisted observability enabled.
+- Render staging app deployment `dep-dck7hsl6e07s73f3h3sg` is live on application commit `a49f6983dd6d9f810ae7a09a9f1de549a8e1d10b`. The 12 commits after that deployment through application/release-code head `ac2671f3609164ab7af3859fe52b49bec88a4d14` modify release workflows, verifiers, tests, and documentation only; no deployed application source file changed.
+- Neon `atlas_staging.backup_runs` records a successful encrypted backup at `2026-12-21T03:01:03.629Z`: `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc`, 488,990 bytes. Its ledger detail records gzip, client-side AES-256-GCM, server-side AES256, and encrypted read-back verification.
+- The scheduled GitHub backup freshness workflow run [#1](https://github.com/brandedglamory/Atlas/actions/runs/50779942604) completed only its credential preflight. The verification and evidence-publication steps were skipped. The job log reports missing runtime values for `ATLAS_API_DATABASE_URL`, `ATLAS_BACKUP_ENCRYPTION_KEY`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. No independent B2 object verification or `backup.freshness` evidence publication occurred.
+- The corresponding Render staging environment variable names are present: `DATABASE_URL`, `ATLAS_BACKUP_ENCRYPTION_KEY`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Render variables are not automatically inherited by GitHub Actions; the GitHub `test` environment must be populated separately using the mappings below.
+- Two old Neon restore branches were inspected: `ATLAS staging restore drill 2026-12-15` is at schema version 6; `atlas-staging-restore-20261216` is at schema version 7. Neither is a valid current-schema restore target for migration version 10. The isolated restore workflow requires a dedicated empty staging/disposable database on the explicitly allowlisted host, a dedicated `atlas_restore_runtime` login, the current schema, and explicit manual `confirm_restore=true`. No restore was run against either old branch or against the live staging database.
+
+### GitHub `test` environment mapping
+
+| GitHub environment key | Source on Render staging |
+| --- | --- |
+| Secret `ATLAS_API_DATABASE_URL` | `DATABASE_URL` (must use `atlas_api_runtime` on `atlas_staging`) |
+| Secret `ATLAS_BACKUP_ENCRYPTION_KEY` | `ATLAS_BACKUP_ENCRYPTION_KEY` |
+| Variable `ATLAS_STAGING_B2_ENDPOINT` | `S3_ENDPOINT` |
+| Variable `ATLAS_STAGING_B2_BUCKET` | `S3_BUCKET` |
+| Variable `ATLAS_STAGING_B2_REGION` | `S3_REGION` |
+| Secret `ATLAS_STAGING_B2_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID` |
+| Secret `ATLAS_STAGING_B2_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY` |
+
+For the restore drill, also configure GitHub `test` environment secret `ATLAS_RESTORE_DATABASE_URL` and variable `ATLAS_RESTORE_ALLOWED_HOST` from the dedicated disposable restore database configuration. The restore target must be separate from the release-evidence database and must have a database name identifying it as a staging/disposable restore target. The `ATLAS_RELEASE_EVIDENCE_DATABASE_URL` secret is already configured. Never use the Neon owner/migration URL as an API or worker runtime URL, and never paste credential values into chat.
 
 ## Automated freshness verification
 
