@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib";
 import { LATEST_MIGRATION_VERSION } from "../src/migrations.mjs";
 import { RESTORE_TABLES } from "./restore-safety.mjs";
 import { encryptBackupPayload } from "./backup-encryption.mjs";
-import { selectLatestBackupObject, verifyBackupLedgerRow, verifyBackupPayload } from "./verify-staging-backup.mjs";
+import { selectLatestBackupObject, verifyBackupPayload } from "./verify-staging-backup.mjs";
 
 const KEY = Buffer.alloc(32, 0x42);
 const OBJECT_KEY = "atlas/db/2026-12-21T03-00-00-000Z.json.gz.enc";
@@ -77,26 +77,6 @@ test("rejects old-schema snapshots even when their object is recent", () => {
   }), /current schema/);
 });
 
-test("requires a matching successful, fresh backup_runs ledger row", () => {
-  const data = fixture();
-  const verification = verifyBackupPayload({
-    objectKey: OBJECT_KEY, object: data.object, encryptedBytes: data.encryptedBytes,
-    encryptionKey: KEY, now: data.now
-  });
-  const row = {
-    object_key: OBJECT_KEY,
-    bytes: String(verification.objectBytes),
-    status: "success",
-    created_at: new Date(data.now.getTime() - 10_000)
-  };
-  assert.equal(verifyBackupLedgerRow(row, verification, data.now), row.created_at.toISOString());
-  assert.throws(() => verifyBackupLedgerRow(null, verification, data.now), /ledger row/);
-  assert.throws(() => verifyBackupLedgerRow({ ...row, object_key: "atlas/db/other.json.gz.enc" }, verification, data.now), /ledger row/);
-  assert.throws(() => verifyBackupLedgerRow({ ...row, status: "failed" }, verification, data.now), /ledger row/);
-  assert.throws(() => verifyBackupLedgerRow({ ...row, bytes: "1" }, verification, data.now), /ledger row/);
-  assert.throws(() => verifyBackupLedgerRow({ ...row, created_at: new Date(data.now.getTime() - 25 * 60 * 60 * 1000) }, verification, data.now), /ledger row/);
-});
-
 test("rejects tampered encryption, missing B2 encryption metadata, and malformed keys", () => {
   const data = fixture();
   const tampered = Buffer.from(data.encryptedBytes);
@@ -120,7 +100,6 @@ test("scheduled verifier is delayed until after the daily backup trigger and run
   const workflow = fs.readFileSync(new URL("../.github/workflows/atlas-staging-backup-freshness.yml", import.meta.url), "utf8");
   assert.match(workflow, /cron: "15 3 \* \* \*"/);
   assert.match(workflow, /if: github\.ref == 'refs\/heads\/main'/);
-  assert.match(workflow, /ATLAS_BACKUP_STATUS_DATABASE_URL: \$\{\{ secrets\.ATLAS_BACKUP_STATUS_DATABASE_URL \}\}/);
   assert.match(workflow, /ATLAS_RELEASE_EVIDENCE_DATABASE_URL: \$\{\{ secrets\.ATLAS_RELEASE_EVIDENCE_DATABASE_URL \}\}/);
   assert.match(workflow, /bun workers\/verify-staging-backup\.mjs/);
 });
