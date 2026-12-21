@@ -214,7 +214,17 @@ async function verifyCapabilityRoles(env) {
       if (identity?.login_role !== loginRole || identity?.capability_role !== capabilityRole || identity?.database !== "atlas_staging") {
         throw new Error("Capability identity mismatch for " + loginRole);
       }
-      verified.push({ loginRole, capabilityRole, verified: true });
+      const [direct] = await scoped.unsafe(`SELECT count(*)::int AS direct_table_privileges
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname='public' AND c.relkind IN ('r','p')
+          AND (has_table_privilege(session_user,c.oid,'SELECT')
+            OR has_table_privilege(session_user,c.oid,'INSERT')
+            OR has_table_privilege(session_user,c.oid,'UPDATE')
+            OR has_table_privilege(session_user,c.oid,'DELETE'))`);
+      if (Number(direct?.direct_table_privileges) !== 0) {
+        throw new Error("Runtime login has direct table privileges instead of SET-only capability: " + loginRole);
+      }
+      verified.push({ loginRole, capabilityRole, verified: true, directTablePrivileges: 0 });
     } finally {
       await scoped.end();
     }
