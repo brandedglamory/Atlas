@@ -12,6 +12,7 @@ const requiredGrantStatements = [
   /GRANT INSERT, UPDATE, DELETE ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
   /GRANT INSERT, DELETE ON TABLE public\.watchlists, public\.endpoint_monitors TO atlas_api_runtime/,
   /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.audit_events, public\.backup_runs TO atlas_api_runtime/,
+  /GRANT INSERT ON TABLE public\.agent_jobs TO atlas_api_runtime/,
   /GRANT INSERT, UPDATE ON TABLE public\.integration_registrations TO atlas_api_runtime/,
 ];
 
@@ -20,7 +21,7 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
   assert.match(migration, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(migration, /GRANT SELECT ON TABLE\s+public\.users,[\s\S]*public\.schema_migrations,[\s\S]*public\.release_gate_definitions,[\s\S]*public\.release_gate_evidence\s+TO atlas_api_runtime/);
   for (const pattern of requiredGrantStatements) assert.match(migration, pattern);
-  assert.match(migration, /REVOKE INSERT, UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
+  assert.match(migration, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_api_runtime/);
 });
@@ -34,7 +35,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
-    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs", "api_runtime_insert_agent_jobs",
+    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs",
     "api_runtime_insert_registrations", "api_runtime_update_registrations",
     "api_runtime_audit_sequence", "api_runtime_backup_sequence",
     "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
@@ -61,7 +62,7 @@ test("standalone staging ACL SQL matches the same least-privilege allowlist", ()
   assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(acl, /GRANT SELECT ON TABLE\s+public\.users,[\s\S]*public\.release_gate_definitions,[\s\S]*public\.release_gate_evidence\s+TO atlas_api_runtime/);
   for (const pattern of requiredGrantStatements) assert.match(acl, pattern);
-  assert.match(acl, /REVOKE INSERT, UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
+  assert.match(acl, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(acl, /GRANT USAGE ON SEQUENCE[\s\S]*public\.endpoint_monitor_checks_id_seq/);
   assert.doesNotMatch(acl, /public\.knowledge_edges_id_seq/);
   assert.doesNotMatch(acl, /public\.watchlist_alerts_id_seq/);
