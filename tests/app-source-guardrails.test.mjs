@@ -154,7 +154,7 @@ test("API responses carry browser security headers", () => {
 test("agent job API uses durable leases, idempotent enqueue and tenant cancellation", () => {
   assert.match(source, /enqueueAgentJob, claimAgentJobById, heartbeatAgentJob, completeAgentJob, failAgentJob, cancelAgentJob/);
   const runStart = source.indexOf('if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")');
-  const cancelStart = source.indexOf("cancelAgentJob(sql,{userId:me.id,jobId:id}", runStart);
+  const cancelStart = source.indexOf("cancelAgentJob(queueSql,{userId:me.id,jobId:id}", runStart);
   assert.ok(runStart >= 0 && cancelStart > runStart);
   const runRoute = source.slice(runStart, cancelStart);
   assert.match(runRoute, /claimAgentJobById/);
