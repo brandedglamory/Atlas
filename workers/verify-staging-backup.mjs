@@ -29,6 +29,30 @@ export function selectLatestBackupObject(contents) {
   return valid[0] || null;
 }
 
+export function verifyBackupLedgerRow({ row, objectKey, objectBytes, backupLastModified, now = new Date() }) {
+  if (!row || row.object_key !== objectKey || row.status !== "success") {
+    throw new Error("Fresh encrypted backup has no matching successful database ledger row");
+  }
+  const ledgerBytes = Number(row.bytes);
+  if (!Number.isSafeInteger(ledgerBytes) || ledgerBytes !== objectBytes) {
+    throw new Error("Backup ledger byte count does not match the encrypted B2 object");
+  }
+  const nowMs = new Date(now).getTime();
+  const ledgerAt = new Date(row.created_at).getTime();
+  const objectAt = new Date(backupLastModified).getTime();
+  if (!Number.isFinite(nowMs) || !Number.isFinite(ledgerAt) || !Number.isFinite(objectAt) ||
+      ledgerAt > nowMs + FUTURE_TOLERANCE_MS || nowMs - ledgerAt > DAY_MS ||
+      Math.abs(ledgerAt - objectAt) > MAX_BACKUP_UPLOAD_AGE_MS) {
+    throw new Error("Backup ledger timestamp is stale or inconsistent with the encrypted object");
+  }
+  return {
+    ledgerRowVerified: true,
+    ledgerStatus: row.status,
+    ledgerBytes,
+    ledgerCreatedAt: new Date(ledgerAt).toISOString()
+  };
+}
+
 export function verifyBackupPayload({ objectKey, object, encryptedBytes, encryptionKey, now = new Date(), latestMigrationVersion = LATEST_MIGRATION_VERSION }) {
   if (typeof objectKey !== "string" || !OBJECT_KEY_PATTERN.test(objectKey)) {
     throw new Error("Backup object key is not a canonical ATLAS encrypted snapshot key");
@@ -90,12 +114,13 @@ async function listBackupObjects(client, bucket) {
 async function main() {
   const env = Bun.env;
   let client;
+  let apiSql;
   let phase = "configuration";
   try {
     if (!["schedule", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) || env.GITHUB_REF !== "refs/heads/main") {
       throw new Error("Backup freshness evidence is permitted only from the scheduled or manual main-branch workflow");
     }
-    const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
+    const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_API_DATABASE_URL", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
     if (required.some(key => !env[key])) throw new Error("Backup verification configuration is incomplete");
     const encryptionKey = decodeBackupEncryptionKey(env.ATLAS_BACKUP_ENCRYPTION_KEY);
     const endpoint = new URL(env.S3_ENDPOINT);
@@ -128,6 +153,30 @@ async function main() {
 
     const verification = verified;
 
+    phase = "ledger_verification";
+    apiSql = postgres(env.ATLAS_API_DATABASE_URL, {
+      max: 1,
+      connect_timeout: 10,
+      idle_timeout: 5,
+      ssl: "require",
+      application_name: "ATLAS backup freshness verifier"
+    });
+    const [apiIdentity] = await apiSql.unsafe("SELECT session_user AS login_role,current_user AS active_role,current_database() AS database");
+    if (apiIdentity?.login_role !== "atlas_api_runtime" || apiIdentity?.active_role !== "atlas_api_runtime" || apiIdentity?.database !== "atlas_staging") {
+      throw new Error("Backup ledger verification did not connect as atlas_api_runtime on atlas_staging");
+    }
+    const [ledger] = await apiSql.unsafe(
+      "SELECT object_key,bytes,status,created_at FROM public.backup_runs WHERE object_key=$1 ORDER BY created_at DESC LIMIT 1",
+      [verification.objectKey]
+    );
+    const ledgerVerification = verifyBackupLedgerRow({
+      row: ledger,
+      objectKey: verification.objectKey,
+      objectBytes: verification.objectBytes,
+      backupLastModified: verification.backupLastModified,
+      now: new Date()
+    });
+
     phase = "evidence_publication";
     const evidence = createReleaseEvidencePayload({
       commitSha: env.GITHUB_SHA,
@@ -146,7 +195,8 @@ async function main() {
         schemaVersion: verification.schemaVersion,
         tableCount: verification.tableCount,
         encryptedReadBackVerified: verification.encryptedReadBackVerified,
-        serverSideEncryption: verification.serverSideEncryption
+        serverSideEncryption: verification.serverSideEncryption,
+        ...ledgerVerification
       }
     });
     const artifactPath = resolve(env.ATLAS_RELEASE_EVIDENCE_ARTIFACT || "artifacts/backup-freshness-evidence.json");
@@ -165,6 +215,7 @@ async function main() {
     console.log(JSON.stringify({
       status: "success",
       ...verification,
+      ...ledgerVerification,
       evidencePublished: true,
       evidenceDigest: evidence.evidenceDigest
     }));
@@ -178,6 +229,7 @@ async function main() {
     process.exitCode = 1;
   } finally {
     if (client) client.destroy();
+    if (apiSql) await apiSql.end({ timeout: 5 });
   }
 }
 
