@@ -2,6 +2,27 @@
 
 Status: pre-production only. The checks below describe the isolated Neon staging project and its Cloudflare/Render staging services. Production databases, services, credentials, DNS and traffic are outside this configuration.
 
+## Current verified runtime topology — 2026-12-21
+
+The historical entries below are retained for audit context. The current application and worker identities are distinct:
+
+| Runtime | Login identity | Active capability / privilege model | Current use |
+|---|---|---|---|
+| Render application | `atlas_api_runtime` | LOGIN/NOINHERIT, non-superuser, no CREATEDB/CREATEROLE/BYPASSRLS, no role memberships. Explicit table/sequence ACLs are provisioned and audited by `scripts/migrate-staging.mjs`; tenant-owned access is constrained by RLS. | Render `DATABASE_URL`. A live `pg_stat_activity` audit observed this login connected to `atlas_staging`. |
+| Cloudflare API Worker | `atlas_worker` | LOGIN/NOINHERIT, no direct table/sequence grants; exactly one SET-only membership in `atlas_api_reader`. | Read-only graph/source API. The Worker sets the reader capability inside each transaction. It is not the Render application's `DATABASE_URL`. |
+| API reader capability | `atlas_api_reader` | NOLOGIN; SELECT-only on graph, source checks, audit, migration ledger and release-gate read models. | Assumed only by `atlas_worker`. |
+| Ingestion Worker | `atlas_ingest_runtime` | LOGIN/NOINHERIT, no direct table/sequence grants; SET-only membership in `atlas_ingest_writer`. | Dedicated staging ingestion Hyperdrive. |
+| Monitor / queue / backup-status / retention | `atlas_monitor_runtime`, `atlas_queue_runtime`, `atlas_backup_status_runtime`, `atlas_retention_runtime` | Each LOGIN/NOINHERIT, non-superuser, no CREATEDB/CREATEROLE/BYPASSRLS, zero direct table ACL entries and one SET-only membership to its matching NOLOGIN capability role. | Dedicated worker capability URLs; monitor execution remains gated until GitHub environment secrets are verified. |
+| Release-evidence publisher | `atlas_release_evidence_runtime` | LOGIN/NOINHERIT with no direct table/sequence grants; SET-only membership in `atlas_release_evidence_writer`, which can only execute the protected evidence writer function. | GitHub Actions release-evidence publication. |
+| Backup reader | `atlas_backup_reader` | LOGIN, SELECT-only on the logical backup set; no write privileges. | Render staging encrypted backup/read-back. |
+| Archive runtime | `atlas_archive_runtime` | Separate runtime identity; its detailed ACL contract is maintained with the archive module. | Separate archive database connection observed from the Render application. |
+
+The Render application's `atlas_api_runtime` role is deliberately distinct from the five SET-only worker logins. Its current grants are explicit and scoped to application tables; it cannot write release evidence directly, mutate global knowledge-graph rows, modify/delete audit or backup history, create schema objects, bypass RLS, or assume another role. The API request layer sets `atlas.user_id` and `atlas.user_role` transaction-locally. This direct-ACL application role remains a separate hardening review item; do not describe it as one of the five capability-only worker logins.
+
+The Cloudflare `atlas_worker` login has no direct table/sequence grants and can assume only `atlas_api_reader`; it is not the Render app login. This distinction is reflected in the README and staging migration runbook.
+
+The current staging schema is version 10. RLS is enabled on nine public tables: seven tenant-owned tables (`watchlists`, `watchlist_alerts`, `agent_jobs`, `endpoint_monitors`, `endpoint_monitor_checks`, `integration_registrations`, `audit_events`) and the two release-gate read models (`release_gate_definitions`, `release_gate_evidence`). The staging database currently has zero users and zero tenant-owned rows, so end-to-end cross-tenant acceptance with authenticated tenant fixtures remains an open release gate.
+
 ## Live staging state — 2026-12-16 21:36 UTC
 
 - The isolated Neon database `atlas_staging` is at migration version 7. RLS is enabled on seven tenant-owned tables: `watchlists`, `watchlist_alerts`, `agent_jobs`, `endpoint_monitors`, `endpoint_monitor_checks`, `integration_registrations`, and `audit_events`.
