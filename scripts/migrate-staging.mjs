@@ -240,7 +240,7 @@ try {
   const rlsRows = await sql.unsafe(`SELECT
     (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relname IN
-      ('watchlists','agent_jobs','endpoint_monitors','integration_registrations','audit_events','endpoint_monitor_checks','watchlist_alerts')
+      ('watchlists','agent_jobs','endpoint_monitors','integration_registrations','audit_events','endpoint_monitor_checks','watchlist_alerts','release_gate_definitions','release_gate_evidence')
       AND c.relrowsecurity) AS protected_tables,
     (SELECT count(*)::int FROM pg_policies WHERE schemaname='public' AND policyname IN
       ('watchlists_tenant_isolation','agent_jobs_tenant_isolation','endpoint_monitors_tenant_isolation',
