@@ -6,7 +6,7 @@ This checkpoint was revalidated against GitHub Actions, Neon staging, Cloudflare
 
 ### Validated source and runtime baseline
 
-- Current main documentation commit: `5e08f58b8bfba206f041e2e1510a2745b84dd61f`. Latest validated release-tooling commit: `bb75350df8366606c2c53f935000b65dc06f7797`; all eight CI evidence gates were published to Neon for that exact commit by validation run [#2751](https://github.com/brandedglamory/Atlas/actions/runs/50802515174): artifact provenance, reproducible build, migration compatibility, SSRF protection, request limits, static security, integration tests, and unit tests.
+- Previous main checkpoint: `303c6d20f3c618cafa98a5f1a8345f2a10679c3d`. Validation run [#2753](https://github.com/brandedglamory/Atlas/actions/runs/50802920168) completed successfully for that exact commit, and Neon confirms all eight CI evidence gates were published against it. Earlier runs #2751 and #2752 were cancelled and are not release evidence. This document refresh is documentation-only; its new commit must pass its own CI validation before it becomes the current validated checkpoint.
 - The Render staging application is live on deployment `dep-dck7hsl6e07s73f3h3sg`, source commit `a49f6983dd6d9f810ae7a09a9f1de549a8e1d10b`. A GitHub compare of that deployed commit to release-tooling commit `ac2671f3609164ab7af3859fe52b49bec88a4d14` confirms the intervening changes affect only workflows, verifier scripts, tests, and documentation; no application runtime source file changed. Render auto-deploy remains off. The service is on the free plan; current metrics returned no time-series data, so no availability or traffic-volume claim is made.
 - Neon project `ATLAS-staging-isolated`, branch `main`, database `atlas_staging`, is ready on PostgreSQL 17. Migration ledger is version 10. Neon history retention is six hours. No long-running queries were present during the audit.
 - Runtime identities were rechecked. `atlas_api_runtime` is LOGIN/NOINHERIT, non-superuser, non-creator, non-replication, non-BYPASSRLS, with no role memberships. Each dedicated worker runtime login is similarly restricted and has only SET-only membership to its matching NOLOGIN capability role. Worker logins have no direct table privileges; the API runtime's explicit application ACLs are separately constrained.
@@ -44,7 +44,7 @@ Additional governance sign-offs remain necessary before production: independent 
 
 No production deployment, production database mutation, DNS cutover, production credential change, or destructive restore has been performed.
 
-**Release decision: NOT PRODUCTION-READY.** Eight CI gates have current passing evidence for validated commit `bb75350df8366606c2c53f935000b65dc06f7797`; nine required operational/legal/restore gates remain open, with additional governance sign-offs outstanding.
+**Release decision: NOT PRODUCTION-READY.** The previous main checkpoint `303c6d20f3c618cafa98a5f1a8345f2a10679c3d` passed all eight CI evidence gates in run #2753. The documentation-only refresh must complete its own CI run. Nine required operational/legal/restore gates remain open, with additional governance sign-offs outstanding.
 
 
 ## Latest verified staging checkpoint — 2026-12-21
