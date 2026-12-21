@@ -51,6 +51,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(apiRoleCheck[0].queue_insert, false);
   assert.equal(apiRoleCheck[0].queue_update, false);
   assert.equal(apiRoleCheck[0].queue_delete, false);
+  assert.equal(apiRoleCheck[0].queue_delete, false);
   await adminSql.unsafe("CREATE ROLE atlas_archive_runtime LOGIN PASSWORD 'atlas_archive_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_archive_runtime");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_archive_runtime");
