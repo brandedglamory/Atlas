@@ -10,6 +10,9 @@ export default {
   return new Response("Not found", { status: 404 });
  }
 };
+export function isVerifiedBackupSuccess(response, body) {
+ return response?.ok === true && body?.status === "success" && body?.verified === true;
+}
 async function runBackup(env, scheduledTime) {
  const target = String(env.ATLAS_BACKUP_TRIGGER_URL || "");
  const token = String(env.ATLAS_BACKUP_TRIGGER_SECRET || "");
@@ -29,14 +32,19 @@ async function runBackup(env, scheduledTime) {
    redirect: "manual"
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok || !["success", "skipped"].includes(body.status)) {
-   console.error("ATLAS backup trigger failed", JSON.stringify({ status: response.status, code: body.code || body.error || "unexpected_response" }));
+  if (!isVerifiedBackupSuccess(response, body)) {
+   console.error("ATLAS backup trigger failed", JSON.stringify({
+    status: response.status,
+    bodyStatus: typeof body?.status === "string" ? body.status : "missing",
+    verified: body?.verified === true,
+    code: body.code || body.error || "unverified_backup_result"
+   }));
    return new Response("Backup trigger failed", { status: 502 });
   }
-  console.log("ATLAS backup trigger completed", JSON.stringify({ status: body.status, verified: body.verified === true, scheduledTime }));
-  return Response.json({ status: body.status, verified: body.verified === true });
+  console.log("ATLAS backup trigger completed", JSON.stringify({ status: "success", verified: true, scheduledTime }));
+  return Response.json({ status: "success", verified: true });
  } catch (error) {
-  const message = String(error?.message || "").replace(/Bearer\s+[^\s]+/gi, "Bearer [REDACTED]").slice(0, 180); console.error("ATLAS backup trigger unavailable", JSON.stringify({ name: error?.name || "Error", causeCode: error?.cause?.code || error?.cause?.name || null, message }));
+  const message = String(error?.message || "").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [REDACTED]").slice(0, 180); console.error("ATLAS backup trigger unavailable", JSON.stringify({ name: error?.name || "Error", causeCode: error?.cause?.code || error?.cause?.name || null, message }));
   return new Response("Backup trigger unavailable", { status: 502 });
  } finally {
   clearTimeout(timeoutId);
