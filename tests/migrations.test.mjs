@@ -174,7 +174,7 @@ test("staging migration runner verifies least-privilege roles without broadening
 
 test("staging migration RLS audit covers all nine protected tables", async () => {
   const script = await readFile(new URL("../scripts/migrate-staging.mjs", import.meta.url), "utf8");
-  const match = script.match(/c\\.relname IN\\s*\\(([^)]+)\\)\\s*AND c\\.relrowsecurity/);
+  const match = script.match(/c\.relname IN\s*\(([^)]+)\)\s*AND c\.relrowsecurity/);
   assert.ok(match, "RLS protected-table audit query must be present");
   const actual = [...match[1].matchAll(/'([^']+)'/g)].map(entry => entry[1]).sort();
   assert.deepEqual(actual, [
@@ -188,6 +188,6 @@ test("staging migration RLS audit covers all nine protected tables", async () =>
     "watchlist_alerts",
     "watchlists"
   ]);
-  assert.match(script, /Number\\(rls\\.protected_tables\\) !== 9/);
+  assert.match(script, /Number\(rls\.protected_tables\) !== 9/);
 });
 
