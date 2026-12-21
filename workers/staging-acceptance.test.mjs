@@ -85,7 +85,7 @@ test("database URLs are pinned to the exact ATLAS staging Neon endpoint", () => 
 test("release evidence publisher downloads provenance without the deprecated Node artifact action", () => {
   const workflow = readFileSync(new URL("../.github/workflows/atlas-validation.yml", import.meta.url), "utf8");
   assert.match(workflow, /gh api/);
-  assert.match(workflow, /actions\/artifacts\/\\$\{artifact_id\}\/zip/);
+  assert.ok(workflow.includes("actions/artifacts/${artifact_id}/zip"));
   assert.match(workflow, /sha256sum \/tmp\/atlas-build-provenance\.zip/);
   assert.match(workflow, /unzip -q/);
   assert.match(workflow, /actions:\s*read/);
