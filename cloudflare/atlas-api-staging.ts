@@ -517,7 +517,9 @@ interface Env {
 function briefingErrorCode(error: unknown): string {
   if (!(error instanceof Error)) return "unknown";
   const safeCode = /^(?:AI_INVALID_RESPONSE|AI_OUTPUT_NOT_EVIDENCE_LINKED|GDELT_(?:HTTP_(?:429|5\d{2})|INVALID_SCHEMA|EMPTY_RESULTS)|(?:USGS|NASA_EONET)_HTTP_(?:429|5\d{2}))$/;
-  return safeCode.test(error.message) ? error.message : error.name || "Error";
+  if (safeCode.test(error.message)) return error.message;
+  const safeName = /^(?:Error|TypeError|RangeError|SyntaxError|URIError|EvalError|AggregateError|AbortError|TimeoutError)$/;
+  return safeName.test(error.name) ? error.name : "Error";
 }
 
 async function aiBriefing(env: Env): Promise<Response> {
