@@ -512,12 +512,14 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     });
     const childScript = [
       'import postgres from "postgres";',
+      'import { writeSync } from "node:fs";',
       'import { createRoleScopedSql } from "./workers/role-scoped-sql.mjs";',
       'import { claimAgentJobsForWorker } from "./src/agent-job-engine.mjs";',
       'const sql = createRoleScopedSql({ url: process.env.ATLAS_QUEUE_TEST_URL, loginRole: "atlas_queue_runtime", capabilityRole: "atlas_queue_writer", expectedDatabase: "atlas_test", applicationName: "ATLAS crash-recovery child", postgresFactory: postgres, ssl: false });',
       'await sql.verify();',
       'const rows = await claimAgentJobsForWorker(sql, { workerId: process.env.ATLAS_QUEUE_TEST_WORKER_ID, limit: 1, leaseSeconds: 15 });',
-      'process.stdout.write(JSON.stringify(rows), () => process.kill(process.pid, "SIGKILL"));'
+      'writeSync(1, JSON.stringify(rows));',
+      'process.kill(process.pid, "SIGKILL");'
     ].join("\n");
     const interruptedWorker = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, ["--input-type=module", "-e", childScript], {
