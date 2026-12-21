@@ -1105,14 +1105,36 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const ownerWatchlistsAfterDeniedAccess = await fetchWithTimeout(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerWatchlistsAfterDeniedAccess.json()).items.length, 1);
 
-    const ownerJob = await post("/api/agent-jobs", {
-      agent: "analysis", prompt: "User-isolation integration test"
-    }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
-    assert.equal(ownerJob.status, 200);
+    const ownerJobRequest = {
+      agent: "analysis", prompt: "User-isolation integration test", idempotencyKey: "app-integration-agent-job"
+    };
+    const ownerJob = await post("/api/agent-jobs", ownerJobRequest, {
+      "content-type": "application/json", cookie: ownerCookie, origin: base
+    });
+    assert.equal(ownerJob.status, 202);
+    const ownerJobPayload = await ownerJob.json();
+    assert.equal(ownerJobPayload.status, "queued");
+    assert.equal(ownerJobPayload.created, true);
+    const duplicateOwnerJob = await post("/api/agent-jobs", ownerJobRequest, {
+      "content-type": "application/json", cookie: ownerCookie, origin: base
+    });
+    assert.equal(duplicateOwnerJob.status, 200);
+    const duplicateOwnerJobPayload = await duplicateOwnerJob.json();
+    assert.equal(duplicateOwnerJobPayload.id, ownerJobPayload.id);
+    assert.equal(duplicateOwnerJobPayload.created, false);
     const ownerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerJobs.json()).items.length, 1);
     const viewerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
     assert.deepEqual((await viewerJobs.json()).items, []);
+    const viewerCancel = await post("/api/agent-jobs/" + ownerJobPayload.id + "/cancel", {}, {
+      "content-type": "application/json", cookie: viewerCookie, origin: base
+    });
+    assert.equal(viewerCancel.status, 403);
+    const cancelledOwnerJob = await post("/api/agent-jobs/" + ownerJobPayload.id + "/cancel", {}, {
+      "content-type": "application/json", cookie: ownerCookie, origin: base
+    });
+    assert.equal(cancelledOwnerJob.status, 200);
+    assert.equal((await cancelledOwnerJob.json()).status, "cancelled");
 
     const invalidJson = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
