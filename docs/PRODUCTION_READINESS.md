@@ -1,5 +1,23 @@
 # ATLAS production-readiness gates
 
+## Follow-up evidence refresh — 2026-12-21 14:26 UTC
+
+The current code head is `f8ae2e54ce0130732aadc021488804b29adb6416`; current main also includes documentation-only commit `e861ad4b066ea3172fb1b737c7e3a704e333d686`.
+
+- Main validation [#50821332256](https://github.com/brandedglamory/Atlas/actions/runs/50821332256) completed successfully for code commit `f8ae2e5`: security, mobile, ingestion, disposable-PostgreSQL app integration and commit-bound release-evidence publication all passed.
+- Runtime image validation [#50821332264](https://github.com/brandedglamory/Atlas/actions/runs/50821332264) passed.
+- Neon contains eight passing current-code-commit gates: `artifact.provenance`, `build.reproducible`, `migration.compatibility`, `security.monitor_ssrf`, `security.request_limits`, `security.static`, `tests.integration`, and `tests.unit`.
+- Backup freshness workflow [#50821331863](https://github.com/brandedglamory/Atlas/actions/runs/50821331863) failed only at credential preflight. It did not contact B2, read the backup ledger, or publish evidence. The exact missing settings are listed in the credential-blockers section below.
+- Live-source evidence `sources.live_ingestion` passed for current main head `e861ad4` in run [#50821722227](https://github.com/brandedglamory/Atlas/actions/runs/50821722227) at 14:25:19 UTC. All three persisted sources were healthy; schema version 10 and graph counts (5,326 nodes / 5,760 edges) were verified. This documentation PR creates another commit and therefore needs its own refreshed attestation after merge. Do not reuse evidence from a different commit.
+- PR [#288](https://github.com/brandedglamory/Atlas/pull/288) is merged. Backup and restore failure logs now expose only fixed safe error codes, validated SQLSTATE and HTTP status; arbitrary provider messages, exception names, and request identifiers are not emitted.
+- PR [#286](https://github.com/brandedglamory/Atlas/pull/286) remains deployed to the staging API only. The deployment's live health/schema and source checks passed. The briefing diagnostics code is deployed, but a post-deploy `/api/ai/briefing` request has not yet been observed, so the prior briefing 503 root cause remains unconfirmed.
+
+Eight required release gates remain without current-head passing evidence or external approval: encrypted backup freshness, email delivery, registered contact details, operator identity, POPIA review, independent restore drill, isolated staging acceptance, and formal tenant isolation acceptance. Live-source ingestion has passed for current main head `e861ad4`; the documentation PR's eventual merge commit must receive its own refreshed source attestation. The direct staging tenant probe is useful database evidence but does not replace the formal acceptance attestation.
+
+**Release decision: NOT PRODUCTION-READY.** Production remains untouched. This documentation refresh intentionally triggers a new commit-bound live-source evidence run; the resulting commit must receive its own validation and evidence. No secrets or credentials are added to this document.
+
+---
+
 ## Current verified checkpoint — 2026-12-21 14:25 UTC
 
 Current main code commit: `4fea54d44b3b8def3497a050dcb7c8a33f360a83`. The documentation refresh below will create a new docs-only commit and trigger fresh commit-bound validation.
