@@ -139,7 +139,7 @@ export async function failAgentJob(sql, { userId, jobId, workerId, error, retryB
     const exhausted = rows[0].attempts >= rows[0].max_attempts;
     const delay = retryDelaySeconds(id, rows[0].attempts, retryBaseSeconds);
     const updated = await tx.unsafe(
-      "UPDATE agent_jobs SET status=$4,error=$5::jsonb,next_run_at=CASE WHEN $4='queued' THEN now()+($6::int * interval '1 second') ELSE next_run_at END,completed_at=CASE WHEN $4='dead_letter' THEN now() ELSE NULL END,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND lease_owner=$2 AND user_id=$3 AND status='running' RETURNING id,status,attempts,max_attempts,next_run_at,error",
+      "UPDATE agent_jobs SET status=$4,error=$5::jsonb,next_run_at=CASE WHEN $4='queued' THEN now()+($6::int * interval '1 second') ELSE next_run_at END,completed_at=CASE WHEN $4='dead_letter' THEN now() ELSE NULL END,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND lease_owner=$2 AND user_id=$3 AND status='running' AND lease_expires_at>now() RETURNING id,status,attempts,max_attempts,next_run_at,error",
       [id, owner, tenant, exhausted ? "dead_letter" : "queued", JSON.stringify({ code: "agent_execution_failed", message: safeError }), delay]
     );
     if (!updated[0]) return null;
