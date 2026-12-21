@@ -20,6 +20,10 @@ test("manual agent execution uses a durable lease with heartbeat, retry and comp
 
 test("durable worker claims jobs with leases and recovers expired work", () => {
   assert.match(worker, /claimAgentJobsForWorker\(queueSql/);
+  assert.ok(worker.includes("setInterval"));
+  assert.ok(worker.includes("leaseLost"));
+  assert.ok(worker.includes("clearInterval(heartbeatTimer)"));
+  assert.ok(worker.includes("lease was lost or cancelled during execution"));
   assert.match(jobEngine, /started_at=now\(\)/);
   assert.match(jobEngine, /lease_expires_at<=now\(\)/);
   assert.match(jobEngine, /FOR UPDATE SKIP LOCKED/);
