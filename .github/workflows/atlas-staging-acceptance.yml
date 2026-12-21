@@ -39,7 +39,7 @@ jobs:
       ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
       ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
       ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
-      ATLAS_STAGING_API_URL: https://atlas-staging-app.onrender.com
+      ATLAS_STAGING_API_URL: https://atlas-api-staging.brandedglamory-atlas.workers.dev
       ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/staging-acceptance-evidence.json
     steps:
       - uses: actions/checkout@v7
