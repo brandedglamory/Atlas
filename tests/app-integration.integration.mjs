@@ -258,8 +258,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     postgresFactory: postgres,
     ssl: false
   });
+  const queueDatabaseUrl = "postgres://atlas_queue_runtime:atlas_queue_test_password@127.0.0.1:5432/atlas_test";
   const queueSql = createRoleScopedSql({
-    url: "postgres://atlas_queue_runtime:atlas_queue_test_password@127.0.0.1:5432/atlas_test",
+    url: queueDatabaseUrl,
     loginRole: "atlas_queue_runtime",
     capabilityRole: "atlas_queue_writer",
     expectedDatabase: "atlas_test",
@@ -471,7 +472,68 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       jobId: winner.id, workerId: winner.lease_owner, result: { singleClaim: true }
     });
     assert.equal(concurrentCompleted.status, "completed");
-    console.log("ACL integration: tenant-scoped and cross-tenant worker queue transitions, lease recovery, retry exhaustion and audit attribution verified");
+
+    const interruptedEnqueue = await enqueueAgentJob(adminSql, {
+      userId: foreignOwnerId, agent: "analysis", prompt: "Worker crash and restart recovery fixture",
+      idempotencyKey: "worker-crash-recovery-integration", maxAttempts: 3
+    });
+    const childScript = [
+      'import postgres from "postgres";',
+      'import { createRoleScopedSql } from "./workers/role-scoped-sql.mjs";',
+      'import { claimAgentJobsForWorker } from "./src/agent-job-engine.mjs";',
+      'const sql = createRoleScopedSql({ url: process.env.ATLAS_QUEUE_TEST_URL, loginRole: "atlas_queue_runtime", capabilityRole: "atlas_queue_writer", expectedDatabase: "atlas_test", applicationName: "ATLAS crash-recovery child", postgresFactory: postgres, ssl: false });',
+      'await sql.verify();',
+      'const rows = await claimAgentJobsForWorker(sql, { workerId: process.env.ATLAS_QUEUE_TEST_WORKER_ID, limit: 1, leaseSeconds: 15 });',
+      'process.stdout.write(JSON.stringify(rows), () => process.kill(process.pid, "SIGKILL"));'
+    ].join("\\n");
+    const interruptedWorker = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", childScript], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          ATLAS_QUEUE_TEST_URL: queueDatabaseUrl,
+          ATLAS_QUEUE_TEST_WORKER_ID: "integration-crashed-worker"
+        },
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      child.stdout.on("data", chunk => { stdout += chunk; });
+      child.stderr.on("data", chunk => { stderr += chunk; });
+      child.once("error", reject);
+      child.once("close", (code, signal) => resolve({ code, signal, stdout, stderr }));
+    });
+    assert.equal(interruptedWorker.signal, "SIGKILL", interruptedWorker.stderr);
+    const interruptedClaims = JSON.parse(interruptedWorker.stdout);
+    assert.equal(interruptedClaims.length, 1);
+    assert.equal(interruptedClaims[0].id, interruptedEnqueue.job.id);
+    assert.equal(interruptedClaims[0].lease_owner, "integration-crashed-worker");
+
+    await adminSql.unsafe(
+      "UPDATE agent_jobs SET lease_expires_at=now()-interval '1 second' WHERE id=$1",
+      [interruptedEnqueue.job.id]
+    );
+    const crashRecovery = await reclaimExpiredAgentJobsForWorker(queueSql, { limit: 10 });
+    assert.ok(crashRecovery.some(job => job.id === interruptedEnqueue.job.id && job.status === "queued"));
+    await adminSql.unsafe(
+      "UPDATE agent_jobs SET next_run_at=now()-interval '1 second' WHERE id=$1",
+      [interruptedEnqueue.job.id]
+    );
+    const restartedClaims = await claimAgentJobsForWorker(queueSql, {
+      workerId: "integration-restarted-worker", limit: 1, leaseSeconds: 30
+    });
+    assert.equal(restartedClaims.length, 1);
+    assert.equal(restartedClaims[0].id, interruptedEnqueue.job.id);
+    assert.equal(restartedClaims[0].attempts, 2);
+    const restartedCompletion = await completeAgentJobForWorker(queueSql, {
+      jobId: interruptedEnqueue.job.id,
+      workerId: "integration-restarted-worker",
+      result: { recoveredAfterProcessKill: true }
+    });
+    assert.equal(restartedCompletion.status, "completed");
+    console.log("ACL integration: concurrent claims, process-kill lease recovery, restarted-worker completion, retries and audit attribution verified");
   } finally {
     await monitorSql.end();
     await queueSql.end();
