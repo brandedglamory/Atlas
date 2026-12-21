@@ -310,10 +310,10 @@ if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")&&req.m
   return Response.json({...failure,status:failed?.status||"unknown"},{status:502,headers});
  }finally{clearInterval(heartbeatTimer)}
 }
-if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/cancel")&&req.method==="POST"){
+if(/^\\/api\\/agent-jobs\\/[^/]+\\/cancel\\/?$/.test(u.pathname)&&req.method==="POST"){
  const me=await getUser(req);
  if(!me)return Response.json({error:"Sign in required"},{status:401});
- if(me.role==="viewer")return Response.json({error:"Viewer role cannot cancel tasks"},{status:403});
+ if(!["admin","analyst"].includes(me.role))return Response.json({error:"This role cannot cancel tasks"},{status:403});
  const id=u.pathname.split("/").slice(-2)[0],cancelled=await cancelAgentJob(sql,{userId:me.id,jobId:id});
  if(!cancelled){
   const existing=await sql.unsafe("SELECT status FROM agent_jobs WHERE id=$1 AND user_id=$2 LIMIT 1",[id,me.id]);
