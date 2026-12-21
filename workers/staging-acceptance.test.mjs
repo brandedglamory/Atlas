@@ -82,9 +82,13 @@ test("database URLs are pinned to the exact ATLAS staging Neon endpoint", () => 
   assert.throws(() => assertStagingDatabaseUrl("https://example.invalid/atlas_staging", "ATLAS_API_DATABASE_URL"), /approved ATLAS staging Neon endpoint/);
 });
 
-test("release evidence publisher uses the current artifact downloader major", () => {
+test("release evidence publisher downloads provenance without the deprecated Node artifact action", () => {
   const workflow = readFileSync(new URL("../.github/workflows/atlas-validation.yml", import.meta.url), "utf8");
-  assert.match(workflow, /actions\/download-artifact@v8/);
-  assert.doesNotMatch(workflow, /actions\/download-artifact@v7/);
+  assert.match(workflow, /gh api/);
+  assert.match(workflow, /actions\/artifacts\/\\$\{artifact_id\}\/zip/);
+  assert.match(workflow, /sha256sum \/tmp\/atlas-build-provenance\.zip/);
+  assert.match(workflow, /unzip -q/);
+  assert.match(workflow, /actions:\s*read/);
+  assert.doesNotMatch(workflow, /actions\/download-artifact/);
 });
 
