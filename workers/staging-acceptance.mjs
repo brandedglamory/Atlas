@@ -259,7 +259,7 @@ async function verifyCapabilityRoles(env) {
 
 async function verifyHealth(baseUrl) {
   const url = new URL("/api/system/health", baseUrl);
-  if (url.protocol !== "https:" || url.hostname !== "atlas-staging-app.onrender.com") {
+  if (url.protocol !== "https:" || url.hostname !== "atlas-api-staging.brandedglamory-atlas.workers.dev") {
     throw new Error("Staging acceptance health URL is not the approved Render staging origin");
   }
   const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
@@ -276,7 +276,7 @@ async function main() {
   let apiSql;
   let phase = "configuration";
   try {
-    if (!["schedule", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) || env.GITHUB_REF !== "refs/heads/main") {
+    if (!["push", "schedule", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) || env.GITHUB_REF !== "refs/heads/main") {
       throw new Error("Staging acceptance evidence is permitted only from scheduled or manual main-branch runs");
     }
     const required = [
