@@ -696,6 +696,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       DATABASE_URL: "postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test",
       ATLAS_QUEUE_DATABASE_URL: queueDatabaseUrl,
       ATLAS_DATABASE_NAME: "atlas_test",
+      ATLAS_ENV: "test",
       ATLAS_ARCHIVE_DATABASE_URL: "postgres://atlas_archive_runtime:atlas_archive_test_password@127.0.0.1:5432/atlas_test",
       ATLAS_RUN_MIGRATIONS: "false",
       ATLAS_TEST_MODE: "true",
