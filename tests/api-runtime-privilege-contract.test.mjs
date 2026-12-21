@@ -34,7 +34,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
-    "api_runtime_insert_monitor_checks",
+    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs",
     "api_runtime_insert_registrations", "api_runtime_update_registrations",
     "api_runtime_audit_sequence", "api_runtime_backup_sequence",
     "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
@@ -44,7 +44,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_update_sessions", "api_runtime_update_verification_tokens",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
-    "api_runtime_insert_agent_jobs", "api_runtime_update_agent_jobs", "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
+    "api_runtime_update_agent_jobs", "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
     "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations",
   ]) assert.match(migration, new RegExp(key));
 });
