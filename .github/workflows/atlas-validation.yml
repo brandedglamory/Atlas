@@ -45,6 +45,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Run deterministic ingestion tests
         run: npm test
+      - name: Test encrypted backup freshness verifier under Bun
+        run: bun test workers/verify-staging-backup.test.mjs
       - name: Compile ATLAS application without deploying
         run: bun build src/index.ts --target=bun --external postgres --outdir /tmp/atlas-app-build
       - name: Compile monitor worker without deploying

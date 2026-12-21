@@ -1,0 +1,48 @@
+name: ATLAS staging backup freshness verification
+
+on:
+  schedule:
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-backup-freshness
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: test
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify fresh encrypted B2 backup and publish evidence
+        env:
+          ATLAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.ATLAS_BACKUP_ENCRYPTION_KEY }}
+          ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+          ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
+          ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/backup-freshness-evidence.json
+          S3_ENDPOINT: ${{ vars.ATLAS_STAGING_B2_ENDPOINT }}
+          S3_BUCKET: ${{ vars.ATLAS_STAGING_B2_BUCKET }}
+          S3_REGION: ${{ vars.ATLAS_STAGING_B2_REGION }}
+          S3_ACCESS_KEY_ID: ${{ secrets.ATLAS_STAGING_B2_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.ATLAS_STAGING_B2_SECRET_ACCESS_KEY }}
+        run: bun workers/verify-staging-backup.mjs
+      - name: Upload verified backup freshness evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-backup-freshness-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/backup-freshness-evidence.json
+          if-no-files-found: error
+          retention-days: 90
