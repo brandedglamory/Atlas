@@ -264,7 +264,7 @@ describe("ATLAS free-tier staging API", () => {
     };
     const originalError = console.error;
     let diagnostic;
-    console.error = (...args: unknown[]) => { diagnostic = args; };
+    console.error = (...args) => { diagnostic = args; };
     try {
       const response = await atlas.fetch(new Request("https://atlas.test/api/ai/briefing"), {
         ATLAS_ENV: "staging",
