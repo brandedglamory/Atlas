@@ -1,12 +1,12 @@
 # ATLAS production-readiness gates
 
-## Current release checkpoint — 2026-12-21 01:31 UTC
+## Current release checkpoint — 2026-12-21 01:38 UTC
 
 This is the current checkpoint. The dated section immediately below is retained as a historical snapshot and is superseded by this record.
 
 ### Validated source and runtime baseline
 
-- Main release-tooling head at this checkpoint: `cba98cf8a8c2e7080e314aea94867fcf4dfb7f6f`. Main validation run [#2740](https://github.com/brandedglamory/Atlas/actions/runs/50707405370) completed successfully: ingestion, security, mobile, app integration, and evidence publication all passed. Neon contains 8/8 passing CI evidence rows for this exact commit.
+- Main release-tooling head at this checkpoint: `22e9390c864825a963523864a700275493bdf2d4`. The preceding main validation run [#2740](https://github.com/brandedglamory/Atlas/actions/runs/50707405370) completed successfully: ingestion, security, mobile, app integration, and evidence publication all passed. Neon contains 8/8 passing CI evidence rows for commit `cba98cf8a8c2e7080e314aea94867fcf4dfb7f6f`; validation for `22e939...` is pending.
 - The Render staging application is live on deployment `dep-dck7hsl6e07s73f3h3sg`, application source commit `a49f6983dd6d9f810ae7a09a9f1de549a8e1d10b`. Later main commits changed only release tooling, tests, and documentation, not the Render application source. Post-deploy health logs were observed and no warning/error entries were returned.
 - Staging schema migration ledger is version 10. The staging migration verifier now includes all nine RLS-enabled tables, including both release-gate read models; the correction merged in PR #263.
 - Current API identity is `atlas_api_runtime` for the Render application's `DATABASE_URL`. It is LOGIN/NOINHERIT, non-superuser, non-CREATEDB, non-CREATEROLE, non-BYPASSRLS, and has no role memberships. Its explicit application-table/sequence grants are audited by `scripts/migrate-staging.mjs`; it cannot write the migration ledger, release evidence, or global knowledge graph. Tenant-owned tables remain RLS-protected.
@@ -16,9 +16,9 @@ This is the current checkpoint. The dated section immediately below is retained 
 
 ### Live ingestion
 
-- Cloudflare `atlas-staging-ingest` remains scheduled every five minutes. Observability telemetry recorded successful scheduled invocations with `outcome=ok`; persisted source checks at 01:15:31 UTC show USGS, GDACS, and NASA EONET all healthy, with 215, 14, and 100 accepted records respectively.
-- NASA EONET returned HTTP 429 in the 01:00 UTC check but recovered by the 01:05 UTC run and remained healthy at 01:15 UTC. The event was recorded accurately; no unavailable data was fabricated or relabelled.
-- The staging acceptance workflow normalizes the persisted lowercase provider keys and accepts an explicit NASA 429 only when USGS and GDACS are healthy. Its database URLs are pinned to the active staging Neon endpoint `ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech` (PR #269). The workflow is active and scheduled every 30 minutes, but no scheduled run or operational evidence was visible by 01:31 UTC; its first execution is still pending.
+- Cloudflare `atlas-staging-ingest` remains scheduled every five minutes. Observability telemetry recorded successful scheduled invocations with `outcome=ok`; persisted source checks at 01:35:30 UTC show USGS, GDACS, and NASA EONET all healthy, with 217, 14, and 100 accepted records respectively.
+- NASA EONET returned HTTP 429 at 01:25 and 01:30 UTC while USGS and GDACS remained healthy; it recovered by 01:35 UTC. The rate limit and recovery were recorded accurately; no unavailable data was fabricated or relabelled.
+- The staging acceptance workflow normalizes the persisted lowercase provider keys and accepts an explicit NASA 429 only when USGS and GDACS are healthy. Its database URLs are pinned to the active staging Neon endpoint `ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech` (PR #269). The workflow is active, scheduled every 30 minutes, and now also runs on relevant main pushes (PR #272). Push-triggered run [#?](https://github.com/brandedglamory/Atlas/actions/runs/50708702297) completed its fail-closed preflight: `ATLAS_API_DATABASE_URL` is the only missing required secret; the other six database URLs are present. It skipped all database access and evidence publication, so the three staging acceptance gates remain unpassed.
 
 ### Backup and restore
 
@@ -30,7 +30,7 @@ This is the current checkpoint. The dated section immediately below is retained 
 ### Remaining required release gates
 
 - The new main-only staging acceptance workflow is scheduled every 30 minutes. It requires the GitHub `test` environment secrets `ATLAS_API_DATABASE_URL`, the five dedicated runtime URLs, and `ATLAS_RELEASE_EVIDENCE_DATABASE_URL`. It verifies application health, API role boundaries, RLS coverage, rollback-only cross-tenant fixtures, worker capability identities, and recent provider checks. All seven database URLs are pinned to the active staging Neon endpoint. If required secrets are missing, it skips without database access or evidence publication. Its three operational gates remain pending until a successful run is recorded; no scheduled execution had appeared by 01:31 UTC.
-- The backup verifier also requires `ATLAS_API_DATABASE_URL` in the GitHub `test` environment in order to verify the database ledger row. The secret must use the Render staging `atlas_api_runtime` identity on the pinned staging Neon host, not the migration-owner credential. Secret values must never be pasted into chat.
+- The backup verifier also requires `ATLAS_API_DATABASE_URL` in the GitHub `test` environment in order to verify the database ledger row. This same missing secret blocks backup freshness evidence. It must use the Render staging `atlas_api_runtime` identity on the pinned staging Neon host, not the migration-owner credential. Secret values must never be pasted into chat.
 - Monitor worker deployment remains gated; the new acceptance workflow does not enable it or bypass `ATLAS_STAGING_MONITOR_WORKER_ENABLED`.
 - Email delivery still needs a verified sender and successful real verification-email delivery.
 - Operator identity, registered support/privacy contacts, and South African legal/POPIA approval remain outstanding.
