@@ -41,7 +41,7 @@ export function summarizeSourceChecks(rows, now = new Date()) {
       continue;
     }
     const detail = String(row.detail || "");
-    if (key === "NASA_EONET" && /\b429\b/.test(detail)) {
+    if (key === "NASA_EONET" && /429/.test(detail)) {
       summary.push({ source: key, status: "degraded_http_429", checkedAt: new Date(checkedAt).toISOString(), ageSeconds });
       continue;
     }
@@ -297,7 +297,7 @@ async function main() {
 
     phase = "live_source_ingestion";
     const sourceRows = await apiSql.unsafe(
-      "SELECT DISTINCT ON (source_key) source_key,ok,checked_at,detail FROM public.source_checks WHERE source_key IN ('USGS','GDACS','NASA_EONET') ORDER BY source_key,checked_at DESC"
+      "SELECT DISTINCT ON (source_key) source_key,ok,checked_at,detail FROM public.source_checks WHERE upper(replace(source_key,'-','_')) IN ('USGS','GDACS','NASA_EONET') ORDER BY source_key,checked_at DESC"
     );
     const sources = summarizeSourceChecks(sourceRows, new Date());
 

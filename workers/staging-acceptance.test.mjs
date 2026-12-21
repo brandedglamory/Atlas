@@ -13,32 +13,32 @@ const check = (source_key, ok, detail = "", minutesAgo = 2) => ({
 
 test("accepts real USGS and GDACS checks with an explicit NASA EONET 429 fallback", () => {
   const summary = summarizeSourceChecks([
-    check("USGS", true),
-    check("GDACS", true),
-    check("NASA_EONET", false, "NASA EONET HTTP 429 Too Many Requests")
+    check("usgs", true),
+    check("gdacs", true),
+    check("nasa-eonet", false, "Error: NASA_EONET_HTTP_429")
   ], NOW);
   assert.deepEqual(summary.map(row => row.status), ["healthy", "healthy", "degraded_http_429"]);
 });
 
 test("accepts all three live providers when healthy", () => {
   const summary = summarizeSourceChecks([
-    check("USGS", true),
-    check("GDACS", true),
-    check("NASA_EONET", true)
+    check("usgs", true),
+    check("gdacs", true),
+    check("nasa-eonet", true)
   ], NOW);
   assert.equal(summary.every(row => row.status === "healthy"), true);
 });
 
 test("rejects missing, stale, or failed required source checks", () => {
-  assert.throws(() => summarizeSourceChecks([check("USGS", true), check("GDACS", true)], NOW), /no persisted source check/);
+  assert.throws(() => summarizeSourceChecks([check("usgs", true), check("gdacs", true)], NOW), /no persisted source check/);
   assert.throws(() => summarizeSourceChecks([
-    check("USGS", true), check("GDACS", true), check("NASA_EONET", false, "HTTP 503", 20)
+    check("usgs", true), check("gdacs", true), check("nasa-eonet", false, "HTTP 503", 20)
   ], NOW), /stale/);
   assert.throws(() => summarizeSourceChecks([
-    check("USGS", true), check("GDACS", true), check("NASA_EONET", false, "HTTP 503")
+    check("usgs", true), check("gdacs", true), check("nasa-eonet", false, "HTTP 503")
   ], NOW), /unhealthy/);
   assert.throws(() => summarizeSourceChecks([
-    check("USGS", false, "HTTP 500"), check("GDACS", true), check("NASA_EONET", false, "HTTP 429")
+    check("usgs", false, "HTTP 500"), check("gdacs", true), check("nasa-eonet", false, "HTTP 429")
   ], NOW), /unhealthy/);
 });
 
@@ -62,3 +62,8 @@ test("tenant-isolation probe rolls back all staging fixtures", () => {
   assert.match(source, /ROLLBACK TO SAVEPOINT atlas_tenant_isolation_probe/);
   assert.match(source, /persistedFixtureRows: 0/);
 });
+test("staging source-check query normalizes persisted lowercase provider keys", () => {
+  const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
+  assert.match(source, /upper\(replace\(source_key,'-','_'\)\)/);
+});
+
