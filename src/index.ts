@@ -310,7 +310,7 @@ if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")&&req.m
   return Response.json({...failure,status:failed?.status||"unknown"},{status:502,headers});
  }finally{clearInterval(heartbeatTimer)}
 }
-if(/^\\/api\\/agent-jobs\\/[^/]+\\/cancel\\/?$/.test(u.pathname)&&req.method==="POST"){
+if(/^\/api\/agent-jobs\/[^/]+\/cancel\/?$/.test(u.pathname)&&req.method==="POST"){
  const me=await getUser(req);
  if(!me)return Response.json({error:"Sign in required"},{status:401});
  if(!["admin","analyst"].includes(me.role))return Response.json({error:"This role cannot cancel tasks"},{status:403});
