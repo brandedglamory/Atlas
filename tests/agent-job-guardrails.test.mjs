@@ -9,6 +9,7 @@ const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.u
 
 test("manual agent execution uses a durable lease with heartbeat, retry and completion fencing", () => {
   assert.ok(app.includes("createRoleScopedSql"));
+  assert.ok(app.includes("enqueueAgentJob(sql,{userId:me.id,agent,prompt,idempotencyKey}"));
   assert.ok(app.includes("ATLAS_QUEUE_DATABASE_URL"));
   assert.ok(app.includes("claimAgentJobById(queueSql,{userId:me.id,jobId:id,workerId,leaseSeconds:120}"));
   assert.ok(app.includes("heartbeatAgentJob(queueSql"));
