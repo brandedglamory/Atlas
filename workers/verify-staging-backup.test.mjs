@@ -140,6 +140,8 @@ test("backup verifier pins API and release-evidence connections to staging Neon"
 
 test("scheduled verifier is delayed until after the daily backup trigger and runs only on main", () => {
   const workflow = fs.readFileSync(new URL("../.github/workflows/atlas-staging-backup-freshness.yml", import.meta.url), "utf8");
+  assert.match(workflow, /push:\s+branches:\s+- main/);
+  assert.match(workflow, /workers\/verify-staging-backup\.mjs/);
   assert.match(workflow, /cron: "15 3 \* \* \*"/);
   assert.match(workflow, /if: github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /ATLAS_API_DATABASE_URL: \$\{\{ secrets\.ATLAS_API_DATABASE_URL \}\}/);
