@@ -1,5 +1,7 @@
 # ATLAS production release gates
 
+> Historical gate snapshots below are retained for audit traceability. The current, revalidated checkpoint is maintained in [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md); do not treat the older dated evidence in this file as current release approval.
+
 Status date: 2026-12-17
 Current state: **not production-ready**. Live Railway production services remain untouched; a separate Cloudflare/Neon pre-production staging path is now deployed and verified.
 
