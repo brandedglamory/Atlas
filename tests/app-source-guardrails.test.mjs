@@ -150,3 +150,18 @@ test("API responses carry browser security headers", () => {
     "permissions-policy"
   ]) assert.ok(source.includes(header), `Missing response security header: ${header}`);
 });
+
+test("agent job API uses durable leases, idempotent enqueue and tenant cancellation", () => {
+  assert.match(source, /enqueueAgentJob, claimAgentJobById, heartbeatAgentJob, completeAgentJob, failAgentJob, cancelAgentJob/);
+  const runStart = source.indexOf('if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")');
+  const cancelStart = source.indexOf('if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/cancel")', runStart);
+  assert.ok(runStart >= 0 && cancelStart > runStart);
+  const runRoute = source.slice(runStart, cancelStart);
+  assert.match(runRoute, /claimAgentJobById/);
+  assert.match(runRoute, /heartbeatAgentJob/);
+  assert.match(runRoute, /completeAgentJob/);
+  assert.match(runRoute, /failAgentJob/);
+  assert.doesNotMatch(runRoute, /claimQueuedAgentJob/);
+  assert.match(source, /enqueueAgentJob\(sql,\{userId:me\.id,agent,prompt,idempotencyKey\}\)/);
+  assert.match(source, /cancelAgentJob\(sql,\{userId:me\.id,jobId:id\}\)/);
+});
