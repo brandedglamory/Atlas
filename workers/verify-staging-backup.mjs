@@ -28,6 +28,21 @@ export function selectLatestBackupObject(contents) {
   return valid[0] || null;
 }
 
+export function verifyBackupLedgerRow(ledgerRow, verification, now = new Date()) {
+  const nowMs = new Date(now).getTime();
+  const createdAt = new Date(ledgerRow?.created_at).getTime();
+  if (!Number.isFinite(nowMs) || !ledgerRow ||
+      ledgerRow.object_key !== verification?.objectKey ||
+      ledgerRow.status !== "success" ||
+      Number(ledgerRow.bytes) !== verification?.objectBytes ||
+      !Number.isFinite(createdAt) ||
+      createdAt > nowMs + FUTURE_TOLERANCE_MS ||
+      nowMs - createdAt > DAY_MS) {
+    throw new Error("No fresh successful backup ledger row matches the verified encrypted object");
+  }
+  return new Date(createdAt).toISOString();
+}
+
 export function verifyBackupPayload({ objectKey, object, encryptedBytes, encryptionKey, now = new Date(), latestMigrationVersion = LATEST_MIGRATION_VERSION }) {
   if (typeof objectKey !== "string" || !OBJECT_KEY_PATTERN.test(objectKey)) {
     throw new Error("Backup object key is not a canonical ATLAS encrypted snapshot key");
@@ -142,17 +157,8 @@ async function main() {
     } finally {
       await statusSql.end();
     }
-    const ledgerCreatedAt = new Date(ledgerRow?.created_at).getTime();
-    const verifiedAt = Date.now();
-    if (!ledgerRow || ledgerRow.object_key !== verified.objectKey ||
-        Number(ledgerRow.bytes) !== verified.objectBytes ||
-        ledgerRow.status !== "success" ||
-        !Number.isFinite(ledgerCreatedAt) ||
-        ledgerCreatedAt > verifiedAt + FUTURE_TOLERANCE_MS ||
-        verifiedAt - ledgerCreatedAt > DAY_MS) {
-      throw new Error("No fresh successful backup ledger row matches the verified encrypted object");
-    }
-    const verification = { ...verified, ledgerCreatedAt: new Date(ledgerCreatedAt).toISOString() };
+    const ledgerCreatedAt = verifyBackupLedgerRow(ledgerRow, verified, new Date());
+    const verification = { ...verified, ledgerCreatedAt };
 
     phase = "evidence_publication";
     const evidence = createReleaseEvidencePayload({
