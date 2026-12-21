@@ -1,5 +1,45 @@
 # ATLAS production-readiness gates
 
+## Current verified checkpoint — 2026-12-21 14:25 UTC
+
+Current main code commit: `4fea54d44b3b8def3497a050dcb7c8a33f360a83`. The documentation refresh below will create a new docs-only commit and trigger fresh commit-bound validation.
+
+### Automated validation and deployments
+
+- Main validation run [#50820766899](https://github.com/brandedglamory/Atlas/actions/runs/50820766899) completed successfully; all five jobs passed. Runtime image validation [#50820766666](https://github.com/brandedglamory/Atlas/actions/runs/50820766666) also passed.
+- Eight of 17 required release gates are currently published for commit `4fea54d`: reproducible build, unit tests, integration tests, migration compatibility, static security, artifact provenance, monitor SSRF protections, and request limits. The scheduled live-source evidence run has not yet published a row for this commit; the docs push will trigger a fresh source-evidence run.
+- AI briefing diagnostics PR [#286](https://github.com/brandedglamory/Atlas/pull/286) merged. Cloudflare `atlas-api-staging` version `683d251b-4fae-4bb9-8ca1-67e1f611989d` was deployed at 14:18:59 UTC. Its Workers AI, `AI_CACHE`, and Hyperdrive bindings were re-read after deployment. The deployment health check passed and live source checks returned USGS/NASA data plus a BBC RSS fallback after GDELT returned HTTP 429. No `/api/ai/briefing` request occurred after the diagnostics deployment, so the earlier 503 root cause is not yet confirmed.
+- The `atlas-staging-ingest` Worker is on version `e6628e4c-5ad1-462e-a1ab-76e062c38d9d`, deployed 2026-12-21 00:29 UTC; its source file's latest commit is 2026-12-19. The `atlas-staging` UI Worker is on version `666e852e-a1fe-457e-929c-00c86e580621`, deployed 2026-12-18; its source file has not changed since 2026-12-11.
+- Render `atlas-staging-app` remains live at `https://atlas-staging-app.onrender.com`, health path `/api/system/health`, with auto-deploy disabled. Its last deployment is 2026-12-21 14:03 UTC and still runs application commit `6c5046c`; it has not yet received the restore-runner lock change merged in `4fea54d`.
+
+### Live tenant isolation verification
+
+A transaction-scoped probe against Neon `atlas_staging` ran as `atlas_api_runtime` with two synthetic tenants. Reads were isolated across `watchlists`, `agent_jobs`, `endpoint_monitors`, `integration_registrations`, and `audit_events`. Cross-tenant INSERTs into all five tables were rejected by RLS. Cross-tenant DELETEs on watchlists/endpoint monitors and UPDATE on integration registrations affected zero rows. The transaction rolled back to its savepoint and read-back confirmed no synthetic users or test rows persisted.
+
+This is direct staging database evidence, not the official commit-bound acceptance attestation. The `staging.acceptance` and `tenant.isolation` release gates remain open because GitHub environment `test` is missing `ATLAS_API_DATABASE_URL`. The acceptance workflow preflight requires seven secrets: `ATLAS_API_DATABASE_URL`, `ATLAS_INGEST_DATABASE_URL`, `ATLAS_MONITOR_DATABASE_URL`, `ATLAS_QUEUE_DATABASE_URL`, `ATLAS_BACKUP_STATUS_DATABASE_URL`, `ATLAS_RETENTION_DATABASE_URL`, and `ATLAS_RELEASE_EVIDENCE_DATABASE_URL`.
+
+### Restore target and lock hardening
+
+- Dedicated target database `atlas_staging_restore_20261219` on Neon branch `br-steep-violet-b6p67jlq` is schema version 10. All restorable tables are empty; the static `release_gate_definitions` manifest contains the expected 18 rows.
+- Login `atlas_restore_runtime` has SET-only membership to NOLOGIN capability `atlas_restore_runner`. The capability has the required SELECT/INSERT and sequence privileges, without UPDATE/DELETE.
+- Restore-lock PR [#287](https://github.com/brandedglamory/Atlas/pull/287) merged in commit `4fea54d`. The previous ACCESS EXCLUSIVE lock required UPDATE privileges and failed for the least-privilege restore role. The new transaction advisory lock plus ROW EXCLUSIVE locks on insert tables and ACCESS SHARE locks on the static manifest/migration ledger passed a live rollback-only probe without granting broader privileges.
+- No restore was run. The Render environment update to point `ATLAS_RESTORE_DATABASE_URL` at this empty schema-10 target, set the exact allowed host, and explicitly keep the drill flag false was rejected before changes because the service belongs to Render workspace **Branded's workspace** (`tea-dcc98qt9fdbs73f6lh1g`). User confirmation is required before retrying; no Render environment values were changed. The Render service remains on its prior deployment.
+- The GitHub restore workflow is manual and requires `confirm_restore=true`, the exact verified backup object key, `ATLAS_RESTORE_DATABASE_URL`, `ATLAS_RESTORE_ALLOWED_HOST`, the backup encryption key, B2 endpoint/bucket/region/access/secret credentials, and release-evidence DB access. Those GitHub environment values have not been changed.
+
+### Backup ledger and remaining release gates
+
+Latest staging backup ledger row: `success`, 2026-12-21 03:01:03 UTC, object `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc`, 488,990 bytes. The row records client-side AES-256-GCM and server-side AES256 read-back, but independent commit-bound freshness evidence is still absent.
+
+Eight required gates remain without passing evidence: `backup.freshness`, `email.delivery`, `legal.contact_details`, `legal.operator_identity`, `legal.popia_review`, `restore.drill`, `staging.acceptance`, and `tenant.isolation`. Optional `domain.tls` remains unconfigured.
+
+No production deployment, production database mutation, DNS cutover, destructive restore, or production traffic change has been performed.
+
+**Release decision: NOT PRODUCTION-READY.**
+
+---
+
+# ATLAS production-readiness gates
+
 ## Follow-up verification checkpoint — 2026-12-21 14:08 UTC
 
 This is a follow-up to the 14:06 checkpoint below. The application/security change remains commit `6c5046c6ed7700ed0a21533dd14b9827cbace431`; the pre-refresh main evidence snapshot is commit `6fc56e8dc0852734422e51fd46d4086bf7ab1058`.
