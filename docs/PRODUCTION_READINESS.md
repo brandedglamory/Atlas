@@ -1,5 +1,39 @@
 # ATLAS production-readiness gates
 
+## Follow-up verification checkpoint — 2026-12-21 14:08 UTC
+
+This is a follow-up to the 14:06 checkpoint below. The application/security change remains commit `6c5046c6ed7700ed0a21533dd14b9827cbace431`; the pre-refresh main evidence snapshot is commit `6fc56e8dc0852734422e51fd46d4086bf7ab1058`.
+
+### CI and current evidence
+
+- Main validation run [#50817801080, attempt 2](https://github.com/brandedglamory/Atlas/actions/runs/50817801080/attempts/2) completed successfully. All five jobs passed: ingestion validation, disposable-PostgreSQL app integration, mobile validation, security validation, and release-evidence publication. Attempt 1's cancelled integration job was superseded by this successful attempt.
+- Live-source evidence run [#50817801015](https://github.com/brandedglamory/Atlas/actions/runs/50817801015) passed.
+- The current pre-refresh main evidence snapshot contains nine of 17 required gates passed: reproducible build, unit tests, integration tests, migration compatibility, static security, artifact provenance, monitor SSRF protections, request limits, and live ingestion.
+- Eight required gates remain without passing evidence: encrypted backup freshness, email delivery, registered contact details, operator identity, POPIA review, independent restore drill, isolated staging acceptance, and tenant isolation. Optional production domain/TLS remains unconfigured.
+- The documentation-only refresh that records this checkpoint will produce a new main commit; its own commit-bound evidence must be refreshed by the automatically triggered main workflows before release approval.
+
+### Staging tenant and capability verification
+
+- A direct live staging RLS probe was run as `atlas_api_runtime` inside a transaction with a savepoint. Two synthetic tenant users each received one watchlist, one agent job and one audit event. Each tenant saw exactly its own rows and zero rows belonging to the other tenant across all three tables. The savepoint was rolled back; read-back confirmed zero probe users, watchlists or jobs persisted. This is useful direct database evidence, but the official `tenant.isolation` gate remains open until the isolated staging acceptance workflow publishes its commit-bound attestation.
+- `atlas_api_runtime` login flags are least-privilege; it can INSERT/SELECT agent jobs and cannot UPDATE/DELETE them.
+- `atlas_queue_runtime` connects successfully, has SET-only membership to `atlas_queue_writer`, and has no direct job-table privileges. The writer can update all approved lifecycle/usage columns, cannot change `user_id`, and can append audit events.
+- `atlas_monitor_runtime` connects successfully, has SET-only membership to `atlas_monitor_writer`, and has no direct monitor-table privileges. The writer can read monitors/watchlists, update only scheduling columns, append monitor checks/alerts, and cannot change monitor URLs or watchlist queries.
+- The monitor/queue/retention worker remains disabled. No scheduler execution was initiated; the explicit staging-run approval requirement still applies.
+
+### AI briefing reliability investigation
+
+- Cloudflare script settings confirm that `atlas-api-staging` has both the Workers AI binding and `AI_CACHE` KV binding. The cache namespace matches the `ATLAS_AI_BRIEFING_CACHE` namespace on `atlas-staging`. The configured `@cf/zai-org/glm-4.7-flash` model is present in the account catalogue and its schema supports JSON-object output. Missing bindings or an unavailable model are therefore not supported as the cause by the current configuration checks.
+- A 24-hour Workers Observability query found one `GET /api/ai/briefing` HTTP 503 at 12:51:54 UTC, with 24,221 ms wall time and 16 ms CPU time; no HTTP 200 event was found for that endpoint in the same query window. The Worker outcome was `ok`, indicating the handler returned its own 503 rather than an uncaught Worker crash. No active Cloudflare issue records were returned for `atlas-api-staging`.
+- The handler currently catches all briefing failures and returns the generic `evidence_briefing_unavailable` response without recording the failing stage. Its GDELT request allows a 20-second timeout and RSS fallbacks are attempted sequentially. These are plausible latency contributors, not a proven root cause. Add stage-specific safe diagnostics and a bounded total source/inference budget before treating the briefing as production-reliable. Do not claim the issue is fixed.
+
+No production deployment, production database mutation, production credential change, DNS cutover, destructive restore, or production traffic change has been performed.
+
+**Release decision: NOT PRODUCTION-READY.** The queue-capability hardening, staging ACL read-back, tenant-scoped database probe and all automated main validation jobs are passing. The eight required release gates listed above remain outstanding.
+
+---
+
+# ATLAS production-readiness gates
+
 ## Current release checkpoint — 2026-12-21 14:06 UTC
 
 This checkpoint supersedes older snapshots below where they conflict. It records the merged queue-capability security change, the staging deployment and ACL read-back, and the current release-evidence status. Production remains isolated.
