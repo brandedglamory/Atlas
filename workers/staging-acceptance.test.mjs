@@ -67,3 +67,10 @@ test("staging source-check query normalizes persisted lowercase provider keys", 
   assert.match(source, /upper\(replace\(source_key,'-','_'\)\)/);
 });
 
+test("staging acceptance verifies append-only backup and audit history ACLs", () => {
+  const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
+  for (const key of ["can_update_backup_runs", "can_delete_backup_runs", "can_update_audit_events", "can_delete_audit_events", "can_update_watchlists", "can_delete_agent_jobs"]) {
+    assert.ok(source.includes(key), "missing API runtime privilege assertion: " + key);
+  }
+});
+
