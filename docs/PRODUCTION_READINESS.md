@@ -1,5 +1,27 @@
 # ATLAS production-readiness gates
 
+## Current release checkpoint — 2026-12-21 13:26 UTC
+
+This checkpoint supersedes the older snapshots below where they conflict. Evidence was rechecked against the merged GitHub revision, Actions jobs and logs, Render service configuration/logs, Cloudflare Worker deployment topology, and the Neon staging database.
+
+### Current engineering state
+
+- Main is at `25c1da0e346908764e2fa3818715833b301a7b33`. PR [#276](https://github.com/brandedglamory/Atlas/pull/276) is merged. It changes staging acceptance and backup-freshness workflows to fail closed when prerequisites are missing, rather than reporting a green job after skipping the actual verification.
+- Main validation run [#50810710486](https://github.com/brandedglamory/Atlas/actions/runs/50810710486) has mobile, ingestion, and security jobs passing; the disposable-PostgreSQL app integration job was still running at this checkpoint. The PR validation run [#50810415695](https://github.com/brandedglamory/Atlas/actions/runs/50810415695) completed successfully.
+- Render staging service `atlas-staging-app` remains live on the application/runtime commit `1e19b0560863c156266ad355a25da85cb69cb90f`; latest deployment succeeded at 13:17:35 UTC. Health-check requests continued after rollout, and no new application error was observed in the 13:00–13:25 UTC log window apart from the expected SIGTERM during instance replacement.
+- Neon `atlas_staging` is ready on PostgreSQL 17 with migration version 10 and ten recorded migrations. RLS is enabled on the nine intended protected tables, with 24 policies. All eight inspected runtime login roles are non-superuser, NOINHERIT, non-creator, non-replication, and non-BYPASSRLS; seven service logins have their matching SET-only capability role.
+- The latest persisted provider checks at 13:25:31 UTC show USGS, GDACS, and NASA EONET all healthy. This is current source-check evidence, not a claim that upstream providers are continuously available.
+- Required release evidence currently stands at **9 of 17 passed**. Eight required gates remain open: backup freshness, independent restore, staging acceptance, tenant isolation, real email delivery, operator identity, legal/privacy contact details, and POPIA/legal review. Optional custom-domain/TLS evidence is also unconfigured.
+
+### Release workflow outcomes
+
+- Staging acceptance run [#50810710578](https://github.com/brandedglamory/Atlas/actions/runs/50810710578) failed its credential preflight because `ATLAS_API_DATABASE_URL` is absent from the GitHub `test` environment. No database fixtures were created and no evidence was published.
+- Backup freshness run [#50810710359](https://github.com/brandedglamory/Atlas/actions/runs/50810710359) failed its credential preflight because the GitHub `test` environment lacks `ATLAS_API_DATABASE_URL`, `ATLAS_BACKUP_ENCRYPTION_KEY`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. `ATLAS_RELEASE_EVIDENCE_DATABASE_URL` is configured. No B2 object was read and no evidence was published.
+- The failed preflights are intentional and accurate. Do not treat a failed preflight as a passed gate or retry until the missing environment values are configured.
+- The successful backup ledger row still records `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc` (488,990 bytes). This is not a substitute for the independent GitHub B2 read-back verifier or a separate restore into an empty disposable database. The Neon schema-10 clone branch is not a B2 restore.
+- Real email delivery remains unconfigured: the staging app has no verified Resend API key/sender configuration. Operator identity, registered contact details, and POPIA/legal approval cannot be inferred or fabricated.
+- GitHub main branch protection/rulesets remain unconfigured. Require reviewed changes and passing checks before any production release. Production Railway services, credentials, database, DNS, and traffic remain untouched.
+
 ## Current release checkpoint — 2026-12-21 13:23 UTC
 
 This checkpoint was revalidated against GitHub Actions, the Neon staging evidence ledger, Cloudflare Worker configuration and telemetry, and Render deployment/environment configuration. Historical checkpoints below are retained for audit context.
