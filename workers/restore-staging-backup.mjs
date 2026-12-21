@@ -103,8 +103,13 @@ try {
 
   const restored = await sql.begin(async tx => {
     phase = "table_restore:lock";
-    const lockNames = [...RESTORE_TABLES, "schema_migrations"];
-    await tx.unsafe("LOCK TABLE " + lockNames.join(", ") + " IN ACCESS EXCLUSIVE MODE");
+    // Serialize restore runs without granting the restore capability UPDATE/DELETE.
+    // The dedicated target has no application writers; INSERT-compatible locks protect
+    // the restore tables, while the advisory transaction lock prevents concurrent drills.
+    await tx.unsafe("SELECT pg_advisory_xact_lock(hashtext('ATLAS_RESTORE'), hashtext(current_database()))");
+    const writableLockNames = RESTORE_TABLES.filter(table => table !== "release_gate_definitions");
+    await tx.unsafe("LOCK TABLE " + writableLockNames.join(", ") + " IN ROW EXCLUSIVE MODE");
+    await tx.unsafe("LOCK TABLE release_gate_definitions, schema_migrations IN ACCESS SHARE MODE");
     for (const table of RESTORE_TABLES) {
       phase = "table_restore:empty_check:" + table;
       const rows = await tx.unsafe("SELECT count(*)::int AS count FROM " + table);

@@ -56,6 +56,16 @@ test("restore command is guarded and never drops or truncates target data", asyn
 });
 
 
+test("restore locking serializes drills without requiring UPDATE or DELETE grants", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  assert.ok(script.includes("pg_advisory_xact_lock(hashtext('ATLAS_RESTORE'), hashtext(current_database()))"));
+  assert.ok(script.includes('RESTORE_TABLES.filter(table => table !== "release_gate_definitions")'));
+  assert.ok(script.includes("IN ROW EXCLUSIVE MODE"));
+  assert.ok(script.includes("LOCK TABLE release_gate_definitions, schema_migrations IN ACCESS SHARE MODE"));
+  assert.ok(!script.includes("IN ACCESS EXCLUSIVE MODE"));
+});
+
 test("restore command emits only bounded, redacted database diagnostics", async () => {
   const { readFile } = await import("node:fs/promises");
   const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
