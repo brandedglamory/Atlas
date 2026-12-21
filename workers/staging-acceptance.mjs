@@ -297,7 +297,7 @@ async function main() {
 
     phase = "live_source_ingestion";
     const sourceRows = await apiSql.unsafe(
-      "SELECT DISTINCT ON (source_key) source_key,ok,checked_at,detail FROM public.source_checks WHERE source_key IN ('USGS','GDACS','NASA_EONET') ORDER BY source_key,checked_at DESC"
+      "SELECT DISTINCT ON (source_key) source_key,ok,checked_at,detail FROM public.source_checks WHERE upper(replace(source_key,'-','_')) IN ('USGS','GDACS','NASA_EONET') ORDER BY source_key,checked_at DESC"
     );
     const sources = summarizeSourceChecks(sourceRows, new Date());
 
