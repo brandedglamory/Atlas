@@ -84,6 +84,24 @@ export async function enqueueAgentJob(sql, input) {
   });
 }
 
+export async function claimAgentJobById(sql, { userId, jobId, workerId, leaseSeconds = 90 } = {}) {
+  const id = requiredText(jobId, "jobId", 80);
+  const owner = requiredText(workerId, "workerId", 120);
+  const lease = boundedInteger(leaseSeconds, 90, 15, MAX_LEASE_SECONDS, "leaseSeconds");
+  return withTenant(sql, userId, async (tx, tenant) => {
+    const rows = await tx.unsafe(
+      "UPDATE agent_jobs SET status='running',started_at=now(),attempts=attempts+1,lease_owner=$3,lease_expires_at=now()+($4::int * interval '1 second'),heartbeat_at=now(),error=NULL WHERE id=$1 AND user_id=$2 AND status='queued' AND next_run_at<=now() AND attempts<max_attempts RETURNING id,user_id,agent,prompt,attempts,max_attempts,lease_owner,lease_expires_at",
+      [id, tenant, owner, lease]
+    );
+    if (!rows[0]) return null;
+    await tx.unsafe(
+      "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.claimed','agent_job',$2,$3::jsonb)",
+      [tenant, id, JSON.stringify({ workerId: owner, attempts: rows[0].attempts, leaseExpiresAt: rows[0].lease_expires_at })]
+    );
+    return rows[0];
+  });
+}
+
 export async function claimAgentJobs(sql, { userId, workerId, limit = 5, leaseSeconds = 90 } = {}) {
   const owner = requiredText(workerId, "workerId", 120);
   const batch = boundedInteger(limit, 5, 1, MAX_BATCH_SIZE, "limit");
@@ -121,6 +139,22 @@ export async function completeAgentJob(sql, { userId, jobId, workerId, result, t
     await tx.unsafe(
       "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.completed','agent_job',$2,$3::jsonb)",
       [tenant, id, JSON.stringify({ tokensIn, tokensOut, costMicros })]
+    );
+    return rows[0];
+  });
+}
+
+export async function cancelAgentJob(sql, { userId, jobId } = {}) {
+  const id = requiredText(jobId, "jobId", 80);
+  return withTenant(sql, userId, async (tx, tenant) => {
+    const rows = await tx.unsafe(
+      "UPDATE agent_jobs SET status='cancelled',completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=$1 AND user_id=$2 AND status IN ('queued','running') RETURNING id,status,completed_at",
+      [id, tenant]
+    );
+    if (!rows[0]) return null;
+    await tx.unsafe(
+      "INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'agent_job.cancelled','agent_job',$2,$3::jsonb)",
+      [tenant, id, JSON.stringify({ cancelledAt: rows[0].completed_at })]
     );
     return rows[0];
   });
