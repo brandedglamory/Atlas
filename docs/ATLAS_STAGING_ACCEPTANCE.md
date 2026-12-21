@@ -18,7 +18,7 @@ The workflow uses the protected `test` environment and requires these secrets. E
 - `ATLAS_RETENTION_DATABASE_URL`
 - `ATLAS_RELEASE_EVIDENCE_DATABASE_URL`
 
-If any secret is absent, the preflight step records the missing variable names in the workflow summary and skips the verifier. It does not connect to the database, create fixtures, or publish evidence. Secret values are never printed or included in evidence.
+If any secret is absent, the preflight step fails the workflow and records the missing variable names in the workflow summary. It does not connect to the database, create fixtures, or publish evidence. A failed preflight is a release blocker, never a passed gate. Secret values are never printed or included in evidence.
 
 ## Acceptance checks
 
@@ -32,3 +32,8 @@ If any secret is absent, the preflight step records the missing variable names i
 Evidence is written through the protected release-evidence publisher using `atlas_release_evidence_runtime`. The workflow does not enable the monitor worker, alter runtime secrets, perform schema migrations, or touch production.
 
 The workflow can only publish evidence when all required secrets are configured and all live checks pass. A skipped workflow is not a passed release gate.
+
+
+## Verified preflight status — 2026-12-21
+
+The merged fail-closed workflow was exercised on main. Run [#50810710578](https://github.com/brandedglamory/Atlas/actions/runs/50810710578) correctly failed because the GitHub `test` environment is missing `ATLAS_API_DATABASE_URL`. No staging database operation or release-evidence publication occurred. Configure that secret with the dedicated `atlas_api_runtime` URL for the active `atlas_staging` Neon branch before retrying.
