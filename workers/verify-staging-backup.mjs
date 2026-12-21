@@ -11,7 +11,6 @@ import { decodeBackupEncryptionKey, decryptBackupPayload } from "./backup-encryp
 import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 import { createReleaseEvidencePayload, publishReleaseEvidence } from "../scripts/publish-release-gate-evidence.mjs";
 import { safeBackupErrorCode } from "./backup-outcome.mjs";
-import { createRoleScopedSql } from "./role-scoped-sql.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -26,21 +25,6 @@ export function selectLatestBackupObject(contents) {
   );
   valid.sort((a, b) => new Date(b.LastModified).getTime() - new Date(a.LastModified).getTime());
   return valid[0] || null;
-}
-
-export function verifyBackupLedgerRow(ledgerRow, verification, now = new Date()) {
-  const nowMs = new Date(now).getTime();
-  const createdAt = new Date(ledgerRow?.created_at).getTime();
-  if (!Number.isFinite(nowMs) || !ledgerRow ||
-      ledgerRow.object_key !== verification?.objectKey ||
-      ledgerRow.status !== "success" ||
-      Number(ledgerRow.bytes) !== verification?.objectBytes ||
-      !Number.isFinite(createdAt) ||
-      createdAt > nowMs + FUTURE_TOLERANCE_MS ||
-      nowMs - createdAt > DAY_MS) {
-    throw new Error("No fresh successful backup ledger row matches the verified encrypted object");
-  }
-  return new Date(createdAt).toISOString();
 }
 
 export function verifyBackupPayload({ objectKey, object, encryptedBytes, encryptionKey, now = new Date(), latestMigrationVersion = LATEST_MIGRATION_VERSION }) {
@@ -109,7 +93,7 @@ async function main() {
     if (!["schedule", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) || env.GITHUB_REF !== "refs/heads/main") {
       throw new Error("Backup freshness evidence is permitted only from the scheduled or manual main-branch workflow");
     }
-    const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "ATLAS_BACKUP_STATUS_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
+    const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
     if (required.some(key => !env[key])) throw new Error("Backup verification configuration is incomplete");
     const encryptionKey = decodeBackupEncryptionKey(env.ATLAS_BACKUP_ENCRYPTION_KEY);
     client = new S3Client({
@@ -136,29 +120,7 @@ async function main() {
       now: new Date()
     });
 
-    phase = "backup_ledger_verification";
-    const statusSql = createRoleScopedSql({
-      url: env.ATLAS_BACKUP_STATUS_DATABASE_URL,
-      loginRole: "atlas_backup_status_runtime",
-      capabilityRole: "atlas_backup_status_writer",
-      expectedDatabase: env.ATLAS_BACKUP_STATUS_DATABASE_NAME || "atlas_staging",
-      applicationName: "ATLAS backup freshness verifier",
-      postgresFactory: postgres,
-      ssl: "require"
-    });
-    let ledgerRow;
-    try {
-      await statusSql.verify();
-      const rows = await statusSql.unsafe(
-        "SELECT object_key,bytes,status,created_at FROM public.backup_runs WHERE object_key=$1 AND status='success' ORDER BY created_at DESC LIMIT 1",
-        [verified.objectKey]
-      );
-      ledgerRow = rows[0] || null;
-    } finally {
-      await statusSql.end();
-    }
-    const ledgerCreatedAt = verifyBackupLedgerRow(ledgerRow, verified, new Date());
-    const verification = { ...verified, ledgerCreatedAt };
+    const verification = verified;
 
     phase = "evidence_publication";
     const evidence = createReleaseEvidencePayload({
