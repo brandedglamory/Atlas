@@ -82,7 +82,10 @@ const queuedJobs=await claimAgentJobsForWorker(queueSql,{workerId,limit:5,leaseS
 let agentJobsCompleted=0,agentJobsFailed=expiredJobs.length;
 if(queuedJobs.length){
  const quakeData=kgQuakes,naturalData=kgEonet;
- for(const job of queuedJobs){try{
+ for(const job of queuedJobs){
+  let heartbeatBusy=false,leaseLost=false;
+  const heartbeatTimer=setInterval(async()=>{if(heartbeatBusy)return;heartbeatBusy=true;try{const renewed=await heartbeatAgentJobForWorker(queueSql,{jobId:job.id,workerId,leaseSeconds:600});if(!renewed)leaseLost=true}catch(err){console.log("Agent job heartbeat unavailable for "+job.id+" ("+(err?.name||"Error")+")")}finally{heartbeatBusy=false}},60000);
+  try{
   const lease=await heartbeatAgentJobForWorker(queueSql,{jobId:job.id,workerId,leaseSeconds:600});if(!lease)throw Error("Agent job lease was lost before execution");
   let newsItems=[],newsSource="UNAVAILABLE",newsAvailable=false;
   try{const u=new URL("https://news.google.com/rss/search");u.search=new URLSearchParams({q:job.prompt||"world",hl:"en-ZA",gl:"ZA",ceid:"ZA:en"}).toString();const resp=await fetch(u.toString(),{signal:AbortSignal.timeout(10000),headers:{"User-Agent":"ATLAS-Agent-Worker/1.0"}});if(!resp.ok)throw Error("RSS HTTP "+resp.status);const xml=await readBoundedText(resp,1024*1024);newsItems=[...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m=>{const f=n=>{const raw=m[1].match(new RegExp("<"+n+"[^>]*>([\\s\\S]*?)</"+n+">","i"))?.[1]||"";return raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").trim()};return {title:f("title"),url:f("link"),published:f("pubDate"),publisher:f("source")}}).filter(x=>x.title&&x.url.startsWith("http")).slice(0,25);newsSource=u.toString();newsAvailable=true}catch(err){newsSource="UNAVAILABLE: "+String(err)}
@@ -96,6 +99,7 @@ if(queuedJobs.length){
   const knowledge={sourceAvailability:{USGS:quakeData?"available":"unavailable",NASA_EONET:naturalData?"available":"unavailable"},nodes,edges,warning:"Edges show source attribution and reported locations only; they do not imply causation."};
   let result=job.agent==="research"?{engine:"Research agent",task:job.prompt,research}:job.agent==="analysis"?{engine:"Analysis agent",task:job.prompt,analysis,interpretation:"Descriptive statistics only; no causal inference."}:job.agent==="monitoring"?{engine:"Monitoring agent",task:job.prompt,monitoring}:job.agent==="knowledge"?{engine:"Knowledge graph agent",task:job.prompt,knowledge}:{engine:"Multi-agent orchestrator",task:job.prompt,delegation:["research","analysis","monitoring","knowledge"],agents:{research,analysis,monitoring,knowledge},method:"Analysed validated source results available for this run; unavailable sources are marked explicitly."};
   result.completedAt=new Date().toISOString();
+  if(leaseLost)throw Error("Agent job lease was lost or cancelled during execution");
   const completed=await completeAgentJobForWorker(queueSql,{jobId:job.id,workerId,result});
   if(!completed)throw Error("Agent job lease expired or ownership changed before completion");
   agentJobsCompleted++;
@@ -103,7 +107,7 @@ if(queuedJobs.length){
   const failedJob=await failAgentJobForWorker(queueSql,{jobId:job.id,workerId,error:err});
   if(failedJob)agentJobsFailed++;
   else console.log("Agent job lease no longer owned; refusing stale result write for "+job.id);
- }}
+ }finally{clearInterval(heartbeatTimer)}}
 }
 const monitors=await monitorSql.unsafe("WITH due AS (SELECT id FROM endpoint_monitors WHERE next_check_at IS NULL OR next_check_at<=now() ORDER BY COALESCE(next_check_at,created_at),created_at LIMIT 50 FOR UPDATE SKIP LOCKED) UPDATE endpoint_monitors m SET next_check_at=now()+interval '5 minutes' FROM due WHERE m.id=due.id RETURNING m.id,m.url");
 const watchlists=await monitorSql.unsafe("WITH due AS (SELECT id FROM watchlists WHERE next_check_at IS NULL OR next_check_at<=now() ORDER BY COALESCE(next_check_at,created_at),created_at LIMIT 20 FOR UPDATE SKIP LOCKED) UPDATE watchlists w SET next_check_at=now()+interval '5 minutes' FROM due WHERE w.id=due.id RETURNING w.id,w.query,w.kind");
