@@ -66,15 +66,15 @@ test("restore locking serializes drills without requiring UPDATE or DELETE grant
   assert.ok(!script.includes("IN ACCESS EXCLUSIVE MODE"));
 });
 
-test("restore command emits only bounded, redacted database diagnostics", async () => {
+test("restore and backup failure diagnostics expose only fixed safe codes", async () => {
   const { readFile } = await import("node:fs/promises");
-  const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
-  assert.match(script, /safeBackupErrorCode\(error\)/);
-  assert.match(script, /databaseMessage/);
-  assert.match(script, /postgres\(\?:ql\)\?/);
-  assert.match(script, /redacted-url/);
-  assert.match(script, /slice\(0, 160\)/);
-  assert.doesNotMatch(script, /console\.error\(.*error\?\.message/);
+  const restore = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
+  const backup = await readFile(new URL("./verify-staging-backup.mjs", import.meta.url), "utf8");
+  assert.match(restore, /safeBackupErrorCode\(error\)/);
+  assert.match(restore, /sqlState/);
+  assert.doesNotMatch(restore, /databaseMessage|providerCode|requestId:|name: String\(error\?\.name|error\?\.message/);
+  assert.match(backup, /code: safeBackupErrorCode\(error\)/);
+  assert.doesNotMatch(backup, /name: String\(error\?\.name/);
 });
 
 test("restore JSONB row payloads are parsed from text instead of double-encoded", async () => {
