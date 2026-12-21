@@ -1165,10 +1165,11 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal((await ownerJobs.json()).items.length, 1);
     const viewerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
     assert.deepEqual((await viewerJobs.json()).items, []);
-    const viewerCancel = await post("/api/agent-jobs/" + ownerJobPayload.id + "/cancel", {}, {
+    // This account was promoted to administrator above; cross-tenant jobs must remain hidden.
+    const crossTenantCancel = await post("/api/agent-jobs/" + ownerJobPayload.id + "/cancel", {}, {
       "content-type": "application/json", cookie: viewerCookie, origin: base
     });
-    assert.equal(viewerCancel.status, 403);
+    assert.equal(crossTenantCancel.status, 404);
     const cancelledOwnerJob = await post("/api/agent-jobs/" + ownerJobPayload.id + "/cancel", {}, {
       "content-type": "application/json", cookie: ownerCookie, origin: base
     });
