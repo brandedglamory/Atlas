@@ -34,7 +34,8 @@ try {
   await sql.unsafe("GRANT INSERT, UPDATE, DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT, DELETE ON TABLE public.watchlists, public.endpoint_monitors TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT ON TABLE public.endpoint_monitor_checks, public.audit_events, public.backup_runs TO atlas_api_runtime");
-  await sql.unsafe("GRANT INSERT, UPDATE ON TABLE public.agent_jobs, public.integration_registrations TO atlas_api_runtime");
+  await sql.unsafe("REVOKE INSERT, UPDATE, DELETE ON TABLE public.agent_jobs FROM atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT, UPDATE ON TABLE public.integration_registrations TO atlas_api_runtime");
   await sql.unsafe("GRANT USAGE ON SEQUENCE public.audit_events_id_seq, public.backup_runs_id_seq, public.email_verification_tokens_id_seq, public.endpoint_monitor_checks_id_seq TO atlas_api_runtime");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_api_runtime");
@@ -208,7 +209,7 @@ try {
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
-    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs", "api_runtime_update_agent_jobs",
+    "api_runtime_insert_monitor_checks",
     "api_runtime_insert_registrations", "api_runtime_update_registrations",
     "api_runtime_audit_sequence", "api_runtime_backup_sequence", "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
     "reader_read_audit", "ingest_insert_graph", "ingest_update_graph", "ingest_insert_source_checks", "ingest_insert_audit", "ingest_writer_sequence_usage",
@@ -221,7 +222,7 @@ try {
     "api_runtime_update_sessions", "api_runtime_update_verification_tokens",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
-    "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
+    "api_runtime_insert_agent_jobs", "api_runtime_update_agent_jobs", "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
     "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations",
     "worker_read_users", "worker_read_sessions", "worker_read_graph", "worker_insert_graph", "worker_delete_graph", "worker_insert_audit", "worker_insert_source_checks", "worker_sequence_usage",
     "ingest_runtime_direct_insert", "ingest_runtime_direct_user_read", "ingest_runtime_direct_source_insert", "ingest_runtime_direct_audit_insert", "ingest_runtime_direct_sequence_usage",
