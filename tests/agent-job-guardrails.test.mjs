@@ -8,14 +8,14 @@ const jobEngine = await readFile(new URL("../src/agent-job-engine.mjs", import.m
 const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
 
 test("manual agent execution uses a durable lease with heartbeat, retry and completion fencing", () => {
-  assert.match(app, /claimAgentJobById\\(sql,\\{userId:me\\.id,jobId:id,workerId,leaseSeconds:120\\}\\)/);
-  assert.match(app, /heartbeatAgentJob\\(sql/);
-  assert.match(app, /completeAgentJob\\(sql/);
-  assert.match(app, /failAgentJob\\(sql/);
-  assert.match(app, /Viewer role cannot run tasks/);
-  assert.doesNotMatch(app, /claimQueuedAgentJob/);
-  assert.match(jobEngine, /lease_expires_at>now\\(\\)/);
-  assert.match(app, /cancelAgentJob\\(sql,\\{userId:me\\.id,jobId:id\\}\\)/);
+  assert.ok(app.includes("claimAgentJobById(sql,{userId:me.id,jobId:id,workerId,leaseSeconds:120}"));
+  assert.ok(app.includes("heartbeatAgentJob(sql"));
+  assert.ok(app.includes("completeAgentJob(sql"));
+  assert.ok(app.includes("failAgentJob(sql"));
+  assert.ok(app.includes("Viewer role cannot run tasks"));
+  assert.ok(!app.includes("claimQueuedAgentJob"));
+  assert.ok(jobEngine.includes("lease_expires_at>now()"));
+  assert.ok(app.includes("cancelAgentJob(sql,{userId:me.id,jobId:id}"));
 });
 
 test("durable worker claims jobs with leases and recovers expired work", () => {
