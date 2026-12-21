@@ -7,7 +7,7 @@ import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
 import { createRoleScopedSql } from "../workers/role-scoped-sql.mjs";
 import { RELEASE_GATES, RELEASE_GATE_MANIFEST_VERSION } from "../src/release-gates.mjs";
-import { enqueueAgentJob, claimAgentJobs, heartbeatAgentJob, completeAgentJob, failAgentJob, reclaimExpiredAgentJobs, claimAgentJobsForWorker, heartbeatAgentJobForWorker, completeAgentJobForWorker, failAgentJobForWorker, reclaimExpiredAgentJobsForWorker } from "../src/agent-job-engine.mjs";
+import { enqueueAgentJob, claimAgentJobById, claimAgentJobs, heartbeatAgentJob, completeAgentJob, failAgentJob, cancelAgentJob, reclaimExpiredAgentJobs, claimAgentJobsForWorker, heartbeatAgentJobForWorker, completeAgentJobForWorker, failAgentJobForWorker, reclaimExpiredAgentJobsForWorker } from "../src/agent-job-engine.mjs";
 
 const base = "http://127.0.0.1:8080";
 const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(10000) });
@@ -335,6 +335,39 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(firstEnqueue.created, true);
     assert.equal(duplicateEnqueue.created, false);
     assert.equal(duplicateEnqueue.job.id, firstEnqueue.job.id);
+
+    const byIdEnqueue = await enqueueAgentJob(adminSql, {
+      userId: queueOwnerId, agent: "analysis", prompt: "Specific durable claim fixture"
+    });
+    const byIdClaim = await claimAgentJobById(queueSql, {
+      userId: queueOwnerId, jobId: byIdEnqueue.job.id, workerId: "integration-by-id", leaseSeconds: 45
+    });
+    assert.equal(byIdClaim.id, byIdEnqueue.job.id);
+    assert.equal(byIdClaim.lease_owner, "integration-by-id");
+    assert.ok(await heartbeatAgentJob(queueSql, {
+      userId: queueOwnerId, jobId: byIdEnqueue.job.id, workerId: "integration-by-id", leaseSeconds: 45
+    }));
+    const byIdCompleted = await completeAgentJob(queueSql, {
+      userId: queueOwnerId, jobId: byIdEnqueue.job.id, workerId: "integration-by-id",
+      result: { claimedById: true }
+    });
+    assert.equal(byIdCompleted.status, "completed");
+
+    const cancelEnqueue = await enqueueAgentJob(adminSql, {
+      userId: foreignOwnerId, agent: "analysis", prompt: "Running job cancellation fixture"
+    });
+    const cancelClaim = await claimAgentJobById(queueSql, {
+      userId: foreignOwnerId, jobId: cancelEnqueue.job.id, workerId: "integration-cancel-worker", leaseSeconds: 45
+    });
+    assert.equal(cancelClaim.id, cancelEnqueue.job.id);
+    const cancelledJob = await cancelAgentJob(adminSql, { userId: foreignOwnerId, jobId: cancelEnqueue.job.id });
+    assert.equal(cancelledJob.status, "cancelled");
+    assert.equal(await heartbeatAgentJobForWorker(queueSql, {
+      jobId: cancelEnqueue.job.id, workerId: "integration-cancel-worker", leaseSeconds: 45
+    }), null);
+    assert.equal(await completeAgentJobForWorker(queueSql, {
+      jobId: cancelEnqueue.job.id, workerId: "integration-cancel-worker", result: { mustNotComplete: true }
+    }), null);
 
     const claimed = await claimAgentJobs(queueSql, {
       userId: queueOwnerId, workerId: "integration-worker-a", limit: 1, leaseSeconds: 30
