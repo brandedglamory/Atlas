@@ -6,10 +6,10 @@
   "workers_dev": false,
   "vars": {
     "ATLAS_BACKUP_TRIGGER_URL": "https://atlas-staging-app.onrender.com/internal/staging/backup",
-    "ATLAS_BACKUP_TRIGGER_ENABLED": "false"
+    "ATLAS_BACKUP_TRIGGER_ENABLED": "true"
   },
   "triggers": {
-    "crons": []
+    "crons": ["0 3 * * *"]
   },
   "observability": {
     "enabled": true,
