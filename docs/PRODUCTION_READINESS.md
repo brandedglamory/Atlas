@@ -30,7 +30,7 @@ This is direct staging database evidence, not the official commit-bound acceptan
 
 Latest staging backup ledger row: `success`, 2026-12-21 03:01:03 UTC, object `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc`, 488,990 bytes. The row records client-side AES-256-GCM and server-side AES256 read-back, but independent commit-bound freshness evidence is still absent.
 
-Eight required gates remain without passing evidence: `backup.freshness`, `email.delivery`, `legal.contact_details`, `legal.operator_identity`, `legal.popia_review`, `restore.drill`, `staging.acceptance`, and `tenant.isolation`. Optional `domain.tls` remains unconfigured.
+At this 4fea54d checkpoint, nine required gates remain without passing evidence: `sources.live_ingestion` plus `backup.freshness`, `email.delivery`, `legal.contact_details`, `legal.operator_identity`, `legal.popia_review`, `restore.drill`, `staging.acceptance`, and `tenant.isolation`. Once the docs-triggered source-evidence run succeeds for the refreshed main head, the eight non-source gates listed above remain. Optional `domain.tls` remains unconfigured.
 
 No production deployment, production database mutation, DNS cutover, destructive restore, or production traffic change has been performed.
 
