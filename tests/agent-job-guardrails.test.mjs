@@ -13,9 +13,18 @@ test("manual agent execution uses a durable lease with heartbeat, retry and comp
   assert.ok(app.includes("completeAgentJob(sql"));
   assert.ok(app.includes("failAgentJob(sql"));
   assert.ok(app.includes("Viewer role cannot run tasks"));
+  assert.ok(app.includes("Viewer role cannot cancel tasks"));
   assert.ok(!app.includes("claimQueuedAgentJob"));
   assert.ok(jobEngine.includes("lease_expires_at>now()"));
   assert.ok(app.includes("cancelAgentJob(sql,{userId:me.id,jobId:id}"));
+});
+
+test("OpenAPI documents idempotent enqueue, manual run and cancellation semantics", () => {
+  assert.ok(app.includes('"/api/agent-jobs/{id}/run"'));
+  assert.ok(app.includes('"/api/agent-jobs/{id}/cancel"'));
+  assert.ok(app.includes('description:"New task queued"'));
+  assert.ok(app.includes('description:"Idempotency-key replay returned existing task"'));
+  assert.ok(app.includes("optional <code>idempotencyKey</code>"));
 });
 
 test("durable worker claims jobs with leases and recovers expired work", () => {
