@@ -1,57 +1,50 @@
 # ATLAS production-readiness gates
 
-## Current release checkpoint — 2026-12-21 12:34 UTC
+## Current release checkpoint — 2026-12-21 12:42 UTC
 
-This checkpoint was independently rechecked against GitHub Actions, the staging Neon database, and Cloudflare Worker configuration. The historical checkpoints below are retained for audit context.
+This checkpoint was revalidated against GitHub Actions, Neon staging, Cloudflare Worker settings, and Render service configuration. Historical checkpoints below are retained for audit context.
 
 ### Validated source and runtime baseline
 
-- Validated application/release-code head: `ac2671f3609164ab7af3859fe52b49bec88a4d14`. The current main head is this checkpoint's documentation-only commit; no application/runtime source changed. Main validation run [#2748](https://github.com/brandedglamory/Atlas/actions/runs/50708834775) completed successfully. The staging release-evidence ledger contains all eight CI gates as passed for this exact commit: artifact provenance, reproducible build, migration compatibility, SSRF protection, request limits, static security, integration tests, and unit tests.
-- The Render staging application remains on deployment `dep-dck7hsl6e07s73f3h3sg`, source commit `a49f6983dd6d9f810ae7a09a9f1de549a8e1d10b`. The later main changes are release tooling/documentation and do not change the deployed application source.
-- Staging Neon project `ATLAS-staging-isolated`, branch `main`, database `atlas_staging`, is ready. Schema migration ledger remains version 10. No long-running database queries were present at the checkpoint.
-- The API runtime login `atlas_api_runtime` and the five dedicated worker runtime logins are present. The five worker-specific GitHub `test` environment database URL secrets are configured. The API runtime URL secret is not configured in that environment; the acceptance workflow confirms it is empty. Secret values must never be pasted into chat.
-- Cloudflare Worker inventory confirms `atlas-api-staging`, `atlas-staging`, `atlas-staging-ingest`, and `atlas-staging-backup-trigger` are deployed. The API Worker is bound to the staging Hyperdrive config using the read-only `atlas_worker` identity and to the `ATLAS_AI_BRIEFING_CACHE_STAGING` KV namespace. Ingestion uses its separate Hyperdrive config and `atlas_ingest_runtime` identity. Query-string redaction and persisted observability are enabled on these Workers.
-- The staging database contains no demo fixtures. RLS, role separation, and the existing migration/security CI checks remain part of the release acceptance contract.
+- Current main documentation commit: `5e08f58b8bfba206f041e2e1510a2745b84dd61f`. Latest validated release-tooling commit: `bb75350df8366606c2c53f935000b65dc06f7797`; all eight CI evidence gates were published to Neon for that exact commit by validation run [#2751](https://github.com/brandedglamory/Atlas/actions/runs/50802515174): artifact provenance, reproducible build, migration compatibility, SSRF protection, request limits, static security, integration tests, and unit tests.
+- The Render staging application is live on deployment `dep-dck7hsl6e07s73f3h3sg`, source commit `a49f6983dd6d9f810ae7a09a9f1de549a8e1d10b`. A GitHub compare of that deployed commit to release-tooling commit `ac2671f3609164ab7af3859fe52b49bec88a4d14` confirms the intervening changes affect only workflows, verifier scripts, tests, and documentation; no application runtime source file changed. Render auto-deploy remains off. The service is on the free plan; current metrics returned no time-series data, so no availability or traffic-volume claim is made.
+- Neon project `ATLAS-staging-isolated`, branch `main`, database `atlas_staging`, is ready on PostgreSQL 17. Migration ledger is version 10. Neon history retention is six hours. No long-running queries were present during the audit.
+- Runtime identities were rechecked. `atlas_api_runtime` is LOGIN/NOINHERIT, non-superuser, non-creator, non-replication, non-BYPASSRLS, with no role memberships. Each dedicated worker runtime login is similarly restricted and has only SET-only membership to its matching NOLOGIN capability role. Worker logins have no direct table privileges; the API runtime's explicit application ACLs are separately constrained.
+- RLS is enabled on the nine intended tenant-owned and release-read-model tables with twelve expected policies. The remaining global authentication/system tables are not RLS-enabled; they are accessed through parameterized authentication and system paths. No production data or credentials were used.
+- Cloudflare confirms `atlas-api-staging`, `atlas-staging`, `atlas-staging-ingest`, and `atlas-staging-backup-trigger` are deployed. The API Worker uses read-only `atlas_worker` through staging Hyperdrive and the approved briefing KV namespace. Ingestion uses its own Hyperdrive and `atlas_ingest_runtime`. Persisted observability and query-string redaction are enabled.
 
 ### Live ingestion
 
-- Cloudflare `atlas-staging-ingest` is scheduled every five minutes. The latest persisted checks at 12:30 UTC show USGS healthy with 209 accepted records and GDACS healthy with 17 accepted records; NASA EONET returned HTTP 429. The preceding 12:25 UTC check had all three sources healthy, including 100 accepted NASA EONET records. Provider outages/rate limits remain explicitly recorded as degraded; no missing data is fabricated.
-- The source-check records are current, but the manifest's `sources.live_ingestion` release evidence is still missing. A source check is not treated as release evidence until the designated verifier publishes it.
+- `atlas-staging-ingest` remains scheduled every five minutes. Latest persisted checks at 12:35 UTC show USGS healthy (208 accepted), GDACS healthy (17 accepted), and NASA EONET healthy (100 accepted).
+- The live-source release gate remains missing because the designated verifier has not published commit-bound `sources.live_ingestion` evidence. A healthy source-check row is not substituted for the required release evidence.
 
 ### Backup and restore
 
-- The private `atlas-staging-backup-trigger` Worker remains enabled on its daily 03:00 UTC schedule and targets the Render staging internal backup endpoint. The staging `backup_runs` ledger contains a successful encrypted backup at 03:01:03 UTC on 2026-12-21: `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc`, 488,990 bytes; the ledger detail records gzip, client-side AES-256-GCM, server-side AES256, and encrypted read-back verification.
-- The GitHub backup freshness workflow run [#1](https://github.com/brandedglamory/Atlas/actions/runs/50779942604) reports a successful job only because its fail-closed credential preflight exited successfully. Its actual verification and evidence-publication steps were skipped. The log shows these required GitHub `test` environment values are empty: `ATLAS_API_DATABASE_URL`, `ATLAS_BACKUP_ENCRYPTION_KEY`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. No B2 object access or independent verifier run occurred. Therefore `backup.freshness` remains unpassed despite the successful backup ledger row.
-- The isolated restore drill remains open. No populated branch or production database has been used as a restore target, and no destructive restore has been run.
+- The private `atlas-staging-backup-trigger` Worker is enabled on its daily 03:00 UTC schedule and targets only the Render staging internal backup endpoint. Neon records a successful encrypted backup at 03:01:03 UTC on 2026-12-21: `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc`, 488,990 bytes. The ledger records gzip, client-side AES-256-GCM, server-side AES256, and encrypted read-back verification.
+- GitHub backup freshness run [#1](https://github.com/brandedglamory/Atlas/actions/runs/50779942604) completed only its credential preflight; object verification and evidence publication were skipped. The Render staging service has the source environment keys, but GitHub Actions does not inherit them. The exact GitHub `test` environment mappings are documented in [the backup/restore runbook](https://github.com/brandedglamory/Atlas/blob/main/docs/ATLAS_STAGING_BACKUP_TRIGGER.md). `backup.freshness` therefore remains unpassed.
+- Existing Neon restore branches were inspected: the 2026-12-15 branch is schema version 6 and the 2026-12-16 branch is schema version 7. Neither is a valid current-schema restore target. The restore workflow requires a separate empty staging/disposable database at schema version 10, an exact host allowlist, a dedicated `atlas_restore_runtime` login, backup credentials, and explicit manual confirmation. No restore or destructive operation was run.
 
 ### Remaining required release gates
 
-- The main-only staging acceptance workflow is scheduled every 30 minutes. Latest run [#2](https://github.com/brandedglamory/Atlas/actions/runs/50746971090) completed its fail-closed preflight and skipped all database access and evidence publication because `ATLAS_API_DATABASE_URL` is empty. The other six required database URL secrets were present. Its `staging.acceptance` and `tenant.isolation` gates remain unpassed.
-- The backup freshness verifier needs the API runtime URL, backup encryption key, and the five B2 endpoint/bucket/region/access-key settings listed above before it can independently verify and publish evidence.
+Nine required manifest gates remain without current passing evidence:
 
-#### GitHub `test` environment credential mapping
+- `backup.freshness` — independent B2 object, encryption, snapshot, and ledger verification.
+- `email.delivery` — verified sender and real verification-email delivery.
+- `legal.contact_details` — registered address and privacy/support contacts.
+- `legal.operator_identity` — registered operator identity.
+- `legal.popia_review` — South African legal and POPIA approval.
+- `restore.drill` — successful independent restore into a disposable current-schema target.
+- `sources.live_ingestion` — designated verifier publication for real source checks.
+- `staging.acceptance` — acceptance verifier completion.
+- `tenant.isolation` — acceptance verifier's rollback-only cross-tenant probe.
 
-The corresponding values are already present on the Render staging service, but Render environment variables are not automatically available to GitHub Actions. Populate the GitHub repository environment named `test` with these exact mappings; preserve values as secrets and do not paste them into chat:
+The acceptance workflow is currently blocked because GitHub `test` environment secret `ATLAS_API_DATABASE_URL` is empty. The backup workflow is blocked by the same missing secret plus the separate backup encryption key and B2 variables/secrets. Render already has the source key names; the GitHub mappings and required variable/secret types are in the runbook. Never substitute the Neon owner/migration URL.
 
-| GitHub environment key | Source on Render staging |
-| --- | --- |
-| Secret `ATLAS_API_DATABASE_URL` | `DATABASE_URL` (must authenticate as `atlas_api_runtime` on `atlas_staging`) |
-| Secret `ATLAS_BACKUP_ENCRYPTION_KEY` | `ATLAS_BACKUP_ENCRYPTION_KEY` |
-| Variable `ATLAS_STAGING_B2_ENDPOINT` | `S3_ENDPOINT` |
-| Variable `ATLAS_STAGING_B2_BUCKET` | `S3_BUCKET` |
-| Variable `ATLAS_STAGING_B2_REGION` | `S3_REGION` |
-| Secret `ATLAS_STAGING_B2_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID` |
-| Secret `ATLAS_STAGING_B2_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY` |
+Additional governance sign-offs remain necessary before production: independent security/penetration review and operational recovery/on-call sign-off. These are tracked as release policy requirements outside the current 18-row gate manifest. The optional `domain.tls` gate is also unconfigured because no production custom domain has been supplied.
 
-`ATLAS_RELEASE_EVIDENCE_DATABASE_URL` is already configured in the GitHub `test` environment. The five dedicated worker database URL secrets are also present. Do not replace them with the owner/migration connection string. After the seven mappings above are populated, rerun the staging acceptance and backup freshness workflows; only a completed verifier that publishes evidence to Neon can pass those gates.
-- The live monitor Worker remains gated; it has not been enabled or deployed by bypassing `ATLAS_STAGING_MONITOR_WORKER_ENABLED`.
-- Real verification-email delivery and a verified sender remain outstanding.
-- Registered operator identity, registered address and privacy/support contacts, and South African legal/POPIA approval remain outstanding.
-- Independent security/penetration review and operational recovery sign-off remain outstanding.
-- Custom production domain/TLS is not configured; no custom domain has been supplied.
-- No production deployment, production database mutation, DNS cutover, or production credential change has been made.
+No production deployment, production database mutation, DNS cutover, production credential change, or destructive restore has been performed.
 
-**Release decision: not production-ready.** The exact main commit has 8/8 CI evidence gates passed. Nine required release gates remain without current passing evidence: encrypted backup freshness, email delivery, legal contact details, operator identity, POPIA review, isolated restore drill, live-ingestion evidence, isolated staging acceptance, and tenant isolation. The optional custom-domain/TLS gate is also unconfigured.
+**Release decision: NOT PRODUCTION-READY.** Eight CI gates have current passing evidence for validated commit `bb75350df8366606c2c53f935000b65dc06f7797`; nine required operational/legal/restore gates remain open, with additional governance sign-offs outstanding.
 
 
 ## Latest verified staging checkpoint — 2026-12-21
