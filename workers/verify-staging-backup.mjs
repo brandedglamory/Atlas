@@ -10,6 +10,7 @@ import { RESTORE_TABLES, validateSnapshot } from "./restore-safety.mjs";
 import { decodeBackupEncryptionKey, decryptBackupPayload } from "./backup-encryption.mjs";
 import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 import { createReleaseEvidencePayload, publishReleaseEvidence } from "../scripts/publish-release-gate-evidence.mjs";
+import { assertStagingDatabaseUrl } from "./staging-db-url.mjs";
 import { safeBackupErrorCode } from "./backup-outcome.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -122,6 +123,8 @@ async function main() {
     }
     const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_API_DATABASE_URL", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
     if (required.some(key => !env[key])) throw new Error("Backup verification configuration is incomplete");
+    assertStagingDatabaseUrl(env.ATLAS_API_DATABASE_URL, "ATLAS_API_DATABASE_URL");
+    assertStagingDatabaseUrl(env.ATLAS_RELEASE_EVIDENCE_DATABASE_URL, "ATLAS_RELEASE_EVIDENCE_DATABASE_URL");
     const encryptionKey = decodeBackupEncryptionKey(env.ATLAS_BACKUP_ENCRYPTION_KEY);
     const endpoint = new URL(env.S3_ENDPOINT);
     if (endpoint.protocol !== "https:" || endpoint.hostname !== "s3." + env.S3_REGION + ".backblazeb2.com") {
