@@ -259,7 +259,7 @@ async function verifyCapabilityRoles(env) {
 
 async function verifyHealth(baseUrl) {
   const url = new URL("/api/system/health", baseUrl);
-  if (url.protocol !== "https:" || url.hostname !== "atlas-api-staging.brandedglamory-atlas.workers.dev") {
+  if (url.protocol !== "https:" || url.hostname !== "atlas-staging-app.onrender.com") {
     throw new Error("Staging acceptance health URL is not the approved Render staging origin");
   }
   const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
