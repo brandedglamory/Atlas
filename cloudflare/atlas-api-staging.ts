@@ -516,7 +516,7 @@ interface Env {
 
 function briefingErrorCode(error: unknown): string {
   if (!(error instanceof Error)) return "unknown";
-  const safeCode = /^(?:AI_INVALID_RESPONSE|AI_OUTPUT_NOT_EVIDENCE_LINKED|GDELT_(?:HTTP_(?:429|5\\d{2})|INVALID_SCHEMA|EMPTY_RESULTS)|(?:USGS|NASA_EONET)_HTTP_(?:429|5\\d{2}))$/;
+  const safeCode = /^(?:AI_INVALID_RESPONSE|AI_OUTPUT_NOT_EVIDENCE_LINKED|GDELT_(?:HTTP_(?:429|5\d{2})|INVALID_SCHEMA|EMPTY_RESULTS)|(?:USGS|NASA_EONET)_HTTP_(?:429|5\d{2}))$/;
   return safeCode.test(error.message) ? error.message : error.name || "Error";
 }
 
