@@ -529,6 +529,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
         },
         stdio: ["ignore", "pipe", "pipe"]
       });
+      const killTimer = setTimeout(() => child.kill("SIGKILL"), 15000);
       let stdout = "";
       let stderr = "";
       child.stdout.setEncoding("utf8");
@@ -536,7 +537,10 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       child.stdout.on("data", chunk => { stdout += chunk; });
       child.stderr.on("data", chunk => { stderr += chunk; });
       child.once("error", reject);
-      child.once("close", (code, signal) => resolve({ code, signal, stdout, stderr }));
+      child.once("close", (code, signal) => {
+        clearTimeout(killTimer);
+        resolve({ code, signal, stdout, stderr });
+      });
     });
     assert.equal(interruptedWorker.signal, "SIGKILL", interruptedWorker.stderr);
     const interruptedClaims = JSON.parse(interruptedWorker.stdout);
