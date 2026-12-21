@@ -263,7 +263,7 @@ describe("ATLAS free-tier staging API", () => {
       delete: async () => {}
     };
     const originalError = console.error;
-    let diagnostic: unknown[] | undefined;
+    let diagnostic;
     console.error = (...args: unknown[]) => { diagnostic = args; };
     try {
       const response = await atlas.fetch(new Request("https://atlas.test/api/ai/briefing"), {
@@ -274,7 +274,7 @@ describe("ATLAS free-tier staging API", () => {
       assert.equal(response.status, 503);
       assert.equal((await response.json()).reason, "evidence_briefing_unavailable");
       assert.equal(diagnostic?.[0], "ATLAS_AI_BRIEFING_FAILURE");
-      const details = diagnostic?.[1] as Record<string, unknown>;
+      const details = diagnostic?.[1] ?? {};
       assert.equal(details.stage, "workers_ai_inference");
       assert.equal(details.errorCode, "Error");
       assert.ok(Array.isArray(details.sourceTimings));
