@@ -69,6 +69,16 @@ test("rejects stale backup objects", () => {
   }), /24-hour freshness/);
 });
 
+test("rejects an old snapshot that was re-uploaded as a recent object", () => {
+  const data = fixture();
+  const staleSnapshot = { ...data.snapshot, createdAt: new Date(data.now.getTime() - 25 * 60 * 60 * 1000).toISOString() };
+  const encryptedBytes = encryptBackupPayload(gzipSync(Buffer.from(JSON.stringify(staleSnapshot))), KEY);
+  const object = { ...data.object, ContentLength: encryptedBytes.byteLength };
+  assert.throws(() => verifyBackupPayload({
+    objectKey: OBJECT_KEY, object, encryptedBytes, encryptionKey: KEY, now: data.now
+  }), /stale or inconsistent/);
+});
+
 test("rejects old-schema snapshots even when their object is recent", () => {
   const data = fixture(new Date("2026-12-21T03:01:00.000Z"), LATEST_MIGRATION_VERSION - 1);
   assert.throws(() => verifyBackupPayload({
