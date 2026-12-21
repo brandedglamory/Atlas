@@ -57,6 +57,12 @@ test("staging acceptance workflow is main-only, scheduled, and secret-preflighte
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
 });
 
+test("staging acceptance is pinned to the deployed Cloudflare API origin and permits main pushes", () => {
+  const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
+  assert.match(source, /atlas-api-staging\\.brandedglamory-atlas\\.workers\\.dev/);
+  assert.match(source, /\["push", "schedule", "workflow_dispatch"\]/);
+});
+
 test("tenant-isolation probe rolls back all staging fixtures", () => {
   const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
   assert.match(source, /SAVEPOINT atlas_tenant_isolation_probe/);
