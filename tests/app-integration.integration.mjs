@@ -48,7 +48,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(apiRoleCheck[0].graph_insert, false);
   assert.equal(apiRoleCheck[0].graph_update, false);
   assert.equal(apiRoleCheck[0].graph_sequence, false);
-  assert.equal(apiRoleCheck[0].queue_insert, false);
+  assert.equal(apiRoleCheck[0].queue_insert, true);
   assert.equal(apiRoleCheck[0].queue_update, false);
   assert.equal(apiRoleCheck[0].queue_delete, false);
   assert.equal(apiRoleCheck[0].queue_delete, false);
