@@ -199,6 +199,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: test
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -208,12 +211,37 @@ jobs:
           bun-version: "1.4.4"
       - name: Install release evidence publisher dependencies
         run: bun install --frozen-lockfile
-      - name: Download build provenance when compilation succeeded
+      - name: Download and verify build provenance when compilation succeeded
         if: needs.ingestion-validation.result == 'success'
-        uses: actions/download-artifact@v8
-        with:
-          name: atlas-build-provenance
-          path: /tmp/atlas-build-provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifacts_json="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts")"
+          artifact_id="$(jq -r '.artifacts[] | select(.name == "atlas-build-provenance" and .expired == false) | .id' <<< "$artifacts_json" | head -n 1)"
+          if [[ -z "$artifact_id" || "$artifact_id" == "null" ]]; then
+            echo "Required build provenance artifact is missing or expired" >&2
+            exit 1
+          fi
+          expected_digest="$(jq -r --argjson id "$artifact_id" '.artifacts[] | select(.id == $id) | .digest' <<< "$artifacts_json")"
+          if [[ -z "$expected_digest" || "$expected_digest" == "null" ]]; then
+            echo "Build provenance artifact has no SHA-256 digest" >&2
+            exit 1
+          fi
+          mkdir -p /tmp/atlas-build-provenance
+          curl --fail --silent --show-error --location \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}/zip" \
+            --output /tmp/atlas-build-provenance.zip
+          actual_digest="sha256:$(sha256sum /tmp/atlas-build-provenance.zip | awk '{print $1}')"
+          if [[ "$actual_digest" != "$expected_digest" ]]; then
+            echo "Build provenance artifact digest mismatch" >&2
+            exit 1
+          fi
+          unzip -q /tmp/atlas-build-provenance.zip -d /tmp/atlas-build-provenance
+          test -s /tmp/atlas-build-provenance/manifest.json
+          echo "Verified build provenance artifact digest: $actual_digest"
       - name: Calculate provenance digest and gate results
         id: evidence
         env:
