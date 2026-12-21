@@ -14,6 +14,8 @@ import { safeBackupErrorCode } from "./backup-outcome.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+const MAX_BACKUP_UPLOAD_AGE_MS = 30 * 60 * 1000;
+const MAX_BACKUP_SNAPSHOT_BYTES = 512 * 1024 * 1024;
 const OBJECT_KEY_PATTERN = /^atlas\/db\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.json\.gz\.enc$/;
 
 export function selectLatestBackupObject(contents) {
@@ -43,12 +45,12 @@ export function verifyBackupPayload({ objectKey, object, encryptedBytes, encrypt
   }
 
   const compressed = decryptBackupPayload(encryptedBytes, encryptionKey);
-  const snapshot = JSON.parse(gunzipSync(compressed).toString("utf8"));
+  const snapshot = JSON.parse(gunzipSync(compressed, { maxOutputLength: MAX_BACKUP_SNAPSHOT_BYTES }).toString("utf8"));
   validateSnapshot(snapshot, latestMigrationVersion);
   const snapshotAt = new Date(snapshot.createdAt).getTime();
   if (!Number.isFinite(snapshotAt) || snapshotAt > nowMs + FUTURE_TOLERANCE_MS || nowMs - snapshotAt > DAY_MS ||
-      snapshotAt > modifiedAt + FUTURE_TOLERANCE_MS) {
-    throw new Error("Decrypted snapshot timestamp is outside the 24-hour freshness window");
+      snapshotAt > modifiedAt + FUTURE_TOLERANCE_MS || modifiedAt - snapshotAt > MAX_BACKUP_UPLOAD_AGE_MS) {
+    throw new Error("Decrypted snapshot timestamp is stale or inconsistent with its object upload time");
   }
   const schemaVersions = snapshot.tables.schema_migrations.map(row => Number(row?.version)).filter(Number.isSafeInteger);
   const schemaVersion = schemaVersions.length ? Math.max(...schemaVersions) : 0;
@@ -96,6 +98,10 @@ async function main() {
     const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
     if (required.some(key => !env[key])) throw new Error("Backup verification configuration is incomplete");
     const encryptionKey = decodeBackupEncryptionKey(env.ATLAS_BACKUP_ENCRYPTION_KEY);
+    const endpoint = new URL(env.S3_ENDPOINT);
+    if (endpoint.protocol !== "https:" || endpoint.hostname !== "s3." + env.S3_REGION + ".backblazeb2.com") {
+      throw new Error("Staging backup storage endpoint does not match the configured Backblaze B2 region");
+    }
     client = new S3Client({
       region: env.S3_REGION,
       endpoint: env.S3_ENDPOINT,
