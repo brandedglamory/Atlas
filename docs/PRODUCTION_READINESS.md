@@ -658,3 +658,63 @@ This checkpoint records the verified state immediately before this documentation
 - Email delivery still lacks a verified sender/provider configuration. Registered operator identity, legal/privacy/support contact details, and South African POPIA review remain owner/legal sign-offs. Independent security review and operational recovery/on-call sign-off also remain release-policy requirements.
 - There are zero open pull requests. No production deployment, production database mutation, DNS cutover, or production credential change has been performed.
 
+
+
+## Current release checkpoint — 2026-12-21 14:09 UTC
+
+This is the latest verified checkpoint and supersedes the 13:54 snapshot above.
+
+### Main, CI and staging runtime
+
+- Current main commit: `6fc56e8dc0852734422e51fd46d4086bf7ab1058`. The latest main validation [run #50817801080, attempt 2](https://github.com/brandedglamory/Atlas/actions/runs/50817801080) completed successfully with ingestion, security, mobile and disposable-PostgreSQL app integration jobs all passing. Commit-bound evidence was published successfully.
+- Live source evidence [run #50817801015](https://github.com/brandedglamory/Atlas/actions/runs/50817801015) passed. Latest persisted checks at 14:05:30 UTC: USGS healthy (194 accepted); GDACS healthy (16 accepted); NASA EONET degraded by HTTP 429. The verifier's explicit EONET 429 fallback passed; EONET is not labelled healthy.
+- Render `atlas-staging-app` deployment `dep-dckj2pbl550s739s73j0` is live. It started the ATLAS server on port 10000 and Render repeatedly called `/api/system/health`. The deployed source tree matches the current main runtime code; the only later source difference is this readiness documentation. No production service was deployed.
+- PR [#284](https://github.com/brandedglamory/Atlas/pull/284) is merged. Agent enqueue remains tenant-scoped on `atlas_api_runtime` with SELECT/INSERT only; claim, heartbeat, completion, failure and cancellation use `atlas_queue_runtime` with `SET ROLE atlas_queue_writer`. The app integration test passed with the API role unable to UPDATE or DELETE agent jobs.
+- Read-only staging privilege verification confirms: API runtime has SELECT/INSERT but no UPDATE/DELETE on `agent_jobs`; queue runtime has no direct table privileges and only SET membership to `atlas_queue_writer`; queue writer has SELECT plus column-scoped UPDATE and no INSERT/DELETE. The tenant isolation, queue read and queue update RLS policies are present. The checked-in ACL SQL and migration verifier now match this live state; no ACL migration was run by this change.
+- The staging `agent_jobs`, `watchlists` and `endpoint_monitors` tables currently contain zero rows. The scheduled monitor/queue worker remains disabled behind `ATLAS_STAGING_MONITOR_WORKER_ENABLED`; no background worker was enabled.
+
+### Current release gate result
+
+**9 of 17 required gates are passed; eight remain open.** The latest current-commit ledger is:
+
+Passed: artifact provenance, reproducible build, migration compatibility, monitor SSRF security, request limits, static security, live source ingestion, integration tests and unit tests.
+
+Still open:
+
+1. `backup.freshness` — independent B2 read-back evidence.
+2. `restore.drill` — actual encrypted B2 restore into an empty disposable database.
+3. `staging.acceptance` — successful live staging acceptance run.
+4. `tenant.isolation` — published two-tenant staging isolation probe.
+5. `email.delivery` — verified transactional sender and delivery.
+6. `legal.operator_identity` — registered operator identity.
+7. `legal.contact_details` — verified legal/privacy/support contact details.
+8. `legal.popia_review` — South African POPIA/legal approval.
+
+Optional `domain.tls` evidence remains unconfigured. GitHub main branch protection/rulesets also remain unconfigured and are required release controls.
+
+### Exact remaining GitHub `test` environment configuration
+
+The latest staging acceptance workflow [run #50817296652](https://github.com/brandedglamory/Atlas/actions/runs/50817296652) stopped at preflight because `ATLAS_API_DATABASE_URL` is missing. The other six runtime/evidence database URL secrets required by that workflow were present. No staging probe or fixture write occurred.
+
+The backup freshness preflight [run #50810710359](https://github.com/brandedglamory/Atlas/actions/runs/50810710359) also stopped before accessing B2 because the GitHub `test` environment lacks the API URL, backup encryption key and B2 settings. Render already has the corresponding source environment keys. Copy the values directly in GitHub repository settings; never paste secret values into chat or commit them.
+
+| GitHub `test` entry | Copy from Render environment key | Entry type |
+|---|---|---|
+| `ATLAS_API_DATABASE_URL` | `DATABASE_URL` (login must be `atlas_api_runtime`, database `atlas_staging`) | Secret |
+| `ATLAS_BACKUP_ENCRYPTION_KEY` | `ATLAS_BACKUP_ENCRYPTION_KEY` | Secret |
+| `ATLAS_STAGING_B2_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID` | Secret |
+| `ATLAS_STAGING_B2_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY` | Secret |
+| `ATLAS_STAGING_B2_ENDPOINT` | `S3_ENDPOINT` | Variable |
+| `ATLAS_STAGING_B2_BUCKET` | `S3_BUCKET` | Variable |
+| `ATLAS_STAGING_B2_REGION` | `S3_REGION` | Variable |
+| `ATLAS_RESTORE_DATABASE_URL` | `ATLAS_RESTORE_DATABASE_URL` | Secret |
+| `ATLAS_RESTORE_ALLOWED_HOST` | `ATLAS_RESTORE_ALLOWED_HOST` | Variable |
+| `ATLAS_STAGING_MIGRATION_DATABASE_URL` | `ATLAS_STAGING_MIGRATION_DATABASE_URL` | Secret |
+
+The other six database secrets (`ATLAS_INGEST_DATABASE_URL`, `ATLAS_MONITOR_DATABASE_URL`, `ATLAS_QUEUE_DATABASE_URL`, `ATLAS_BACKUP_STATUS_DATABASE_URL`, `ATLAS_RETENTION_DATABASE_URL` and `ATLAS_RELEASE_EVIDENCE_DATABASE_URL`) were present during staging acceptance preflight. The restore and migration workflows are manual-only; neither was dispatched here.
+
+Configure the entries in [GitHub repository environments](https://github.com/brandedglamory/Atlas/settings/environments), under `test`. The workflow links are [staging acceptance](https://github.com/brandedglamory/Atlas/actions/workflows/atlas-staging-acceptance.yml), [backup freshness](https://github.com/brandedglamory/Atlas/actions/workflows/atlas-staging-backup-freshness.yml), [isolated restore drill](https://github.com/brandedglamory/Atlas/actions/workflows/atlas-staging-restore-drill.yml) and [staging migration](https://github.com/brandedglamory/Atlas/actions/workflows/atlas-staging-migrate.yml).
+
+### Release decision
+
+Production remains **locked**. No production database, Railway service, DNS, credentials or traffic were changed. Do not enable the scheduled monitor/queue worker or initiate a production cutover until the eight required gates and the branch-protection/legal controls above have real, current evidence.
