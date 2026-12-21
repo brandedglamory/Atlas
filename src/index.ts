@@ -3,7 +3,7 @@ import { agentJobFailurePayload, optionalModelUnavailableStatus } from "./agent-
 import { createLoginPasswordVerifier, loginRateLimitDecision, resolveClientIp } from "./auth-hardening.mjs";
 import { loadPublicKnowledgeGraph } from "./public-knowledge-graph.mjs";
 import { persistArchiveBatch } from "./archive-ingest.mjs";
-import { claimQueuedAgentJob } from "./agent-jobs.mjs";
+import { enqueueAgentJob, claimAgentJobById, heartbeatAgentJob, completeAgentJob, failAgentJob, cancelAgentJob } from "./agent-job-engine.mjs";
 import { requestOriginAllowed } from "./request-origin.mjs";
 import postgres from "postgres";
 import { readJson } from "./request-body.mjs";
@@ -259,8 +259,69 @@ if(u.pathname==="/api/watchlists"&&req.method==="GET"){const me=await getUser(re
 if(u.pathname==="/api/watchlists"&&req.method==="POST"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});if(me.role==="viewer")return Response.json({error:"Viewer role cannot create watchlists"},{status:403});const b=await readJson(req),name=String(b.name||"").trim().slice(0,80),query=String(b.query||"").trim().slice(0,120),kind=String(b.kind||"news");if(!name||!query||!["news","earthquake"].includes(kind))return Response.json({error:"Name, query and valid watch type required"},{status:400});const r=await sql.unsafe("INSERT INTO watchlists(user_id,name,query,kind) VALUES($1,$2,$3,$4) RETURNING id",[me.id,name,query,kind]);await writeAudit(me.id,"watchlist.create","watchlist",r[0].id);return Response.json({id:r[0].id,ok:true})}
 if(u.pathname.startsWith("/api/watchlists/")&&u.pathname.endsWith("/alerts")&&req.method==="GET"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});const id=u.pathname.split("/").slice(-2)[0],own=await sql.unsafe("SELECT id FROM watchlists WHERE id=$1 AND user_id=$2",[id,me.id]);if(!own.length)return Response.json({error:"Watchlist not found"},{status:404});const rows=await sql.unsafe("SELECT id,title,url,summary,published_at,detected_at FROM watchlist_alerts WHERE watchlist_id=$1 ORDER BY detected_at DESC LIMIT 100",[id]);return Response.json({items:rows})}if(u.pathname.startsWith("/api/watchlists/")&&req.method==="DELETE"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});const id=u.pathname.split("/").pop(),r=await sql.unsafe("DELETE FROM watchlists WHERE id=$1 AND user_id=$2 RETURNING id",[id,me.id]);if(!r.length)return Response.json({error:"Watchlist not found"},{status:404});await writeAudit(me.id,"watchlist.delete","watchlist",id);return Response.json({ok:true})}
 if(u.pathname==="/api/agent-jobs"&&req.method==="GET"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});const r=await sql.unsafe("SELECT id,agent,prompt,status,result,created_at,completed_at FROM agent_jobs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[me.id]);return Response.json({items:r})}
-if(u.pathname==="/api/agent-jobs"&&req.method==="POST"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});if(me.role==="viewer")return Response.json({error:"Viewer role cannot queue tasks"},{status:403});const b=await readJson(req),agent=String(b.agent||"analysis"),prompt=String(b.prompt||"").trim();if(!["research","analysis","monitoring","knowledge","orchestrator"].includes(agent)||!prompt||prompt.length>4000)return Response.json({error:"Select a valid agent and task up to 4000 characters"},{status:400});const status="queued",r=await sql.unsafe("INSERT INTO agent_jobs(user_id,agent,prompt,status) VALUES($1,$2,$3,$4) RETURNING id",[me.id,agent,prompt,status]);await writeAudit(me.id,"agent_job.queued","agent_job",r[0].id,{agent});return Response.json({id:r[0].id,status,message:"Task queued for the ATLAS evidence worker."})}
-if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")&&req.method==="POST"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});const id=u.pathname.split("/").slice(-2)[0];if(me.role==="viewer")return Response.json({error:"Viewer role cannot run tasks"},{status:403});const job=await claimQueuedAgentJob(sql,id,me.id);if(!job){const existing=await sql.unsafe("SELECT status FROM agent_jobs WHERE id=$1 AND user_id=$2 LIMIT 1",[id,me.id]);if(!existing.length)return Response.json({error:"Task not found"},{status:404});return Response.json({error:"Task is not queued and cannot be run again",status:existing[0].status},{status:409})}try{let result=await runDataAgent(job.agent,job.prompt,me.id);if(Bun.env.OLLAMA_BASE_URL){try{const augmentation=await localAI("You are the "+job.agent+" specialist. Add a concise interpretation using only this verified agent output: "+JSON.stringify(result));if(augmentation.available)result={...result,optionalLocalModelInsight:augmentation.response,model:augmentation.model}}catch(e){result.optionalModelStatus=optionalModelUnavailableStatus();console.error("ATLAS_OPTIONAL_MODEL_UNAVAILABLE",JSON.stringify({requestId,errorType:e?.name||"Error"}))}}await sql.unsafe("UPDATE agent_jobs SET status='completed',result=$2::jsonb,completed_at=now() WHERE id=$1",[id,JSON.stringify(result)]);await writeAudit(me.id,"agent_job.completed","agent_job",id,{agent:job.agent,engine:result.engine});return Response.json({id,status:"completed",result})}catch(err){const failure=agentJobFailurePayload(requestId);console.error("ATLAS_AGENT_JOB_FAILED",JSON.stringify({requestId,errorType:err?.name||"Error"}));await sql.unsafe("UPDATE agent_jobs SET status='failed',result=$2::jsonb,completed_at=now() WHERE id=$1",[id,JSON.stringify(failure)]);return Response.json(failure,{status:502,headers})}}
+if(u.pathname==="/api/agent-jobs"&&req.method==="POST"){
+ const me=await getUser(req);
+ if(!me)return Response.json({error:"Sign in required"},{status:401});
+ if(me.role==="viewer")return Response.json({error:"Viewer role cannot queue tasks"},{status:403});
+ const b=await readJson(req),agent=String(b.agent||"analysis"),prompt=String(b.prompt||"").trim(),idempotencyKey=b.idempotencyKey??null;
+ if(!["research","analysis","monitoring","knowledge","orchestrator"].includes(agent)||!prompt||prompt.length>4000)return Response.json({error:"Select a valid agent and task up to 4000 characters"},{status:400});
+ if(idempotencyKey!==null&&(typeof idempotencyKey!=="string"||!idempotencyKey.trim()||idempotencyKey.length>200))return Response.json({error:"Idempotency key must contain 1 to 200 characters"},{status:400});
+ const queued=await enqueueAgentJob(sql,{userId:me.id,agent,prompt,idempotencyKey});
+ return Response.json({id:queued.job.id,status:queued.job.status,created:queued.created,message:"Task queued for the ATLAS evidence worker."},{status:queued.created?202:200});
+}
+if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")&&req.method==="POST"){
+ const me=await getUser(req);
+ if(!me)return Response.json({error:"Sign in required"},{status:401});
+ if(me.role==="viewer")return Response.json({error:"Viewer role cannot run tasks"},{status:403});
+ const id=u.pathname.split("/").slice(-2)[0],workerId="manual:"+requestId;
+ const job=await claimAgentJobById(sql,{userId:me.id,jobId:id,workerId,leaseSeconds:120});
+ if(!job){
+  const existing=await sql.unsafe("SELECT status FROM agent_jobs WHERE id=$1 AND user_id=$2 LIMIT 1",[id,me.id]);
+  if(!existing.length)return Response.json({error:"Task not found"},{status:404});
+  return Response.json({error:"Task is not due or is already claimed and cannot be run again",status:existing[0].status},{status:409});
+ }
+ let heartbeatBusy=false;
+ const heartbeatTimer=setInterval(async()=>{
+  if(heartbeatBusy)return;
+  heartbeatBusy=true;
+  try{await heartbeatAgentJob(sql,{userId:me.id,jobId:id,workerId,leaseSeconds:120})}
+  catch(e){console.error("ATLAS_AGENT_JOB_HEARTBEAT_FAILED",JSON.stringify({requestId,errorType:e?.name||"Error"}))}
+  finally{heartbeatBusy=false}
+ },30000);
+ try{
+  let result=await runDataAgent(job.agent,job.prompt,me.id);
+  if(Bun.env.OLLAMA_BASE_URL){
+   try{
+    const augmentation=await localAI("You are the "+job.agent+" specialist. Add a concise interpretation using only this verified agent output: "+JSON.stringify(result));
+    if(augmentation.available)result={...result,optionalLocalModelInsight:augmentation.response,model:augmentation.model}
+   }catch(e){
+    result.optionalModelStatus=optionalModelUnavailableStatus();
+    console.error("ATLAS_OPTIONAL_MODEL_UNAVAILABLE",JSON.stringify({requestId,errorType:e?.name||"Error"}))
+   }
+  }
+  const completed=await completeAgentJob(sql,{userId:me.id,jobId:id,workerId,result});
+  if(!completed)return Response.json({error:"Task lease was lost or cancelled before completion",status:"unavailable"},{status:409});
+  return Response.json({id,status:"completed",result});
+ }catch(err){
+  let failed=null;
+  try{failed=await failAgentJob(sql,{userId:me.id,jobId:id,workerId,error:err})}
+  catch(failureError){console.error("ATLAS_AGENT_JOB_FAILURE_PERSIST_FAILED",JSON.stringify({requestId,errorType:failureError?.name||"Error"}))}
+  const failure=agentJobFailurePayload(requestId);
+  return Response.json({...failure,status:failed?.status||"unknown"},{status:502,headers});
+ }finally{clearInterval(heartbeatTimer)}
+}
+if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/cancel")&&req.method==="POST"){
+ const me=await getUser(req);
+ if(!me)return Response.json({error:"Sign in required"},{status:401});
+ if(me.role==="viewer")return Response.json({error:"Viewer role cannot cancel tasks"},{status:403});
+ const id=u.pathname.split("/").slice(-2)[0],cancelled=await cancelAgentJob(sql,{userId:me.id,jobId:id});
+ if(!cancelled){
+  const existing=await sql.unsafe("SELECT status FROM agent_jobs WHERE id=$1 AND user_id=$2 LIMIT 1",[id,me.id]);
+  if(!existing.length)return Response.json({error:"Task not found"},{status:404});
+  return Response.json({error:"Task is already terminal and cannot be cancelled",status:existing[0].status},{status:409});
+ }
+ return Response.json({id,status:"cancelled"});
+}
 if(u.pathname==="/api/admin/users"&&req.method==="GET"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});if(me.role!=="admin")return Response.json({error:"Administrator access required"},{status:403});const rows=await sql.unsafe("SELECT id,email,display_name,role,disabled,created_at FROM users ORDER BY created_at ASC");return Response.json({items:rows})}
 if(u.pathname.startsWith("/api/admin/users/")&&u.pathname.endsWith("/role")&&req.method==="PATCH"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});if(me.role!=="admin")return Response.json({error:"Administrator access required"},{status:403});const id=u.pathname.split("/").slice(-2)[0],b=await readJson(req),role=String(b.role||"");if(!["analyst","viewer","admin"].includes(role))return Response.json({error:"Role must be analyst, viewer or administrator."},{status:400});const rows=await sql.unsafe("UPDATE users SET role=$2 WHERE id=$1 AND role<>'admin' RETURNING id,email,role",[id,role]);if(!rows.length)return Response.json({error:"User not found or protected administrator account"},{status:404});await writeAudit(me.id,"user.role.change","user",id,{role});return Response.json({ok:true,user:rows[0]})}
 if(u.pathname.startsWith("/api/admin/users/")&&u.pathname.endsWith("/disable")&&req.method==="PATCH"){const me=await getUser(req);if(!me)return Response.json({error:"Sign in required"},{status:401});if(me.role!=="admin")return Response.json({error:"Administrator access required"},{status:403});const id=u.pathname.split("/").slice(-2)[0],b=await readJson(req),disabled=Boolean(b.disabled);if(id===me.id)return Response.json({error:"You cannot disable your own administrator account."},{status:400});const rows=await sql.unsafe("UPDATE users SET disabled=$2 WHERE id=$1 AND role<>'admin' RETURNING id,email,disabled",[id,disabled]);if(!rows.length)return Response.json({error:"User not found or protected administrator account"},{status:404});if(disabled)await sql.unsafe("DELETE FROM sessions WHERE user_id=$1",[id]);await writeAudit(me.id,"user.access.change","user",id,{disabled});return Response.json({ok:true,user:rows[0]})}
