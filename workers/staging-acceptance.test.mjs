@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { summarizeSourceChecks } from "./staging-acceptance.mjs";
+import { assertStagingDatabaseUrl, EXPECTED_STAGING_DATABASE_HOST } from "./staging-db-url.mjs";
 
 const NOW = new Date("2026-12-21T03:30:00.000Z");
 const check = (source_key, ok, detail = "", minutesAgo = 2) => ({
@@ -72,5 +73,12 @@ test("staging acceptance verifies append-only backup and audit history ACLs", ()
   for (const key of ["can_update_backup_runs", "can_delete_backup_runs", "can_update_audit_events", "can_delete_audit_events", "can_update_watchlists", "can_delete_agent_jobs"]) {
     assert.ok(source.includes(key), "missing API runtime privilege assertion: " + key);
   }
+});
+
+test("database URLs are pinned to the exact ATLAS staging Neon endpoint", () => {
+  const valid = `postgresql://atlas_api_runtime:placeholder@${EXPECTED_STAGING_DATABASE_HOST}/atlas_staging?sslmode=require`;
+  assert.equal(assertStagingDatabaseUrl(valid, "ATLAS_API_DATABASE_URL").databaseHostVerified, true);
+  assert.throws(() => assertStagingDatabaseUrl("postgresql://user:placeholder@other.neon.tech/atlas_staging", "ATLAS_API_DATABASE_URL"), /approved ATLAS staging Neon endpoint/);
+  assert.throws(() => assertStagingDatabaseUrl("https://example.invalid/atlas_staging", "ATLAS_API_DATABASE_URL"), /approved ATLAS staging Neon endpoint/);
 });
 

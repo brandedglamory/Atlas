@@ -132,6 +132,12 @@ test("rejects tampered encryption, missing B2 encryption metadata, and malformed
   }), /canonical ATLAS/);
 });
 
+test("backup verifier pins API and release-evidence connections to staging Neon", () => {
+  const source = fs.readFileSync(new URL("./verify-staging-backup.mjs", import.meta.url), "utf8");
+  assert.match(source, /assertStagingDatabaseUrl\(env\.ATLAS_API_DATABASE_URL/);
+  assert.match(source, /assertStagingDatabaseUrl\(env\.ATLAS_RELEASE_EVIDENCE_DATABASE_URL/);
+});
+
 test("scheduled verifier is delayed until after the daily backup trigger and runs only on main", () => {
   const workflow = fs.readFileSync(new URL("../.github/workflows/atlas-staging-backup-freshness.yml", import.meta.url), "utf8");
   assert.match(workflow, /cron: "15 3 \* \* \*"/);
