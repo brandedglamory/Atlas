@@ -31,11 +31,6 @@ jobs:
       ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/staging-acceptance-evidence.json
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - name: Install locked dependencies
-        run: bun install --frozen-lockfile
       - name: Check staging credentials are configured
         id: preflight
         shell: bash
@@ -66,6 +61,13 @@ jobs:
             exit 0
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@v2
+        if: steps.preflight.outputs.ready == 'true'
+        with:
+          bun-version: 1.4.4
+      - name: Install locked dependencies
+        if: steps.preflight.outputs.ready == 'true'
+        run: bun install --frozen-lockfile
       - name: Run isolated staging acceptance and publish evidence
         if: steps.preflight.outputs.ready == 'true'
         run: bun workers/staging-acceptance.mjs
