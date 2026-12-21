@@ -8,7 +8,7 @@ The `.github/workflows/atlas-staging-acceptance.yml` workflow runs on `main` eve
 
 ## Required GitHub environment secrets
 
-The workflow uses the protected `test` environment and requires these secrets:
+The workflow uses the protected `test` environment and requires these secrets. Every PostgreSQL URL below is pinned in code to the active staging Neon endpoint `ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech`; a URL for another branch or project is rejected before any database operation:
 
 - `ATLAS_API_DATABASE_URL` — the Render staging application's `atlas_api_runtime` login URL, database `atlas_staging`.
 - `ATLAS_INGEST_DATABASE_URL`
