@@ -64,6 +64,6 @@ test("tenant-isolation probe rolls back all staging fixtures", () => {
 });
 test("staging source-check query normalizes persisted lowercase provider keys", () => {
   const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
-  assert.match(source, /upper\\(replace\\(source_key,'-','_'\\)\\)/);
+  assert.match(source, /upper\(replace\(source_key,'-','_'\)\)/);
 });
 
