@@ -15,7 +15,7 @@ test("accepts real USGS and GDACS checks with an explicit NASA EONET 429 fallbac
   const summary = summarizeSourceChecks([
     check("USGS", true),
     check("GDACS", true),
-    check("NASA_EONET", false, "NASA EONET HTTP 429 Too Many Requests")
+    check("NASA_EONET", false, "Error: NASA_EONET_HTTP_429")
   ], NOW);
   assert.deepEqual(summary.map(row => row.status), ["healthy", "healthy", "degraded_http_429"]);
 });
