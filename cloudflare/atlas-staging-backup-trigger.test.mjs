@@ -12,6 +12,8 @@ test("backup trigger is staging-only, non-public, and scheduled daily", () => {
   assert.deepEqual(config.triggers.crons, ["0 3 * * *"]);
   assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_URL, "https://atlas-staging-app.onrender.com/internal/staging/backup");
   assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_ENABLED, "true");
+  assert.equal(config.observability.enabled, true);
+  assert.equal(config.observability.redact_query_string, true);
   assert.match(source, /ATLAS_BACKUP_TRIGGER_ENABLED !== "true"/);
   assert.doesNotMatch(JSON.stringify(config), /production|secret|token/i);
 });
