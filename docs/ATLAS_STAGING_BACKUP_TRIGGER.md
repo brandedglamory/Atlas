@@ -9,7 +9,7 @@ The scheduled handler calls only the exact HTTPS Render staging endpoint `/inter
 Verified 2026-12-21:
 
 - A new high-entropy `ATLAS_BACKUP_TRIGGER_SECRET` was generated and installed into the Cloudflare Worker secret binding and Render staging service environment. The value is not exposed in repository files, logs, or chat.
-- Render staging app deployment `dep-dck735k0916s73csu67g` completed with status `live` from the then-current main commit. The application source is unchanged by the later Worker-only changes.
+- Render staging app deployment `dep-dck7hsl6e07s73f3h3sg` completed with status `live` on main commit `a49f6983dd6d9f810ae7a09a9f1de549a8e1d10b`. The subsequent changes in this PR affect only backup verification and documentation, not the Render application source.
 - Cloudflare Worker `atlas-staging-backup-trigger` deployed successfully from the repository workflow. Its settings read-back confirms the private target, secret binding metadata, enabled flag, query-string redaction, and daily cron schedule.
 - The Worker is configured with `ATLAS_BACKUP_TRIGGER_ENABLED=true` and cron `0 3 * * *` (03:00 UTC daily).
 - A short temporary higher-frequency schedule was used earlier to check for an immediate invocation, but no new backup ledger row or endpoint request was observed before the cadence was restored to daily. The temporary cadence is not left enabled.
@@ -17,7 +17,7 @@ Verified 2026-12-21:
 
 ## Automated freshness verification
 
-The main-branch workflow `.github/workflows/atlas-staging-backup-freshness.yml` runs at 03:15 UTC, after the 03:00 UTC Worker trigger. It selects the newest canonical B2 backup object, verifies its server-side encryption and ATLAS metadata, downloads it with a bounded stream, decrypts AES-256-GCM, decompresses within a fixed size limit, validates the snapshot and current migration version, and publishes commit-bound `backup.freshness` evidence only after all checks pass. It also rejects stale snapshots that have merely been re-uploaded as recent objects. The workflow uses the protected `test` environment and fails closed if required credentials or evidence publication are unavailable.
+The main-branch workflow `.github/workflows/atlas-staging-backup-freshness.yml` runs at 03:15 UTC, after the 03:00 UTC Worker trigger. It selects the newest canonical B2 backup object, verifies its server-side encryption and ATLAS metadata, downloads it with a bounded stream, decrypts AES-256-GCM, decompresses within a fixed size limit, validates the snapshot and current migration version, then requires a matching `public.backup_runs` row with `status='success'`, the exact object key, matching encrypted byte count, and a fresh timestamp close to the B2 upload time. Only then does it publish commit-bound `backup.freshness` evidence. It also rejects stale snapshots that have merely been re-uploaded as recent objects. The protected `test` environment must contain `ATLAS_API_DATABASE_URL` for the `atlas_api_runtime` login on `atlas_staging`, the B2 credentials/variables, the encryption key, and the release-evidence URL. A preflight skips the verifier without B2 or database access when any required configuration is missing; no evidence is published on a skip.
 
 The verifier does not perform a restore. The independent restore drill remains a separate release gate.
 
