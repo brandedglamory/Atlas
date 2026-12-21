@@ -28,6 +28,22 @@ This checkpoint was independently rechecked against GitHub Actions, the staging 
 
 - The main-only staging acceptance workflow is scheduled every 30 minutes. Latest run [#2](https://github.com/brandedglamory/Atlas/actions/runs/50746971090) completed its fail-closed preflight and skipped all database access and evidence publication because `ATLAS_API_DATABASE_URL` is empty. The other six required database URL secrets were present. Its `staging.acceptance` and `tenant.isolation` gates remain unpassed.
 - The backup freshness verifier needs the API runtime URL, backup encryption key, and the five B2 endpoint/bucket/region/access-key settings listed above before it can independently verify and publish evidence.
+
+#### GitHub `test` environment credential mapping
+
+The corresponding values are already present on the Render staging service, but Render environment variables are not automatically available to GitHub Actions. Populate the GitHub repository environment named `test` with these exact mappings; preserve values as secrets and do not paste them into chat:
+
+| GitHub environment key | Source on Render staging |
+| --- | --- |
+| Secret `ATLAS_API_DATABASE_URL` | `DATABASE_URL` (must authenticate as `atlas_api_runtime` on `atlas_staging`) |
+| Secret `ATLAS_BACKUP_ENCRYPTION_KEY` | `ATLAS_BACKUP_ENCRYPTION_KEY` |
+| Variable `ATLAS_STAGING_B2_ENDPOINT` | `S3_ENDPOINT` |
+| Variable `ATLAS_STAGING_B2_BUCKET` | `S3_BUCKET` |
+| Variable `ATLAS_STAGING_B2_REGION` | `S3_REGION` |
+| Secret `ATLAS_STAGING_B2_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID` |
+| Secret `ATLAS_STAGING_B2_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY` |
+
+`ATLAS_RELEASE_EVIDENCE_DATABASE_URL` is already configured in the GitHub `test` environment. The five dedicated worker database URL secrets are also present. Do not replace them with the owner/migration connection string. After the seven mappings above are populated, rerun the staging acceptance and backup freshness workflows; only a completed verifier that publishes evidence to Neon can pass those gates.
 - The live monitor Worker remains gated; it has not been enabled or deployed by bypassing `ATLAS_STAGING_MONITOR_WORKER_ENABLED`.
 - Real verification-email delivery and a verified sender remain outstanding.
 - Registered operator identity, registered address and privacy/support contacts, and South African legal/POPIA approval remain outstanding.
