@@ -276,7 +276,7 @@ async function main() {
   let apiSql;
   let phase = "configuration";
   try {
-    if (!["schedule", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) || env.GITHUB_REF !== "refs/heads/main") {
+    if (!["push", "schedule", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) || env.GITHUB_REF !== "refs/heads/main") {
       throw new Error("Staging acceptance evidence is permitted only from scheduled or manual main-branch runs");
     }
     const required = [
