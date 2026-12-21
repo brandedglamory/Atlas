@@ -41,7 +41,7 @@ export function summarizeSourceChecks(rows, now = new Date()) {
       continue;
     }
     const detail = String(row.detail || "");
-    if (key === "NASA_EONET" && /\b429\b/.test(detail)) {
+    if (key === "NASA_EONET" && /429/.test(detail)) {
       summary.push({ source: key, status: "degraded_http_429", checkedAt: new Date(checkedAt).toISOString(), ageSeconds });
       continue;
     }
