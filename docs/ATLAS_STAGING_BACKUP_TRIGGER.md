@@ -36,3 +36,16 @@ The main-branch workflow `.github/workflows/atlas-staging-backup-freshness.yml` 
 The verifier does not perform a restore. The independent restore drill remains a separate release gate.
 
 Do not mark backup automation complete until a new successful row appears in `public.backup_runs`, the matching object is verified by encrypted read-back, and the restore drill succeeds against a dedicated disposable staging database. Keep production isolated.
+
+
+## Verified restore target and current execution gate — 2026-12-21
+
+The dedicated empty target is database `atlas_staging_restore_20261219` on branch `br-steep-violet-b6p67jlq`. It is schema version 10. All restorable tables are empty; `release_gate_definitions` contains the expected 18-row static manifest. Do not confuse this database with the separate `atlas_staging` database on the same branch, which is a populated clone.
+
+Use login role `atlas_restore_runtime` in the connection string. It has SET-only membership to NOLOGIN capability `atlas_restore_runner`; the capability has SELECT/INSERT on restorable tables and required sequence privileges, without UPDATE/DELETE. The direct Neon endpoint host is `ep-odd-breeze-b6u0njc7.c-2.sa-east-1.aws.neon.tech`; the allowed-host setting must exactly match the hostname in the connection URI. The endpoint's pooler is disabled, so use the direct read-write host rather than a pooled hostname.
+
+Restore lock behavior was verified in a rollback-only transaction. The least-privilege role cannot acquire ACCESS EXCLUSIVE locks because that requires UPDATE privileges. Main now uses a transaction advisory lock keyed by the ATLAS restore namespace and current database, ROW EXCLUSIVE locks for tables it inserts into, and ACCESS SHARE locks for the static manifest and migration ledger. This serializes restore jobs without broadening table grants.
+
+The Render `atlas-staging-app` environment has **not** been updated to this target. The environment update was rejected because the service belongs to Render workspace `Branded's workspace` (`tea-dcc98qt9fdbs73f6lh1g`); obtain user confirmation before retrying. No environment values were changed, and no restore was run.
+
+The GitHub `test` environment must separately contain `ATLAS_RESTORE_DATABASE_URL`, `ATLAS_RESTORE_ALLOWED_HOST`, `ATLAS_BACKUP_ENCRYPTION_KEY`, `ATLAS_STAGING_B2_ENDPOINT`, `ATLAS_STAGING_B2_BUCKET`, `ATLAS_STAGING_B2_REGION`, `ATLAS_STAGING_B2_ACCESS_KEY_ID`, `ATLAS_STAGING_B2_SECRET_ACCESS_KEY`, and `ATLAS_RELEASE_EVIDENCE_DATABASE_URL`. The workflow is manual and must not be dispatched until an authorized operator confirms the exact verified backup object key and explicitly sets `confirm_restore=true`.
