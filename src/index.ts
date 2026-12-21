@@ -329,7 +329,8 @@ if(/^\/api\/agent-jobs\/[^/]+\/cancel\/?$/.test(u.pathname)&&req.method==="POST"
  const me=await getUser(req);
  if(!me)return Response.json({error:"Sign in required"},{status:401});
  if(!["admin","analyst"].includes(me.role))return Response.json({error:"This role cannot cancel tasks"},{status:403});
- const id=u.pathname.split("/").slice(-2)[0],cancelled=await cancelAgentJob(sql,{userId:me.id,jobId:id});
+ if(!queueSql)return Response.json({error:"Agent queue capability is unavailable"},{status:503});
+ const id=u.pathname.split("/").slice(-2)[0],cancelled=await cancelAgentJob(queueSql,{userId:me.id,jobId:id});
  if(!cancelled){
   const existing=await sql.unsafe("SELECT status FROM agent_jobs WHERE id=$1 AND user_id=$2 LIMIT 1",[id,me.id]);
   if(!existing.length)return Response.json({error:"Task not found"},{status:404});
