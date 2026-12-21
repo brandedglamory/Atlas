@@ -226,8 +226,7 @@ async function main() {
     console.error(JSON.stringify({
       status: "failed",
       phase,
-      code: safeBackupErrorCode(error),
-      name: String(error?.name || "Error").slice(0, 80)
+      code: safeBackupErrorCode(error)
     }));
     process.exitCode = 1;
   } finally {
