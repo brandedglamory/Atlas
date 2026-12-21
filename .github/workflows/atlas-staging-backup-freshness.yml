@@ -18,28 +18,63 @@ jobs:
     runs-on: ubuntu-latest
     environment: test
     timeout-minutes: 15
+    env:
+      ATLAS_API_DATABASE_URL: ${{ secrets.ATLAS_API_DATABASE_URL }}
+      ATLAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.ATLAS_BACKUP_ENCRYPTION_KEY }}
+      ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+      ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
+      ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/backup-freshness-evidence.json
+      S3_ENDPOINT: ${{ vars.ATLAS_STAGING_B2_ENDPOINT }}
+      S3_BUCKET: ${{ vars.ATLAS_STAGING_B2_BUCKET }}
+      S3_REGION: ${{ vars.ATLAS_STAGING_B2_REGION }}
+      S3_ACCESS_KEY_ID: ${{ secrets.ATLAS_STAGING_B2_ACCESS_KEY_ID }}
+      S3_SECRET_ACCESS_KEY: ${{ secrets.ATLAS_STAGING_B2_SECRET_ACCESS_KEY }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+      - name: Check backup verification credentials
+        id: preflight
+        shell: bash
+        run: |
+          required=(
+            ATLAS_API_DATABASE_URL
+            ATLAS_BACKUP_ENCRYPTION_KEY
+            ATLAS_RELEASE_EVIDENCE_DATABASE_URL
+            S3_ENDPOINT
+            S3_BUCKET
+            S3_REGION
+            S3_ACCESS_KEY_ID
+            S3_SECRET_ACCESS_KEY
+          )
+          missing=()
+          for name in "${required[@]}"; do
+            if [[ -z "${!name}" ]]; then
+              missing+=("$name")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Backup freshness verification not run"
+              echo "The following GitHub `test` environment secrets/variables are not configured: ${missing[*]}"
+              echo "No B2 object or database access was attempted and no release evidence was published."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Set up Bun
+        if: steps.preflight.outputs.ready == 'true'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
       - name: Install locked dependencies
+        if: steps.preflight.outputs.ready == 'true'
         run: bun install --frozen-lockfile
-      - name: Verify fresh encrypted B2 backup and publish evidence
-        env:
-          ATLAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.ATLAS_BACKUP_ENCRYPTION_KEY }}
-          ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
-          ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
-          ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/backup-freshness-evidence.json
-          S3_ENDPOINT: ${{ vars.ATLAS_STAGING_B2_ENDPOINT }}
-          S3_BUCKET: ${{ vars.ATLAS_STAGING_B2_BUCKET }}
-          S3_REGION: ${{ vars.ATLAS_STAGING_B2_REGION }}
-          S3_ACCESS_KEY_ID: ${{ secrets.ATLAS_STAGING_B2_ACCESS_KEY_ID }}
-          S3_SECRET_ACCESS_KEY: ${{ secrets.ATLAS_STAGING_B2_SECRET_ACCESS_KEY }}
+      - name: Verify fresh encrypted B2 backup, ledger row, and publish evidence
+        if: steps.preflight.outputs.ready == 'true'
         run: bun workers/verify-staging-backup.mjs
       - name: Upload verified backup freshness evidence
+        if: success() && steps.preflight.outputs.ready == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: atlas-backup-freshness-evidence-${{ github.run_id }}-${{ github.run_attempt }}
