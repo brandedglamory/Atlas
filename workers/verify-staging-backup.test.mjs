@@ -136,8 +136,8 @@ test("scheduled verifier is delayed until after the daily backup trigger and run
   const workflow = fs.readFileSync(new URL("../.github/workflows/atlas-staging-backup-freshness.yml", import.meta.url), "utf8");
   assert.match(workflow, /cron: "15 3 \* \* \*"/);
   assert.match(workflow, /if: github\.ref == 'refs\/heads\/main'/);
-  assert.match(workflow, /ATLAS_API_DATABASE_URL: \\$\\{\\{ secrets\\.ATLAS_API_DATABASE_URL \\}\\}/);
-  assert.match(workflow, /steps\\.preflight\\.outputs\\.ready == 'true'/);
+  assert.match(workflow, /ATLAS_API_DATABASE_URL: \$\{\{ secrets\.ATLAS_API_DATABASE_URL \}\}/);
+  assert.match(workflow, /steps\.preflight\.outputs\.ready == 'true'/);
   assert.match(workflow, /ATLAS_RELEASE_EVIDENCE_DATABASE_URL: \$\{\{ secrets\.ATLAS_RELEASE_EVIDENCE_DATABASE_URL \}\}/);
   assert.match(workflow, /bun workers\/verify-staging-backup\.mjs/);
 });
