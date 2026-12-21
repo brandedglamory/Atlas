@@ -144,6 +144,8 @@ test("scheduled verifier is delayed until after the daily backup trigger and run
   assert.match(workflow, /if: github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /ATLAS_API_DATABASE_URL: \$\{\{ secrets\.ATLAS_API_DATABASE_URL \}\}/);
   assert.match(workflow, /steps\.preflight\.outputs\.ready == 'true'/);
+  assert.match(workflow, /No B2 object or database access was attempted/);
+  assert.match(workflow, /exit 1/);
   assert.match(workflow, /ATLAS_RELEASE_EVIDENCE_DATABASE_URL: \$\{\{ secrets\.ATLAS_RELEASE_EVIDENCE_DATABASE_URL \}\}/);
   assert.match(workflow, /bun workers\/verify-staging-backup\.mjs/);
 });
