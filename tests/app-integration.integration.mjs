@@ -1152,6 +1152,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     });
     assert.equal(ownerJob.status, 202);
     const ownerJobPayload = await ownerJob.json();
+    assert.ok(ownerJobPayload.id);
     assert.equal(ownerJobPayload.status, "queued");
     assert.equal(ownerJobPayload.created, true);
     const duplicateOwnerJob = await post("/api/agent-jobs", ownerJobRequest, {
