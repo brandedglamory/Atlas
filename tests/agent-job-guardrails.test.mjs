@@ -7,11 +7,15 @@ const worker = await readFile(new URL("../workers/atlas-monitor-worker.ts", impo
 const jobEngine = await readFile(new URL("../src/agent-job-engine.mjs", import.meta.url), "utf8");
 const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
 
-test("manual agent execution uses a conditional atomic claim", () => {
-  assert.match(app, /claimQueuedAgentJob\(sql,id,me\.id\)/);
-  assert.match(app, /status:existing\[0\]\.status\},\{status:409\}/);
+test("manual agent execution uses a durable lease with heartbeat, retry and completion fencing", () => {
+  assert.match(app, /claimAgentJobById\\(sql,\\{userId:me\\.id,jobId:id,workerId,leaseSeconds:120\\}\\)/);
+  assert.match(app, /heartbeatAgentJob\\(sql/);
+  assert.match(app, /completeAgentJob\\(sql/);
+  assert.match(app, /failAgentJob\\(sql/);
   assert.match(app, /Viewer role cannot run tasks/);
-  assert.doesNotMatch(app, /SELECT id,agent,prompt FROM agent_jobs WHERE id=\$1 AND user_id=\$2 LIMIT 1/);
+  assert.doesNotMatch(app, /claimQueuedAgentJob/);
+  assert.match(jobEngine, /lease_expires_at>now\\(\\)/);
+  assert.match(app, /cancelAgentJob\\(sql,\\{userId:me\\.id,jobId:id\\}\\)/);
 });
 
 test("durable worker claims jobs with leases and recovers expired work", () => {
