@@ -92,3 +92,10 @@ test("release evidence publisher downloads provenance without the deprecated Nod
   assert.doesNotMatch(workflow, /actions\/download-artifact/);
 });
 
+test("staging acceptance runs on relevant main pushes as well as its schedule", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/atlas-staging-acceptance.yml", import.meta.url), "utf8");
+  assert.match(workflow, /push:\s+branches:\s+- main/);
+  assert.match(workflow, /schedule:\s+- cron: "\*\/30 \* \* \* \*"/);
+  assert.match(workflow, /workers\/staging-acceptance\.mjs/);
+});
+
