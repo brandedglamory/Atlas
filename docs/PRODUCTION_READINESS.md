@@ -4,17 +4,22 @@
 
 This checkpoint supersedes earlier dated staging snapshots below; historical records are retained for audit context.
 
-- Main commit: `64cbeb4718f22d1e8a90603fb08514f12c54e0e8`.
-- GitHub validation run [#2612](https://github.com/brandedglamory/Atlas/actions/runs/50699639778) completed successfully; security, ingestion, mobile and app-integration jobs passed.
-- Neon release evidence for this exact commit: 8/8 required evidence rows passed.
+- Main commit: `9030d26ae7f9da3c76966b09e39f0616aa24cbec`.
+- GitHub validation run [#2662](https://github.com/brandedglamory/Atlas/actions/runs/50702270297) completed successfully. Ingestion, security, mobile, and app-integration jobs passed.
+- Neon release evidence for this exact commit: 8/8 CI evidence rows passed. These cover provenance, reproducible build, migration compatibility, SSRF protection, request limits, static security, integration tests, and unit tests; they do not imply the remaining operational/legal gates have passed.
 - Neon staging schema migration ledger: version 10.
-- The five dedicated runtime logins (`atlas_ingest_runtime`, `atlas_monitor_runtime`, `atlas_queue_runtime`, `atlas_backup_status_runtime`, `atlas_retention_runtime`) are LOGIN/NOINHERIT, non-superuser, non-creator, non-BYPASSRLS, with SET-only membership to their matching NOLOGIN capability roles and zero direct table ACL entries.
-- Live ingestion is scheduled every five minutes. The latest observed USGS and GDACS source checks passed; NASA EONET returned HTTP 429 and is explicitly recorded as degraded. GDACS fallback is independently attributed; unavailable NASA data is not fabricated or relabelled.
-- The private staging backup Worker is deployed and configured for daily 03:00 UTC execution. Its secret was synchronized across Cloudflare and Render, and the Render staging deployment is live. The first fresh scheduled backup, encrypted read-back and current restore drill are still unverified; the latest verified backup remains 2026-12-16.
-- No production deployment, production database mutation, DNS cutover or production credential change has been performed.
+- Render `atlas-staging-app` is live on this exact main commit via deployment `dep-dck7agdbedkc739o047g`. Render marked the deployment live after its configured `/api/system/health` check; post-deploy logs show no warnings or errors.
+- The five dedicated runtime logins (`atlas_ingest_runtime`, `atlas_monitor_runtime`, `atlas_queue_runtime`, `atlas_backup_status_runtime`, `atlas_retention_runtime`) remain LOGIN/NOINHERIT, non-superuser, non-creator, non-BYPASSRLS, with SET-only membership to matching NOLOGIN capability roles and no direct table ACL entries.
+- Live ingestion remains scheduled every five minutes. The latest observed checks at 2026-12-21 00:40 UTC show USGS and GDACS succeeded; NASA EONET returned HTTP 429 and is explicitly recorded as degraded. GDACS fallback remains separately attributed; unavailable NASA data is not fabricated or relabelled.
+- The private staging backup Worker is enabled on the daily 03:00 UTC schedule. Its endpoint accepts only an HTTP-success response with `status: "success"` and `verified: true`; skipped or unverified outcomes are failures. Query-string redaction is enabled. The unused backup-trigger secret binding was removed from the ingestion Worker.
+- The main-branch backup freshness verifier workflow is active at 03:15 UTC. It validates the newest canonical B2 object, server-side encryption, AES-256-GCM read-back, snapshot freshness, and current schema before publishing commit-bound `backup.freshness` evidence. Its first scheduled run is pending.
+- The latest successful encrypted backup remains `atlas/db/2026-12-16T21-14-20-767Z.json.gz.enc` (2026-12-16). No fresh successful `public.backup_runs` row or current `backup.freshness` evidence has yet been observed.
+- Required gates still missing: fresh backup evidence, independent restore drill, live-ingestion evidence, isolated staging acceptance, real tenant-isolation verification, email verification delivery, registered operator identity, registered address/privacy contacts, and South African legal/POPIA review. The optional custom-domain/TLS gate is also unconfigured.
+- The monitor worker remains gated; Render has the five runtime URL variable names, but the corresponding GitHub `test` environment secrets and enablement setting have not been independently verified. The gate has not been bypassed.
+- No open pull requests remain. GitHub branch protection could not be independently verified through the connected repository permissions; no claim is made that it is enabled or disabled.
+- No production deployment, production database mutation, DNS cutover, or production credential change has been performed.
 
-
-This document is an evidence checklist, not a declaration that ATLAS is production-ready. A gate is complete only when its evidence is attached to the release record and independently verified.
+This is not a declaration that ATLAS is production-ready. A gate is complete only when its required evidence is attached to the release record and independently verified.
 
 ## Release policy
 
