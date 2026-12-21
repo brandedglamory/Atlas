@@ -518,7 +518,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       'await sql.verify();',
       'const rows = await claimAgentJobsForWorker(sql, { workerId: process.env.ATLAS_QUEUE_TEST_WORKER_ID, limit: 1, leaseSeconds: 15 });',
       'process.stdout.write(JSON.stringify(rows), () => process.kill(process.pid, "SIGKILL"));'
-    ].join("\\n");
+    ].join("\n");
     const interruptedWorker = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, ["--input-type=module", "-e", childScript], {
         cwd: process.cwd(),
