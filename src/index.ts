@@ -6,6 +6,7 @@ import { persistArchiveBatch } from "./archive-ingest.mjs";
 import { enqueueAgentJob, claimAgentJobById, heartbeatAgentJob, completeAgentJob, failAgentJob, cancelAgentJob } from "./agent-job-engine.mjs";
 import { requestOriginAllowed } from "./request-origin.mjs";
 import postgres from "postgres";
+import { createRoleScopedSql } from "../workers/role-scoped-sql.mjs";
 import { readJson } from "./request-body.mjs";
 import { assertMigrationsCurrent, runMigrations } from "./migrations.mjs";
 import { RELEASE_GATE_MANIFEST_VERSION, evaluateReleaseGateEvidence } from "./release-gates.mjs";
@@ -44,6 +45,18 @@ const sql={
 const verifyLoginPassword=createLoginPasswordVerifier({hashPassword:value=>Bun.password.hash(value,{algorithm:"argon2id"}),verifyPassword:(value,hash)=>Bun.password.verify(value,hash)});
 const backupSql=Bun.env.BACKUP_DATABASE_URL?postgres(Bun.env.BACKUP_DATABASE_URL,{max:1,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
 const archiveSql=Bun.env.ATLAS_ARCHIVE_DATABASE_URL?postgres(Bun.env.ATLAS_ARCHIVE_DATABASE_URL,{max:2,idle_timeout:10,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"}):null;
+const queueSql=Bun.env.ATLAS_QUEUE_DATABASE_URL?createRoleScopedSql({
+ url:Bun.env.ATLAS_QUEUE_DATABASE_URL,
+ loginRole:"atlas_queue_runtime",
+ capabilityRole:"atlas_queue_writer",
+ expectedDatabase:Bun.env.ATLAS_DATABASE_NAME,
+ applicationName:"atlas-api-queue",
+ postgresFactory:postgres,
+ max:3,
+ ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"
+}):null;
+if(Bun.env.ATLAS_ENV==="staging"&&!queueSql)throw new Error("ATLAS_QUEUE_DATABASE_URL is required in staging");
+if(queueSql)await queueSql.verify();
 if(archiveSql&&Bun.env.ATLAS_TEST_MODE!=="true"){
  await archiveSql.begin(async tx=>{
   await tx.unsafe("SET LOCAL ROLE atlas_archive_writer");
@@ -273,8 +286,9 @@ if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")&&req.m
  const me=await getUser(req);
  if(!me)return Response.json({error:"Sign in required"},{status:401});
  if(me.role==="viewer")return Response.json({error:"Viewer role cannot run tasks"},{status:403});
+ if(!queueSql)return Response.json({error:"Agent queue capability is unavailable"},{status:503});
  const id=u.pathname.split("/").slice(-2)[0],workerId="manual:"+requestId;
- const job=await claimAgentJobById(sql,{userId:me.id,jobId:id,workerId,leaseSeconds:120});
+ const job=await claimAgentJobById(queueSql,{userId:me.id,jobId:id,workerId,leaseSeconds:120});
  if(!job){
   const existing=await sql.unsafe("SELECT status FROM agent_jobs WHERE id=$1 AND user_id=$2 LIMIT 1",[id,me.id]);
   if(!existing.length)return Response.json({error:"Task not found"},{status:404});
@@ -284,7 +298,7 @@ if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")&&req.m
  const heartbeatTimer=setInterval(async()=>{
   if(heartbeatBusy)return;
   heartbeatBusy=true;
-  try{await heartbeatAgentJob(sql,{userId:me.id,jobId:id,workerId,leaseSeconds:120})}
+  try{await heartbeatAgentJob(queueSql,{userId:me.id,jobId:id,workerId,leaseSeconds:120})}
   catch(e){console.error("ATLAS_AGENT_JOB_HEARTBEAT_FAILED",JSON.stringify({requestId,errorType:e?.name||"Error"}))}
   finally{heartbeatBusy=false}
  },30000);
@@ -299,12 +313,12 @@ if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")&&req.m
     console.error("ATLAS_OPTIONAL_MODEL_UNAVAILABLE",JSON.stringify({requestId,errorType:e?.name||"Error"}))
    }
   }
-  const completed=await completeAgentJob(sql,{userId:me.id,jobId:id,workerId,result});
+  const completed=await completeAgentJob(queueSql,{userId:me.id,jobId:id,workerId,result});
   if(!completed)return Response.json({error:"Task lease was lost or cancelled before completion",status:"unavailable"},{status:409});
   return Response.json({id,status:"completed",result});
  }catch(err){
   let failed=null;
-  try{failed=await failAgentJob(sql,{userId:me.id,jobId:id,workerId,error:err})}
+  try{failed=await failAgentJob(queueSql,{userId:me.id,jobId:id,workerId,error:err})}
   catch(failureError){console.error("ATLAS_AGENT_JOB_FAILURE_PERSIST_FAILED",JSON.stringify({requestId,errorType:failureError?.name||"Error"}))}
   const failure=agentJobFailurePayload(requestId);
   return Response.json({...failure,status:failed?.status||"unknown"},{status:502,headers});
@@ -314,7 +328,8 @@ if(/^\/api\/agent-jobs\/[^/]+\/cancel\/?$/.test(u.pathname)&&req.method==="POST"
  const me=await getUser(req);
  if(!me)return Response.json({error:"Sign in required"},{status:401});
  if(!["admin","analyst"].includes(me.role))return Response.json({error:"This role cannot cancel tasks"},{status:403});
- const id=u.pathname.split("/").slice(-2)[0],cancelled=await cancelAgentJob(sql,{userId:me.id,jobId:id});
+ if(!queueSql)return Response.json({error:"Agent queue capability is unavailable"},{status:503});
+ const id=u.pathname.split("/").slice(-2)[0],cancelled=await cancelAgentJob(queueSql,{userId:me.id,jobId:id});
  if(!cancelled){
   const existing=await sql.unsafe("SELECT status FROM agent_jobs WHERE id=$1 AND user_id=$2 LIMIT 1",[id,me.id]);
   if(!existing.length)return Response.json({error:"Task not found"},{status:404});

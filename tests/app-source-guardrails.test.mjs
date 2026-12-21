@@ -154,14 +154,20 @@ test("API responses carry browser security headers", () => {
 test("agent job API uses durable leases, idempotent enqueue and tenant cancellation", () => {
   assert.match(source, /enqueueAgentJob, claimAgentJobById, heartbeatAgentJob, completeAgentJob, failAgentJob, cancelAgentJob/);
   const runStart = source.indexOf('if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")');
-  const cancelStart = source.indexOf("cancelAgentJob(sql,{userId:me.id,jobId:id}", runStart);
+  const cancelStart = source.indexOf("cancelAgentJob(queueSql,{userId:me.id,jobId:id}", runStart);
   assert.ok(runStart >= 0 && cancelStart > runStart);
   const runRoute = source.slice(runStart, cancelStart);
   assert.match(runRoute, /claimAgentJobById/);
+  assert.ok(runRoute.includes("claimAgentJobById(queueSql"));
   assert.match(runRoute, /heartbeatAgentJob/);
+  assert.ok(runRoute.includes("heartbeatAgentJob(queueSql"));
   assert.match(runRoute, /completeAgentJob/);
+  assert.ok(runRoute.includes("completeAgentJob(queueSql"));
   assert.match(runRoute, /failAgentJob/);
+  assert.ok(runRoute.includes("failAgentJob(queueSql"));
   assert.doesNotMatch(runRoute, /claimQueuedAgentJob/);
-  assert.match(source, /enqueueAgentJob\(sql,\{userId:me\.id,agent,prompt,idempotencyKey\}\)/);
-  assert.match(source, /cancelAgentJob\(sql,\{userId:me\.id,jobId:id\}\)/);
+  assert.ok(source.includes("createRoleScopedSql"));
+  assert.ok(source.includes("ATLAS_QUEUE_DATABASE_URL"));
+  assert.ok(source.includes("enqueueAgentJob(sql,{userId:me.id,agent,prompt,idempotencyKey}"));
+  assert.ok(source.includes("cancelAgentJob(queueSql,{userId:me.id,jobId:id}"));
 });

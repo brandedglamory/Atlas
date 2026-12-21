@@ -41,14 +41,16 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   `);
   const apiRoleAcl = await readFile(new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(apiRoleAcl.replaceAll("atlas_api_runtime", "atlas_api_runtime_test"));
-  const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','SELECT') AS release_evidence_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','INSERT') AS release_evidence_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update");
+  const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','SELECT') AS release_evidence_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','INSERT') AS release_evidence_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','INSERT') AS queue_insert, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','DELETE') AS queue_delete");
   assert.equal(apiRoleCheck[0].users_read, true);
   assert.equal(apiRoleCheck[0].release_evidence_read, true);
   assert.equal(apiRoleCheck[0].release_evidence_insert, false);
   assert.equal(apiRoleCheck[0].graph_insert, false);
   assert.equal(apiRoleCheck[0].graph_update, false);
   assert.equal(apiRoleCheck[0].graph_sequence, false);
-  assert.equal(apiRoleCheck[0].queue_update, true);
+  assert.equal(apiRoleCheck[0].queue_insert, true);
+  assert.equal(apiRoleCheck[0].queue_update, false);
+  assert.equal(apiRoleCheck[0].queue_delete, false);
   await adminSql.unsafe("CREATE ROLE atlas_archive_runtime LOGIN PASSWORD 'atlas_archive_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_archive_runtime");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_archive_runtime");
@@ -691,6 +693,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     env: {
       ...process.env,
       DATABASE_URL: "postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test",
+      ATLAS_QUEUE_DATABASE_URL: queueDatabaseUrl,
+      ATLAS_DATABASE_NAME: "atlas_test",
+      ATLAS_ENV: "test",
       ATLAS_ARCHIVE_DATABASE_URL: "postgres://atlas_archive_runtime:atlas_archive_test_password@127.0.0.1:5432/atlas_test",
       ATLAS_RUN_MIGRATIONS: "false",
       ATLAS_TEST_MODE: "true",
