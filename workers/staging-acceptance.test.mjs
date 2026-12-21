@@ -84,7 +84,7 @@ test("database URLs are pinned to the exact ATLAS staging Neon endpoint", () => 
 
 test("release evidence publisher uses the current artifact downloader major", () => {
   const workflow = readFileSync(new URL("../.github/workflows/atlas-validation.yml", import.meta.url), "utf8");
-  assert.match(workflow, /actions\\/download-artifact@v8/);
-  assert.doesNotMatch(workflow, /actions\\/download-artifact@v7/);
+  assert.match(workflow, /actions\/download-artifact@v8/);
+  assert.doesNotMatch(workflow, /actions\/download-artifact@v7/);
 });
 
