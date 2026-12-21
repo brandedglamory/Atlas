@@ -8,15 +8,17 @@ const jobEngine = await readFile(new URL("../src/agent-job-engine.mjs", import.m
 const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
 
 test("manual agent execution uses a durable lease with heartbeat, retry and completion fencing", () => {
-  assert.ok(app.includes("claimAgentJobById(sql,{userId:me.id,jobId:id,workerId,leaseSeconds:120}"));
-  assert.ok(app.includes("heartbeatAgentJob(sql"));
-  assert.ok(app.includes("completeAgentJob(sql"));
-  assert.ok(app.includes("failAgentJob(sql"));
+  assert.ok(app.includes("createRoleScopedSql"));
+  assert.ok(app.includes("ATLAS_QUEUE_DATABASE_URL"));
+  assert.ok(app.includes("claimAgentJobById(queueSql,{userId:me.id,jobId:id,workerId,leaseSeconds:120}"));
+  assert.ok(app.includes("heartbeatAgentJob(queueSql"));
+  assert.ok(app.includes("completeAgentJob(queueSql"));
+  assert.ok(app.includes("failAgentJob(queueSql"));
   assert.ok(app.includes("Viewer role cannot run tasks"));
   assert.ok(app.includes("Viewer role cannot cancel tasks"));
   assert.ok(!app.includes("claimQueuedAgentJob"));
   assert.ok(jobEngine.includes("lease_expires_at>now()"));
-  assert.ok(app.includes("cancelAgentJob(sql,{userId:me.id,jobId:id}"));
+  assert.ok(app.includes("cancelAgentJob(queueSql,{userId:me.id,jobId:id}"));
 });
 
 test("OpenAPI documents idempotent enqueue, manual run and cancellation semantics", () => {
