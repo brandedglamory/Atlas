@@ -57,9 +57,10 @@ test("staging acceptance workflow is main-only, scheduled, and secret-preflighte
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
 });
 
-test("staging acceptance is pinned to the deployed Cloudflare API origin and permits main pushes", () => {
+test("staging acceptance uses the deployed Render origin and permits main pushes", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/atlas-staging-acceptance.yml", import.meta.url), "utf8");
   const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
-  assert.match(source, /atlas-staging-app\\.onrender\\.com/);
+  assert.match(workflow, /ATLAS_STAGING_API_URL:\s*https:\/\/atlas-staging-app\.onrender\.com/);
   assert.match(source, /\["push", "schedule", "workflow_dispatch"\]/);
 });
 
