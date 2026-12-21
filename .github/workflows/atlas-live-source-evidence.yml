@@ -1,6 +1,11 @@
 name: ATLAS live source ingestion evidence
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/atlas-live-source-evidence.yml"
+      - "workers/verify-live-source-ingestion.mjs"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
