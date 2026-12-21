@@ -1,5 +1,55 @@
 # ATLAS production-readiness gates
 
+## Release verification checkpoint — 2026-12-21 14:23 UTC
+
+This checkpoint supersedes earlier snapshots only where explicitly stated. Current main at checkpoint: `f8ae2e54ce0130732aadc021488804b29adb6416`.
+
+### Merged engineering work and validation
+
+- AI briefing diagnostics hardening was merged as `152d3d0319b5eea3bda8cecbe688983bf60ca764` (PR [#286](https://github.com/brandedglamory/Atlas/pull/286)). The change adds stage-level telemetry and bounded provider timings, and sanitizes arbitrary exception names. Its four PR validation jobs passed. The staging API deployment and live health/schema verification passed in run [#50820497256](https://github.com/brandedglamory/Atlas/actions/runs/50820497256). This is a staging deployment only; no production deployment occurred.
+- Restore-lock hardening was merged in commit `4fea54d44b3b8def3497a050dcb7c8a33f360a83`. The restore now serializes drills with a transaction advisory lock and least-privilege table locks, avoiding broad ACCESS EXCLUSIVE locks.
+- Backup/restore diagnostic sanitization was merged as `f8ae2e54ce0130732aadc021488804b29adb6416` (PR [#288](https://github.com/brandedglamory/Atlas/pull/288)). It removes arbitrary exception names, provider codes, request IDs and database messages from failure logs, retaining safe codes, validated SQLSTATE and HTTP status. All four PR validation jobs and runtime-image validation passed before merge.
+- Main validation for parent commit `4fea54d44b3b8def3497a050dcb7c8a33f360a83` passed security, mobile, ingestion, disposable-PostgreSQL integration and release-evidence publication in run [#50820766899](https://github.com/brandedglamory/Atlas/actions/runs/50820766899). Validation for current commit `f8ae2e5` is running in [#50821332256](https://github.com/brandedglamory/Atlas/actions/runs/50821332256); do not carry parent-commit evidence forward as current-commit evidence.
+- The current backup-freshness workflow [#50821331863](https://github.com/brandedglamory/Atlas/actions/runs/50821331863) stopped at credential preflight. It did not access B2 or the database and did not publish backup evidence.
+
+### Current staging observations
+
+- The staging API is running the AI briefing diagnostics change on Cloudflare Worker `atlas-api-staging`. Deployment verification confirmed `/healthz`, database health, schema version 10, read-only API identity, knowledge graph access, persisted ingestion status and live provider endpoint responses.
+- At the 14:19 UTC deployment verification, the live API returned USGS (194 records), NASA EONET (100 records), Open-Meteo (seven-day forecast), and BBC News RSS (12 records) as a fallback for GDELT HTTP 429. Google News RSS's redirect was rejected and the BBC fallback was used. No synthetic data was substituted.
+- The persisted ingestion snapshot completed at 14:15:31 UTC and reported USGS and GDACS ingested; NASA EONET was explicitly unavailable for that scheduled ingestion. A later direct live API request returned NASA EONET records. Refresh persisted ingestion and publish evidence against the current main commit before release approval.
+- A direct staging RLS probe and role-capability read-back are documented below. The formal `tenant.isolation` gate remains open until the isolated staging acceptance workflow publishes its commit-bound attestation.
+
+### Current release gate position
+
+The parent commit's release evidence contained eight passing gates: artifact provenance, reproducible build, migration compatibility, monitor SSRF protection, request limits, static security, integration tests and unit tests. The current commit requires its own evidence publication.
+
+Required gates still needing current-commit evidence or external approval:
+- Encrypted backup freshness.
+- Live source ingestion.
+- Email verification delivery.
+- Registered contact details.
+- Registered operator identity.
+- South African legal and POPIA review.
+- Independent isolated restore drill.
+- Isolated staging acceptance.
+- Formal tenant isolation acceptance.
+
+Optional production domain/TLS remains unconfigured.
+
+### Credential blockers
+
+The GitHub `test` environment still lacks the backup-verification values identified by workflow preflight: `ATLAS_API_DATABASE_URL`, `ATLAS_BACKUP_ENCRYPTION_KEY`, `ATLAS_STAGING_B2_ENDPOINT`, `ATLAS_STAGING_B2_BUCKET`, `ATLAS_STAGING_B2_REGION`, `ATLAS_STAGING_B2_ACCESS_KEY_ID`, and `ATLAS_STAGING_B2_SECRET_ACCESS_KEY`. The release-evidence database URL is configured. The staging acceptance workflow separately reported `ATLAS_API_DATABASE_URL` missing; the other role-scoped database URLs and release-evidence URL were present in that run.
+
+Restore drill additionally requires a dedicated disposable staging restore database URL and exact allowed hostname, plus the backup encryption and B2 settings. Do not substitute the application database or production database for the disposable restore target.
+
+No credentials are copied into source control or exposed in this document.
+
+### Release decision
+
+**NOT PRODUCTION-READY.** Production remains untouched. Do not enable monitor/queue/retention scheduling or perform a restore until the dedicated staging credentials and explicit run approvals are in place. Do not claim backup freshness, restore readiness, email delivery, legal compliance or tenant acceptance without their own current-commit evidence.
+
+---
+
 ## Follow-up verification checkpoint — 2026-12-21 14:08 UTC
 
 This is a follow-up to the 14:06 checkpoint below. The application/security change remains commit `6c5046c6ed7700ed0a21533dd14b9827cbace431`; the pre-refresh main evidence snapshot is commit `6fc56e8dc0852734422e51fd46d4086bf7ab1058`.
