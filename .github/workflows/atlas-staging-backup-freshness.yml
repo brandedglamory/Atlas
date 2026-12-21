@@ -27,9 +27,11 @@ jobs:
           bun-version: "1.4.4"
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
-      - name: Verify fresh encrypted B2 backup and publish evidence
+      - name: Verify fresh encrypted B2 backup, matching ledger row, and publish evidence
         env:
           ATLAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.ATLAS_BACKUP_ENCRYPTION_KEY }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_NAME: atlas_staging
           ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
           ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
           ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/backup-freshness-evidence.json
