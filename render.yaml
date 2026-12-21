@@ -21,7 +21,6 @@ services:
         value: "false"
       - key: ATLAS_RESTORE_DRILL_ENABLED
         value: "false"
-        value: "true"
       - key: DATABASE_URL
         sync: false
       - key: BACKUP_DATABASE_URL
