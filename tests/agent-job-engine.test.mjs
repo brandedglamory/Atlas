@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   retryDelaySeconds,
   enqueueAgentJob,
+  claimAgentJobById,
+  cancelAgentJob,
   claimAgentJobs,
   heartbeatAgentJob,
   completeAgentJob,
@@ -72,6 +74,26 @@ test("parent job references cannot cross tenant boundaries", async () => {
   assert.equal(checked, true);
 });
 
+test("claim by id acquires a bounded tenant lease and records an audit event", async () => {
+  const queries = [];
+  const sql = mockSql(async (query, args) => {
+    queries.push({ query, args });
+    if (query.startsWith("INSERT INTO audit_events")) return [];
+    assert.match(query, /UPDATE agent_jobs SET status='running'/);
+    assert.match(query, /WHERE id=\$1 AND user_id=\$2 AND status='queued'/);
+    assert.match(query, /next_run_at<=now\(\)/);
+    assert.match(query, /attempts<max_attempts/);
+    assert.match(query, /lease_expires_at/);
+    assert.deepEqual(args, ["job-1", "tenant-1", "manual-worker", 120]);
+    return [{ id: "job-1", user_id: "tenant-1", status: "running", attempts: 1, lease_owner: "manual-worker" }];
+  });
+  const claimed = await claimAgentJobById(sql, {
+    userId: "tenant-1", jobId: "job-1", workerId: "manual-worker", leaseSeconds: 120
+  });
+  assert.equal(claimed.lease_owner, "manual-worker");
+  assert.equal(queries.filter(item => item.query.startsWith("INSERT INTO audit_events")).length, 1);
+});
+
 test("claim uses tenant-scoped SKIP LOCKED and increments attempts under a lease", async () => {
   let captured;
   const sql=mockSql(async (query,args)=>{captured={query,args};return [{id:"job-1",attempts:1}];});
@@ -104,6 +126,37 @@ test("completion is fenced by lease owner and tenant and accounts usage", async 
   await assert.rejects(() => completeAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",tokensIn:-1}),/Usage counters/);
 });
 
+test("tenant cancellation fences queued or running work and records an audit event", async () => {
+  let updateQuery = "";
+  let auditCount = 0;
+  const sql = mockSql(async (query, args) => {
+    if (query.startsWith("INSERT INTO audit_events")) {
+      auditCount++;
+      assert.equal(args[0], "tenant-1");
+      assert.equal(args[1], "job-1");
+      return [];
+    }
+    updateQuery = query;
+    assert.deepEqual(args, ["job-1", "tenant-1"]);
+    return [{ id: "job-1", status: "cancelled" }];
+  });
+  const cancelled = await cancelAgentJob(sql, { userId: "tenant-1", jobId: "job-1" });
+  assert.equal(cancelled.status, "cancelled");
+  assert.match(updateQuery, /status='cancelled'/);
+  assert.match(updateQuery, /status IN \('queued','running'\)/);
+  assert.equal(auditCount, 1);
+});
+
+test("completed jobs cannot be cancelled", async () => {
+  let auditCount = 0;
+  const sql = mockSql(async query => {
+    if (query.startsWith("INSERT INTO audit_events")) auditCount++;
+    return [];
+  });
+  assert.equal(await cancelAgentJob(sql, { userId: "tenant-1", jobId: "job-1" }), null);
+  assert.equal(auditCount, 0);
+});
+
 test("failure diagnostics redact credentials and external URLs", async () => {
   let stored;
   const sql=mockSql(async (query,args)=>{if(query.startsWith("SELECT id,attempts"))return [{id:"job-1",attempts:3,max_attempts:3}];if(query.startsWith("INSERT INTO audit_events"))return [];stored=JSON.parse(args[4]);return [{id:"job-1",status:"dead_letter"}];});
@@ -119,6 +172,7 @@ test("failed jobs retry until max attempts, then dead-letter", async () => {
   const retry=await failAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",error:"provider unavailable"});
   assert.equal(retry.status,"queued");
   assert.match(update.query,/next_run_at/);
+  assert.match(update.query,/lease_expires_at>now\(\)/);
   selected={id:"job-1",attempts:3,max_attempts:3};
   const dead=await failAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",error:"provider unavailable"});
   assert.equal(dead.status,"dead_letter");
@@ -185,6 +239,8 @@ test("worker queue operations claim across tenants with fenced leases and audite
     jobId:"job-2", workerId:"worker-global", error:"provider unavailable"
   });
   assert.equal(failed.status, "dead_letter");
+  const workerFailureUpdate = queries.find(item => item.query.startsWith("UPDATE agent_jobs SET status=$3,error="));
+  assert.match(workerFailureUpdate.query, /lease_expires_at>now\(\)/);
   const reclaimed = await reclaimExpiredAgentJobsForWorker(sql, { limit:10 });
   assert.equal(reclaimed[0].status, "queued");
   assert.ok(auditEvents.some(event => event.args[0] === "tenant-2" && event.query.includes("'agent_job.claimed'")));

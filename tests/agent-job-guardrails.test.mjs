@@ -7,15 +7,23 @@ const worker = await readFile(new URL("../workers/atlas-monitor-worker.ts", impo
 const jobEngine = await readFile(new URL("../src/agent-job-engine.mjs", import.meta.url), "utf8");
 const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
 
-test("manual agent execution uses a conditional atomic claim", () => {
-  assert.match(app, /claimQueuedAgentJob\(sql,id,me\.id\)/);
-  assert.match(app, /status:existing\[0\]\.status\},\{status:409\}/);
-  assert.match(app, /Viewer role cannot run tasks/);
-  assert.doesNotMatch(app, /SELECT id,agent,prompt FROM agent_jobs WHERE id=\$1 AND user_id=\$2 LIMIT 1/);
+test("manual agent execution uses a durable lease with heartbeat, retry and completion fencing", () => {
+  assert.ok(app.includes("claimAgentJobById(sql,{userId:me.id,jobId:id,workerId,leaseSeconds:120}"));
+  assert.ok(app.includes("heartbeatAgentJob(sql"));
+  assert.ok(app.includes("completeAgentJob(sql"));
+  assert.ok(app.includes("failAgentJob(sql"));
+  assert.ok(app.includes("Viewer role cannot run tasks"));
+  assert.ok(!app.includes("claimQueuedAgentJob"));
+  assert.ok(jobEngine.includes("lease_expires_at>now()"));
+  assert.ok(app.includes("cancelAgentJob(sql,{userId:me.id,jobId:id}"));
 });
 
 test("durable worker claims jobs with leases and recovers expired work", () => {
   assert.match(worker, /claimAgentJobsForWorker\(queueSql/);
+  assert.ok(worker.includes("setInterval"));
+  assert.ok(worker.includes("leaseLost"));
+  assert.ok(worker.includes("clearInterval(heartbeatTimer)"));
+  assert.ok(worker.includes("lease was lost or cancelled during execution"));
   assert.match(jobEngine, /started_at=now\(\)/);
   assert.match(jobEngine, /lease_expires_at<=now\(\)/);
   assert.match(jobEngine, /FOR UPDATE SKIP LOCKED/);

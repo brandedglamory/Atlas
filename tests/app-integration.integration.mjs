@@ -7,7 +7,7 @@ import postgres from "postgres";
 import { runMigrations } from "../src/migrations.mjs";
 import { createRoleScopedSql } from "../workers/role-scoped-sql.mjs";
 import { RELEASE_GATES, RELEASE_GATE_MANIFEST_VERSION } from "../src/release-gates.mjs";
-import { enqueueAgentJob, claimAgentJobs, heartbeatAgentJob, completeAgentJob, failAgentJob, reclaimExpiredAgentJobs, claimAgentJobsForWorker, heartbeatAgentJobForWorker, completeAgentJobForWorker, failAgentJobForWorker, reclaimExpiredAgentJobsForWorker } from "../src/agent-job-engine.mjs";
+import { enqueueAgentJob, claimAgentJobById, claimAgentJobs, heartbeatAgentJob, completeAgentJob, failAgentJob, cancelAgentJob, reclaimExpiredAgentJobs, claimAgentJobsForWorker, heartbeatAgentJobForWorker, completeAgentJobForWorker, failAgentJobForWorker, reclaimExpiredAgentJobsForWorker } from "../src/agent-job-engine.mjs";
 
 const base = "http://127.0.0.1:8080";
 const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(10000) });
@@ -258,8 +258,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     postgresFactory: postgres,
     ssl: false
   });
+  const queueDatabaseUrl = "postgres://atlas_queue_runtime:atlas_queue_test_password@127.0.0.1:5432/atlas_test";
   const queueSql = createRoleScopedSql({
-    url: "postgres://atlas_queue_runtime:atlas_queue_test_password@127.0.0.1:5432/atlas_test",
+    url: queueDatabaseUrl,
     loginRole: "atlas_queue_runtime",
     capabilityRole: "atlas_queue_writer",
     expectedDatabase: "atlas_test",
@@ -334,6 +335,39 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(firstEnqueue.created, true);
     assert.equal(duplicateEnqueue.created, false);
     assert.equal(duplicateEnqueue.job.id, firstEnqueue.job.id);
+
+    const byIdEnqueue = await enqueueAgentJob(adminSql, {
+      userId: queueOwnerId, agent: "analysis", prompt: "Specific durable claim fixture"
+    });
+    const byIdClaim = await claimAgentJobById(queueSql, {
+      userId: queueOwnerId, jobId: byIdEnqueue.job.id, workerId: "integration-by-id", leaseSeconds: 45
+    });
+    assert.equal(byIdClaim.id, byIdEnqueue.job.id);
+    assert.equal(byIdClaim.lease_owner, "integration-by-id");
+    assert.ok(await heartbeatAgentJob(queueSql, {
+      userId: queueOwnerId, jobId: byIdEnqueue.job.id, workerId: "integration-by-id", leaseSeconds: 45
+    }));
+    const byIdCompleted = await completeAgentJob(queueSql, {
+      userId: queueOwnerId, jobId: byIdEnqueue.job.id, workerId: "integration-by-id",
+      result: { claimedById: true }
+    });
+    assert.equal(byIdCompleted.status, "completed");
+
+    const cancelEnqueue = await enqueueAgentJob(adminSql, {
+      userId: foreignOwnerId, agent: "analysis", prompt: "Running job cancellation fixture"
+    });
+    const cancelClaim = await claimAgentJobById(queueSql, {
+      userId: foreignOwnerId, jobId: cancelEnqueue.job.id, workerId: "integration-cancel-worker", leaseSeconds: 45
+    });
+    assert.equal(cancelClaim.id, cancelEnqueue.job.id);
+    const cancelledJob = await cancelAgentJob(adminSql, { userId: foreignOwnerId, jobId: cancelEnqueue.job.id });
+    assert.equal(cancelledJob.status, "cancelled");
+    assert.equal(await heartbeatAgentJobForWorker(queueSql, {
+      jobId: cancelEnqueue.job.id, workerId: "integration-cancel-worker", leaseSeconds: 45
+    }), null);
+    assert.equal(await completeAgentJobForWorker(queueSql, {
+      jobId: cancelEnqueue.job.id, workerId: "integration-cancel-worker", result: { mustNotComplete: true }
+    }), null);
 
     const claimed = await claimAgentJobs(queueSql, {
       userId: queueOwnerId, workerId: "integration-worker-a", limit: 1, leaseSeconds: 30
@@ -471,7 +505,74 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       jobId: winner.id, workerId: winner.lease_owner, result: { singleClaim: true }
     });
     assert.equal(concurrentCompleted.status, "completed");
-    console.log("ACL integration: tenant-scoped and cross-tenant worker queue transitions, lease recovery, retry exhaustion and audit attribution verified");
+
+    const interruptedEnqueue = await enqueueAgentJob(adminSql, {
+      userId: foreignOwnerId, agent: "analysis", prompt: "Worker crash and restart recovery fixture",
+      idempotencyKey: "worker-crash-recovery-integration", maxAttempts: 3
+    });
+    const childScript = [
+      'import postgres from "postgres";',
+      'import { writeSync } from "node:fs";',
+      'import { createRoleScopedSql } from "./workers/role-scoped-sql.mjs";',
+      'import { claimAgentJobsForWorker } from "./src/agent-job-engine.mjs";',
+      'const sql = createRoleScopedSql({ url: process.env.ATLAS_QUEUE_TEST_URL, loginRole: "atlas_queue_runtime", capabilityRole: "atlas_queue_writer", expectedDatabase: "atlas_test", applicationName: "ATLAS crash-recovery child", postgresFactory: postgres, ssl: false });',
+      'await sql.verify();',
+      'const rows = await claimAgentJobsForWorker(sql, { workerId: process.env.ATLAS_QUEUE_TEST_WORKER_ID, limit: 1, leaseSeconds: 15 });',
+      'writeSync(1, JSON.stringify(rows));',
+      'process.kill(process.pid, "SIGKILL");'
+    ].join("\n");
+    const interruptedWorker = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", childScript], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          ATLAS_QUEUE_TEST_URL: queueDatabaseUrl,
+          ATLAS_QUEUE_TEST_WORKER_ID: "integration-crashed-worker"
+        },
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      const killTimer = setTimeout(() => child.kill("SIGKILL"), 15000);
+      let stdout = "";
+      let stderr = "";
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      child.stdout.on("data", chunk => { stdout += chunk; });
+      child.stderr.on("data", chunk => { stderr += chunk; });
+      child.once("error", reject);
+      child.once("close", (code, signal) => {
+        clearTimeout(killTimer);
+        resolve({ code, signal, stdout, stderr });
+      });
+    });
+    assert.equal(interruptedWorker.signal, "SIGKILL", interruptedWorker.stderr);
+    const interruptedClaims = JSON.parse(interruptedWorker.stdout);
+    assert.equal(interruptedClaims.length, 1);
+    assert.equal(interruptedClaims[0].id, interruptedEnqueue.job.id);
+    assert.equal(interruptedClaims[0].lease_owner, "integration-crashed-worker");
+
+    await adminSql.unsafe(
+      "UPDATE agent_jobs SET lease_expires_at=now()-interval '1 second' WHERE id=$1",
+      [interruptedEnqueue.job.id]
+    );
+    const crashRecovery = await reclaimExpiredAgentJobsForWorker(queueSql, { limit: 10 });
+    assert.ok(crashRecovery.some(job => job.id === interruptedEnqueue.job.id && job.status === "queued"));
+    await adminSql.unsafe(
+      "UPDATE agent_jobs SET next_run_at=now()-interval '1 second' WHERE id=$1",
+      [interruptedEnqueue.job.id]
+    );
+    const restartedClaims = await claimAgentJobsForWorker(queueSql, {
+      workerId: "integration-restarted-worker", limit: 1, leaseSeconds: 30
+    });
+    assert.equal(restartedClaims.length, 1);
+    assert.equal(restartedClaims[0].id, interruptedEnqueue.job.id);
+    assert.equal(restartedClaims[0].attempts, 2);
+    const restartedCompletion = await completeAgentJobForWorker(queueSql, {
+      jobId: interruptedEnqueue.job.id,
+      workerId: "integration-restarted-worker",
+      result: { recoveredAfterProcessKill: true }
+    });
+    assert.equal(restartedCompletion.status, "completed");
+    console.log("ACL integration: concurrent claims, process-kill lease recovery, restarted-worker completion, retries and audit attribution verified");
   } finally {
     await monitorSql.end();
     await queueSql.end();
@@ -1043,14 +1144,38 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     const ownerWatchlistsAfterDeniedAccess = await fetchWithTimeout(base + "/api/watchlists", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerWatchlistsAfterDeniedAccess.json()).items.length, 1);
 
-    const ownerJob = await post("/api/agent-jobs", {
-      agent: "analysis", prompt: "User-isolation integration test"
-    }, { "content-type": "application/json", cookie: ownerCookie, origin: base });
-    assert.equal(ownerJob.status, 200);
+    const ownerJobRequest = {
+      agent: "analysis", prompt: "User-isolation integration test", idempotencyKey: "app-integration-agent-job"
+    };
+    const ownerJob = await post("/api/agent-jobs", ownerJobRequest, {
+      "content-type": "application/json", cookie: ownerCookie, origin: base
+    });
+    assert.equal(ownerJob.status, 202);
+    const ownerJobPayload = await ownerJob.json();
+    assert.ok(ownerJobPayload.id);
+    assert.equal(ownerJobPayload.status, "queued");
+    assert.equal(ownerJobPayload.created, true);
+    const duplicateOwnerJob = await post("/api/agent-jobs", ownerJobRequest, {
+      "content-type": "application/json", cookie: ownerCookie, origin: base
+    });
+    assert.equal(duplicateOwnerJob.status, 200);
+    const duplicateOwnerJobPayload = await duplicateOwnerJob.json();
+    assert.equal(duplicateOwnerJobPayload.id, ownerJobPayload.id);
+    assert.equal(duplicateOwnerJobPayload.created, false);
     const ownerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: ownerCookie } });
     assert.equal((await ownerJobs.json()).items.length, 1);
     const viewerJobs = await fetchWithTimeout(base + "/api/agent-jobs", { headers: { cookie: viewerCookie } });
     assert.deepEqual((await viewerJobs.json()).items, []);
+    // This account was promoted to administrator above; cross-tenant jobs must remain hidden.
+    const crossTenantCancel = await post("/api/agent-jobs/" + ownerJobPayload.id + "/cancel", {}, {
+      "content-type": "application/json", cookie: viewerCookie, origin: base
+    });
+    assert.equal(crossTenantCancel.status, 404);
+    const cancelledOwnerJob = await post("/api/agent-jobs/" + ownerJobPayload.id + "/cancel", {}, {
+      "content-type": "application/json", cookie: ownerCookie, origin: base
+    });
+    assert.equal(cancelledOwnerJob.status, 200);
+    assert.equal((await cancelledOwnerJob.json()).status, "cancelled");
 
     const invalidJson = await fetchWithTimeout(base + "/api/knowledge/archive-ingest", {
       method: "POST",
