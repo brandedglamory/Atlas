@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/atlas-live-source-evidence.yml"
       - "workers/verify-live-source-ingestion.mjs"
+      - "docs/PRODUCTION_READINESS.md"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
