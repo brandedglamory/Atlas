@@ -119,7 +119,7 @@ test("failed jobs retry until max attempts, then dead-letter", async () => {
   const retry=await failAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",error:"provider unavailable"});
   assert.equal(retry.status,"queued");
   assert.match(update.query,/next_run_at/);
-  assert.match(update.query,/lease_expires_at>now\\(\\)/);
+  assert.match(update.query,/lease_expires_at>now\(\)/);
   selected={id:"job-1",attempts:3,max_attempts:3};
   const dead=await failAgentJob(sql,{userId:"tenant-1",jobId:"job-1",workerId:"worker-a",error:"provider unavailable"});
   assert.equal(dead.status,"dead_letter");
@@ -187,7 +187,7 @@ test("worker queue operations claim across tenants with fenced leases and audite
   });
   assert.equal(failed.status, "dead_letter");
   const workerFailureUpdate = queries.find(item => item.query.startsWith("UPDATE agent_jobs SET status=$3,error="));
-  assert.match(workerFailureUpdate.query, /lease_expires_at>now\\(\\)/);
+  assert.match(workerFailureUpdate.query, /lease_expires_at>now\(\)/);
   const reclaimed = await reclaimExpiredAgentJobsForWorker(sql, { limit:10 });
   assert.equal(reclaimed[0].status, "queued");
   assert.ok(auditEvents.some(event => event.args[0] === "tenant-2" && event.query.includes("'agent_job.claimed'")));
