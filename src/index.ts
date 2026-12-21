@@ -279,8 +279,7 @@ if(u.pathname==="/api/agent-jobs"&&req.method==="POST"){
  const b=await readJson(req),agent=String(b.agent||"analysis"),prompt=String(b.prompt||"").trim(),idempotencyKey=b.idempotencyKey??null;
  if(!["research","analysis","monitoring","knowledge","orchestrator"].includes(agent)||!prompt||prompt.length>4000)return Response.json({error:"Select a valid agent and task up to 4000 characters"},{status:400});
  if(idempotencyKey!==null&&(typeof idempotencyKey!=="string"||!idempotencyKey.trim()||idempotencyKey.length>200))return Response.json({error:"Idempotency key must contain 1 to 200 characters"},{status:400});
- if(!queueSql)return Response.json({error:"Agent queue capability is unavailable"},{status:503});
- const queued=await enqueueAgentJob(queueSql,{userId:me.id,agent,prompt,idempotencyKey});
+ const queued=await enqueueAgentJob(sql,{userId:me.id,agent,prompt,idempotencyKey});
  return Response.json({id:queued.job.id,status:queued.job.status,created:queued.created,message:"Task queued for the ATLAS evidence worker."},{status:queued.created?202:200});
 }
 if(u.pathname.startsWith("/api/agent-jobs/")&&u.pathname.endsWith("/run")&&req.method==="POST"){
