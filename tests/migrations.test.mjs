@@ -78,7 +78,7 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(module, /version: 8, name: "fair_monitor_scheduling"/);
   assert.match(durableModule, /version:\s*9,\s*name: "durable_agent_job_engine"/);
   assert.match(backupStatusModule, /version:\s*11,\s*name: "backup_status_read_verification"/);
-  assert.match(backupStatusSql, /GRANT SELECT ON TABLE public\\.backup_runs TO atlas_backup_status_writer/);
+  assert.match(backupStatusSql, /GRANT SELECT ON TABLE public\.backup_runs TO atlas_backup_status_writer/);
   assert.doesNotMatch(backupStatusSql, /GRANT (INSERT|UPDATE|DELETE)/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
@@ -119,10 +119,13 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "tenant_row_level_security",
       "fair_monitor_scheduling",
       "durable_agent_jobs",
-      "ci_backed_release_gate_evidence"
+      "ci_backed_release_gate_evidence",
+      "backup_status_read_verification"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
-    const statements = sql.replace(/^\s*--.*$/gm, "")
-      .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const statements = migration.version === 11
+      ? [sql.trim().replace(/;\s*$/, "")]
+      : sql.replace(/^\s*--.*$/gm, "")
+        .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
     const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=,])\s*/g, "$1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
     assert.deepEqual(migration.statements.map(normalize), statements.map(normalize), `Migration ${migration.version} SQL drift`);
   }
