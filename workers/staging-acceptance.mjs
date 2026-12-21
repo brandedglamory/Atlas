@@ -69,14 +69,29 @@ async function verifyApiRuntime(apiSql) {
     has_table_privilege(r.rolname,'public.schema_migrations','SELECT') AS can_read_migrations,
     has_table_privilege(r.rolname,'public.schema_migrations','INSERT') AS can_write_migrations,
     has_table_privilege(r.rolname,'public.release_gate_evidence','INSERT') AS can_write_release_evidence,
-    has_table_privilege(r.rolname,'public.knowledge_nodes','INSERT') AS can_write_graph
+    has_table_privilege(r.rolname,'public.knowledge_nodes','INSERT') AS can_write_graph,
+    has_table_privilege(r.rolname,'public.backup_runs','SELECT') AS can_read_backup_runs,
+    has_table_privilege(r.rolname,'public.backup_runs','INSERT') AS can_insert_backup_runs,
+    has_table_privilege(r.rolname,'public.backup_runs','UPDATE') AS can_update_backup_runs,
+    has_table_privilege(r.rolname,'public.backup_runs','DELETE') AS can_delete_backup_runs,
+    has_table_privilege(r.rolname,'public.audit_events','SELECT') AS can_read_audit_events,
+    has_table_privilege(r.rolname,'public.audit_events','INSERT') AS can_insert_audit_events,
+    has_table_privilege(r.rolname,'public.audit_events','UPDATE') AS can_update_audit_events,
+    has_table_privilege(r.rolname,'public.audit_events','DELETE') AS can_delete_audit_events,
+    has_table_privilege(r.rolname,'public.watchlists','UPDATE') AS can_update_watchlists,
+    has_table_privilege(r.rolname,'public.agent_jobs','DELETE') AS can_delete_agent_jobs
     FROM pg_roles r WHERE r.rolname='atlas_api_runtime'`);
   if (!role || role.rolcanlogin !== true || role.rolinherit !== false || role.rolsuper !== false ||
       role.rolcreatedb !== false || role.rolcreaterole !== false || role.rolbypassrls !== false ||
       Number(role.memberships) !== 0 || role.can_read_users !== true || role.can_insert_users !== true ||
       role.can_insert_watchlists !== true || role.can_delete_watchlists !== true ||
       role.can_read_migrations !== true || role.can_write_migrations !== false ||
-      role.can_write_release_evidence !== false || role.can_write_graph !== false) {
+      role.can_write_release_evidence !== false || role.can_write_graph !== false ||
+      role.can_read_backup_runs !== true || role.can_insert_backup_runs !== true ||
+      role.can_update_backup_runs !== false || role.can_delete_backup_runs !== false ||
+      role.can_read_audit_events !== true || role.can_insert_audit_events !== true ||
+      role.can_update_audit_events !== false || role.can_delete_audit_events !== false ||
+      role.can_update_watchlists !== false || role.can_delete_agent_jobs !== false) {
     throw new Error("Staging API runtime role attributes or explicit privilege boundaries failed");
   }
   return {
@@ -85,7 +100,11 @@ async function verifyApiRuntime(apiSql) {
     roleAttributesVerified: true,
     migrationLedgerReadOnly: true,
     releaseEvidenceDirectWriteDenied: true,
-    globalGraphWriteDenied: true
+    globalGraphWriteDenied: true,
+    backupHistoryAppendOnly: true,
+    auditHistoryAppendOnly: true,
+    watchlistUpdatesDenied: true,
+    agentJobDeletesDenied: true
   };
 }
 
