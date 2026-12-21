@@ -604,3 +604,59 @@ The intended design is a no-login `atlas_monitor_writer` capability role and a `
 The launch-readiness endpoint now evaluates the versioned `release_gate_definitions` and append-only `release_gate_evidence` ledger. It requires current-commit evidence with a valid digest, immutable run reference and unexpired validity window. The legacy `ATLAS_RESTORE_TESTED` and `ATLAS_LEGAL_REVIEWED` environment flags have been removed; setting an environment variable cannot mark a gate passed.
 
 Migration 10 and the release-evidence ACL are source-reviewed but not applied to the main Neon staging branch, which remains at schema version 9. The separate disposable restore database has been advanced from schema 9 to schema 10 on its isolated branch only; its core users, knowledge graph and audit tables remain empty. It is not yet a verified restore: `atlas_restore_runner` is still a LOGIN with direct table grants, `atlas_restore_run_token` is a legacy role, and a new `atlas_restore_runtime` LOGIN has been created with Neon read-only provisioning but its direct grants have not yet been narrowed to the intended SET-only capability. The corrected restore ACL is being integration-tested before application; Render's restore connection has not been switched to this target. The five ingestion, monitor, queue, backup-status and retention runtime logins on main staging are provisioned and have each passed direct authentication plus SET-only capability activation checks. The `atlas_release_evidence_runtime` login is not provisioned on main staging, and `ATLAS_RELEASE_EVIDENCE_DATABASE_URL` is absent from the Render staging environment; GitHub Actions evidence publication remains unverified. The restore workflow remains manual-only and requires a fresh schema-10 backup and verified isolated target. The readiness endpoint therefore remains blocked until main-staging migration 10, the release-evidence writer, a verified restore drill, CI evidence publication and the remaining operational/legal evidence are complete. No production configuration or data has been changed.
+
+
+## Current release checkpoint — 2026-12-21 13:49 UTC
+
+This checkpoint supersedes the earlier 13:23 snapshot above. It was revalidated against the current main commit, GitHub Actions, the Neon staging release ledger, the Render staging deployment and current source-check rows.
+
+### Current code and staging deployment
+
+- Main is at `111b801fbeff796f23e55fea23efc891af6cebcc`. PR [#280](https://github.com/brandedglamory/Atlas/pull/280) merged after all PR validation checks passed; [validation run #50814251905](https://github.com/brandedglamory/Atlas/actions/runs/50814251905) and [runtime image run #50814251778](https://github.com/brandedglamory/Atlas/actions/runs/50814251778) succeeded.
+- Main-branch validation [run #50814515457](https://github.com/brandedglamory/Atlas/actions/runs/50814515457) succeeded and published eight commit-bound CI evidence records for `111b801`.
+- Render staging deployment `dep-dckirke1egvs73et8c4g` is live on that commit. The app logged `ATLAS server listening on 10000`; Render's health checker repeatedly requested `/api/system/health`. This is the staging service only; production Railway services and traffic were not changed.
+- Durable agent execution is now wired through the lease engine: idempotent enqueue, targeted tenant claim, lease heartbeat, completion/failure fencing, tenant cancellation, and worker lease renewal during long runs. Disposable PostgreSQL tests cover cancellation, concurrent claims and hard worker termination followed by reclaim and completion. The background monitor/queue worker remains gated; no scheduled worker run was enabled.
+
+### Live source and backup evidence
+
+- Latest persisted source checks at 13:45:32 UTC: USGS healthy (195 accepted, 0 rejected); GDACS healthy (18 accepted, 0 rejected); NASA EONET degraded with HTTP 429. The documented 429 fallback is accepted by the ingestion verifier; it is not represented as a healthy EONET fetch.
+- Latest successful encrypted backup ledger record remains `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc`, 488,990 bytes, created at 03:01:03 UTC. This ledger record is not a substitute for the independent GitHub B2 object read-back verifier or an isolated restore.
+
+### Required release gate ledger
+
+**9 of 17 required gates are currently passed. Eight remain open:**
+
+- `backup.freshness` — independent B2 read-back evidence not published.
+- `restore.drill` — no restore from the encrypted B2 object into an empty disposable database.
+- `staging.acceptance` — no successful acceptance run.
+- `tenant.isolation` — no published execution of the transactional tenant-isolation probe.
+- `email.delivery` — no verified transactional sender/API configuration.
+- `legal.operator_identity` — registered operator identity not supplied.
+- `legal.contact_details` — registered address and privacy contact details not supplied.
+- `legal.popia_review` — South African legal/POPIA approval not supplied.
+
+Optional `domain.tls` evidence is still unconfigured. Main branch protection/rulesets also remain unconfigured and must be addressed before a production release.
+
+### Exact GitHub `test` environment configuration still required
+
+The post-merge staging acceptance workflow [run #50814515638](https://github.com/brandedglamory/Atlas/actions/runs/50814515638) stopped at credential preflight because `ATLAS_API_DATABASE_URL` is missing. The other six database URL secrets used by that workflow were present; no database fixtures or release evidence writes were attempted.
+
+The backup freshness preflight [run #50810710359](https://github.com/brandedglamory/Atlas/actions/runs/50810710359) confirms that the GitHub `test` environment also lacks the following B2 settings. Render already has corresponding environment keys; copy their values into GitHub environment `test` using the mappings in [the backup/restore runbook](ATLAS_STAGING_BACKUP_TRIGGER.md):
+
+| GitHub environment entry | Source key in Render | GitHub entry type |
+|---|---|---|
+| `ATLAS_API_DATABASE_URL` | `DATABASE_URL` (must authenticate as `atlas_api_runtime` against `atlas_staging`) | Secret |
+| `ATLAS_BACKUP_ENCRYPTION_KEY` | `ATLAS_BACKUP_ENCRYPTION_KEY` | Secret |
+| `ATLAS_STAGING_B2_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID` | Secret |
+| `ATLAS_STAGING_B2_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY` | Secret |
+| `ATLAS_STAGING_B2_ENDPOINT` | `S3_ENDPOINT` | Variable |
+| `ATLAS_STAGING_B2_BUCKET` | `S3_BUCKET` | Variable |
+| `ATLAS_STAGING_B2_REGION` | `S3_REGION` | Variable |
+| `ATLAS_RESTORE_DATABASE_URL` | `ATLAS_RESTORE_DATABASE_URL` | Secret |
+| `ATLAS_RESTORE_ALLOWED_HOST` | `ATLAS_RESTORE_ALLOWED_HOST` | Variable |
+
+Do not paste secret values into chat or commit them. Configure them directly in [GitHub repository environments](https://github.com/brandedglamory/Atlas/settings/environments), under the `test` environment. The restore workflow additionally requires its explicit disposable-database confirmation and exact backup object key.
+
+### Release decision
+
+Production remains **locked**. The code and staging app are updated and CI is green, but release must not proceed until the eight required gates above have real, published evidence and the branch-protection/legal controls are in place.
