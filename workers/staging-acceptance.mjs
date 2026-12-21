@@ -175,11 +175,22 @@ export async function runTenantIsolationProbe(apiSql) {
       await tx.unsafe("RELEASE SAVEPOINT atlas_tenant_isolation_probe");
     }
   });
-  const [residual] = await apiSql.unsafe(
+  const [residualUsers] = await apiSql.unsafe(
     "SELECT count(*)::int AS remaining FROM public.users WHERE id=ANY($1::uuid[])",
     [fixtureIds]
   );
-  if (Number(residual?.remaining) !== 0) throw new Error("Temporary RLS fixtures were not fully rolled back");
+  const residualWatchlists = await apiSql.begin(async tx => {
+    const counts = [];
+    for (const userId of fixtureIds) {
+      await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role','analyst',true)", [userId]);
+      const [row] = await tx.unsafe("SELECT count(*)::int AS remaining FROM public.watchlists WHERE user_id=$1", [userId]);
+      counts.push(Number(row?.remaining || 0));
+    }
+    return counts;
+  });
+  if (Number(residualUsers?.remaining) !== 0 || residualWatchlists.some(count => count !== 0)) {
+    throw new Error("Temporary RLS fixtures were not fully rolled back");
+  }
   return { ...probeResult, fixturesRolledBack: true, persistedFixtureRows: 0 };
 }
 
@@ -235,6 +246,11 @@ async function main() {
     }
     const required = [
       "ATLAS_API_DATABASE_URL",
+      "ATLAS_INGEST_DATABASE_URL",
+      "ATLAS_MONITOR_DATABASE_URL",
+      "ATLAS_QUEUE_DATABASE_URL",
+      "ATLAS_BACKUP_STATUS_DATABASE_URL",
+      "ATLAS_RETENTION_DATABASE_URL",
       "ATLAS_RELEASE_EVIDENCE_DATABASE_URL",
       "GITHUB_SHA",
       "GITHUB_RUN_ID",
