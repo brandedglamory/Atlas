@@ -268,7 +268,7 @@ describe("ATLAS free-tier staging API", () => {
     try {
       const response = await atlas.fetch(new Request("https://atlas.test/api/ai/briefing"), {
         ATLAS_ENV: "staging",
-        AI: { run: async () => { throw new Error("do-not-log-this-secret"); } },
+        AI: { run: async () => { const error = new Error("do-not-log-this-secret"); error.name = "secret-name-must-not-log"; throw error; } },
         AI_CACHE: cache
       });
       assert.equal(response.status, 503);
@@ -278,7 +278,7 @@ describe("ATLAS free-tier staging API", () => {
       assert.equal(details.stage, "workers_ai_inference");
       assert.equal(details.errorCode, "Error");
       assert.ok(Array.isArray(details.sourceTimings));
-      assert.doesNotMatch(JSON.stringify(details), /do-not-log-this-secret/);
+      assert.doesNotMatch(JSON.stringify(details), /do-not-log-this-secret|secret-name-must-not-log/);
     } finally {
       console.error = originalError;
     }
