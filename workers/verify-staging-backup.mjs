@@ -143,7 +143,6 @@ async function main() {
         objectSha256: verified.objectSha256,
         backupLastModified: verification.backupLastModified,
         snapshotCreatedAt: verification.snapshotCreatedAt,
-        ledgerCreatedAt: verification.ledgerCreatedAt,
         schemaVersion: verification.schemaVersion,
         tableCount: verification.tableCount,
         encryptedReadBackVerified: verification.encryptedReadBackVerified,
