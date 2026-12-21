@@ -1,6 +1,18 @@
 name: ATLAS staging backup freshness verification
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/atlas-staging-backup-freshness.yml"
+      - "workers/verify-staging-backup.mjs"
+      - "workers/verify-staging-backup.test.mjs"
+      - "workers/backup-encryption.mjs"
+      - "workers/s3-object-verification.mjs"
+      - "workers/restore-safety.mjs"
+      - "scripts/publish-release-gate-evidence.mjs"
+      - "src/migrations.mjs"
   schedule:
     - cron: "15 3 * * *"
   workflow_dispatch:
@@ -59,7 +71,7 @@ jobs:
               echo "The following GitHub `test` environment secrets/variables are not configured: ${missing[*]}"
               echo "No B2 object or database access was attempted and no release evidence was published."
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            exit 1
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Set up Bun

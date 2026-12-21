@@ -54,6 +54,8 @@ test("staging acceptance workflow is main-only, scheduled, and secret-preflighte
   assert.match(workflow, /ATLAS_RETENTION_DATABASE_URL/);
   assert.match(workflow, /ATLAS_RELEASE_EVIDENCE_DATABASE_URL/);
   assert.match(workflow, /steps\.preflight\.outputs\.ready == 'true'/);
+  assert.match(workflow, /secrets are not configured/);
+  assert.match(workflow, /exit 1/);
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
 });
 
