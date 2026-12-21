@@ -1,5 +1,40 @@
 # ATLAS production-readiness gates
 
+## Current release checkpoint — 2026-12-21 14:06 UTC
+
+This checkpoint supersedes older snapshots below where they conflict. It records the merged queue-capability security change, the staging deployment and ACL read-back, and the current release-evidence status. Production remains isolated.
+
+### Source, validation and staging runtime
+
+- Current main commit: `6c5046c6ed7700ed0a21533dd14b9827cbace431`. PR [#283](https://github.com/brandedglamory/Atlas/pull/283) is merged. It moves agent-job claims, heartbeats, completion, failure and cancellation to the dedicated `atlas_queue_runtime` / `atlas_queue_writer` capability, leaving the API runtime with enqueue and tenant-scoped read access only.
+- PR-head validation [#50817042826](https://github.com/brandedglamory/Atlas/actions/runs/50817042826) passed security, mobile, ingestion and disposable-PostgreSQL application integration. The release-evidence publisher was skipped in the pull-request context. The post-merge main validation run [#50817296576](https://github.com/brandedglamory/Atlas/actions/runs/50817296576) is not complete; GitHub currently reports it pending. Neon has zero release-evidence rows for merged commit `6c5046c6ed7700ed0a21533dd14b9827cbace431`. Do not carry forward evidence from the previous commit as current-commit evidence.
+- Render staging service `atlas-staging-app` is live on the merged commit via deployment `dep-dckj2pbl550s739s73j0`, completed at 14:03:14 UTC. The new instance logged `ATLAS server listening on 10000`; the deployment completed successfully. The old instance's SIGTERM was the expected graceful replacement. No warning/error records were found for the new instance in the inspected startup window.
+- The application now requires `ATLAS_QUEUE_DATABASE_URL` in staging and verifies the `atlas_queue_runtime` login plus SET-only membership to `atlas_queue_writer` before serving requests. The staging Render service has the required environment-variable key.
+- The staging database ACL change was applied transactionally after the new application deployment. Read-back confirms `atlas_api_runtime` has INSERT and SELECT on `agent_jobs`, but no UPDATE or DELETE. `atlas_queue_writer` can update the approved job lifecycle/usage columns, cannot update `user_id`, and can append attributable queue audit events. The `agent_jobs` table remains empty; no live authenticated tenant workflow has been exercised.
+- Neon `atlas_staging` remains PostgreSQL 17 at migration version 10. The live graph currently contains 5,324 knowledge nodes and 5,758 edges.
+- Latest persisted provider checks at 14:00:49 UTC show USGS healthy (194 accepted), NASA EONET healthy (100 accepted), and GDACS healthy (16 accepted). These are timestamped source checks, not a claim of continuous upstream availability.
+
+### Release evidence and remaining blockers
+
+- The latest prior-commit evidence snapshot (commit `1444b39bd76f2ef8a3bb768c4f3ab5e2bb073daa`) had nine of 17 required gates passed. The merged commit has zero published evidence rows so far; its main validation/evidence publication must complete before any current-commit gate count is claimed.
+- Staging acceptance run [#50817296652](https://github.com/brandedglamory/Atlas/actions/runs/50817296652) failed its fail-closed credential preflight because GitHub `test` environment secret `ATLAS_API_DATABASE_URL` is missing. No acceptance fixture or tenant-isolation probe ran and no evidence was published. Render has `DATABASE_URL`; the GitHub secret must be copied from that value only after confirming it authenticates as `atlas_api_runtime` against `atlas_staging`. Never use the Neon owner/migration URL.
+- Independent backup freshness remains blocked by missing GitHub `test` environment values: secrets `ATLAS_API_DATABASE_URL`, `ATLAS_BACKUP_ENCRYPTION_KEY`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`; variables `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`. The matching source keys exist in Render staging. Exact destination-to-source mappings are in [the backup/restore runbook](ATLAS_STAGING_BACKUP_TRIGGER.md). No independent B2 read-back or backup evidence was published by the failed preflight.
+- The latest successful backup ledger row remains `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc`, 488,990 bytes, gzip-compressed, client-side AES-256-GCM and server-side AES256. The ledger's encrypted read-back does not replace the independent GitHub verifier or restore drill.
+- `restore.drill` remains open. A successful drill requires a fresh verified backup, a separate empty disposable schema-10 target, dedicated restore runtime, exact host allowlist and the workflow's explicit manual confirmation. No restore was run.
+- `email.delivery` remains open. Render does not currently have the required Resend API key and verified sender configuration; no real verification email was sent.
+- `legal.contact_details`, `legal.operator_identity` and `legal.popia_review` require accurate registered business/operator details and South African legal/POPIA approval. These must not be fabricated.
+- The scheduled monitor/queue/retention worker remains disabled behind `ATLAS_STAGING_MONITOR_WORKER_ENABLED`; no background execution was started. Its activation and observed run remain an operational gate requiring explicit staging-run approval.
+- The repository rulesets endpoint returned an empty list. The branch-protection endpoint returned HTTP 403 to the connected integration, so branch protection itself could not be independently verified. Administrative access is required to verify or configure it.
+- Independent security/penetration review and operational recovery/on-call sign-off remain additional release-policy requirements. The optional `domain.tls` gate remains unconfigured because no production custom domain has been supplied.
+
+No production deployment, production database mutation, production credential change, DNS cutover, destructive restore, or production traffic change has been performed.
+
+**Release decision: NOT PRODUCTION-READY.** The queue-capability hardening is merged and deployed to staging, and its database ACLs have been read back successfully. Current-commit release evidence and the operational, restore, email, legal and governance gates remain outstanding.
+
+---
+
+# ATLAS production-readiness gates
+
 ## Current release checkpoint — 2026-12-21 13:26 UTC
 
 This checkpoint supersedes the older snapshots below where they conflict. Evidence was rechecked against the merged GitHub revision, Actions jobs and logs, Render service configuration/logs, Cloudflare Worker deployment topology, and the Neon staging database.
