@@ -1,0 +1,79 @@
+name: ATLAS staging acceptance evidence
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-acceptance-evidence
+  cancel-in-progress: false
+
+jobs:
+  staging-acceptance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: test
+    env:
+      ATLAS_API_DATABASE_URL: ${{ secrets.ATLAS_API_DATABASE_URL }}
+      ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+      ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+      ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+      ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+      ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+      ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
+      ATLAS_RELEASE_EVIDENCE_DATABASE_NAME: atlas_staging
+      ATLAS_STAGING_API_URL: https://atlas-staging-app.onrender.com
+      ATLAS_RELEASE_EVIDENCE_ARTIFACT: artifacts/staging-acceptance-evidence.json
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Check staging credentials are configured
+        id: preflight
+        shell: bash
+        run: |
+          required=(
+            ATLAS_API_DATABASE_URL
+            ATLAS_INGEST_DATABASE_URL
+            ATLAS_MONITOR_DATABASE_URL
+            ATLAS_QUEUE_DATABASE_URL
+            ATLAS_BACKUP_STATUS_DATABASE_URL
+            ATLAS_RETENTION_DATABASE_URL
+            ATLAS_RELEASE_EVIDENCE_DATABASE_URL
+          )
+          missing=()
+          for name in "${required[@]}"; do
+            if [[ -z "${!name}" ]]; then
+              missing+=("$name")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            printf 'missing=%s\n' "${missing[*]}" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Staging acceptance evidence not run"
+              echo "The following GitHub `test` environment secrets are not configured: ${missing[*]}"
+              echo "No staging database writes or release evidence publication were attempted."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Run isolated staging acceptance and publish evidence
+        if: steps.preflight.outputs.ready == 'true'
+        run: bun workers/staging-acceptance.mjs
+      - name: Upload staging acceptance evidence
+        if: success() && steps.preflight.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-staging-acceptance-evidence
+          path: artifacts/staging-acceptance-evidence.json
+          if-no-files-found: error
+          retention-days: 30
