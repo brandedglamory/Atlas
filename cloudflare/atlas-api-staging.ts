@@ -514,6 +514,14 @@ interface Env {
   };
 }
 
+function briefingErrorCode(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown";
+  const safeCode = /^(?:AI_INVALID_RESPONSE|AI_OUTPUT_NOT_EVIDENCE_LINKED|GDELT_(?:HTTP_(?:429|5\d{2})|INVALID_SCHEMA|EMPTY_RESULTS)|(?:USGS|NASA_EONET)_HTTP_(?:429|5\d{2}))$/;
+  if (safeCode.test(error.message)) return error.message;
+  const safeName = /^(?:Error|TypeError|RangeError|SyntaxError|URIError|EvalError|AggregateError|AbortError|TimeoutError)$/;
+  return safeName.test(error.name) ? error.name : "Error";
+}
+
 async function aiBriefing(env: Env): Promise<Response> {
   if (env.ATLAS_ENV !== "staging") {
     return json({ status: "unavailable", component: "ai_briefing", environment: "staging" }, 503);
@@ -533,17 +541,40 @@ async function aiBriefing(env: Env): Promise<Response> {
     const lock = await cache.get(lockKey);
     if (lock) return json({ status: "processing", component: "ai_briefing", retryAfterSeconds: 20 }, 202);
     await cache.put(lockKey, "1", { expirationTtl: 120 });
-  } catch {
+  } catch (error) {
+    console.error("ATLAS_AI_BRIEFING_CACHE_FAILURE", {
+      stage: "cache_read_or_lock",
+      errorCode: briefingErrorCode(error)
+    });
     return json({ status: "unavailable", component: "ai_briefing", reason: "briefing_cache_unavailable" }, 503);
   }
+  const briefingStartedAt = Date.now();
+  let failureStage = "source_collection";
+  let sourceTimings: Array<{ provider: string; status: "fulfilled" | "rejected"; durationMs: number; errorCode?: string }> = [];
+  let providers: Array<{ provider: string; status: string; recordCount: number }> = [];
   try {
-    const results = await Promise.allSettled([
-      getJson(SOURCES.earthquakes, "USGS"),
-      getJson(SOURCES.naturalEvents, "NASA_EONET"),
-      fetchNewsRecords("world")
+    const measureSource = async (provider: string, work: () => Promise<any>) => {
+      const startedAt = Date.now();
+      const [result] = await Promise.allSettled([work()]);
+      return {
+        ...result,
+        provider,
+        durationMs: Date.now() - startedAt,
+        errorCode: result.status === "rejected" ? briefingErrorCode(result.reason) : undefined
+      };
+    };
+    const results = await Promise.all([
+      measureSource("USGS", () => getJson(SOURCES.earthquakes, "USGS")),
+      measureSource("NASA_EONET", () => getJson(SOURCES.naturalEvents, "NASA_EONET")),
+      measureSource("News", () => fetchNewsRecords("world"))
     ]);
+    sourceTimings = results.map(result => ({
+      provider: result.provider,
+      status: result.status,
+      durationMs: result.durationMs,
+      ...(result.errorCode ? { errorCode: result.errorCode } : {})
+    }));
     const records: Array<{ id: string; provider: string; title: string; url: string | null; publishedAt: string | null; context: string }> = [];
-    const providers: Array<{ provider: string; status: string; recordCount: number }> = [];
 
     const usgs = results[0].status === "fulfilled" ? results[0].value : null;
     if (usgs && Array.isArray(usgs.features)) {
@@ -602,9 +633,16 @@ async function aiBriefing(env: Env): Promise<Response> {
       providers.push({ provider: "News", status: "unavailable", recordCount: 0 });
     }
     if (!records.length) {
+      console.error("ATLAS_AI_BRIEFING_NO_EVIDENCE_RECORDS", {
+        providers,
+        sourceTimings,
+        durationMs: Date.now() - briefingStartedAt
+      });
       return json({ status: "unavailable", component: "ai_briefing", reason: "no_verified_source_records", providers }, 503);
     }
     const promptData = records.map(({ id, provider, title, publishedAt, context }) => ({ id, provider, title, publishedAt, context }));
+    failureStage = "workers_ai_inference";
+    const modelStartedAt = Date.now();
     const modelResult = await env.AI.run("@cf/zai-org/glm-4.7-flash", {
       messages: [
         {
@@ -622,6 +660,8 @@ async function aiBriefing(env: Env): Promise<Response> {
       chat_template_kwargs: { enable_thinking: false },
       user: "atlas-staging-briefing"
     });
+    const modelDurationMs = Date.now() - modelStartedAt;
+    failureStage = "model_response_validation";
     const raw = modelResult?.choices?.[0]?.message?.content;
     if (typeof raw !== "string") throw new Error("AI_INVALID_RESPONSE");
     const parsed = JSON.parse(raw);
@@ -648,9 +688,24 @@ async function aiBriefing(env: Env): Promise<Response> {
       providers,
       sources: records.map(({ id, provider, title, url, publishedAt }) => ({ id, provider, title, url, publishedAt }))
     };
+    failureStage = "cache_write";
     await cache.put(cacheKey, JSON.stringify(result), { expirationTtl: 3600 });
+    console.info("ATLAS_AI_BRIEFING_COMPLETED", {
+      durationMs: Date.now() - briefingStartedAt,
+      modelDurationMs,
+      recordCount: records.length,
+      providers,
+      sourceTimings
+    });
     return json(result);
-  } catch {
+  } catch (error) {
+    console.error("ATLAS_AI_BRIEFING_FAILURE", {
+      stage: failureStage,
+      errorCode: briefingErrorCode(error),
+      durationMs: Date.now() - briefingStartedAt,
+      providers,
+      sourceTimings
+    });
     return json({ status: "unavailable", component: "ai_briefing", reason: "evidence_briefing_unavailable" }, 503);
   } finally {
     await cache.delete(lockKey).catch(() => {});

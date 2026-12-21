@@ -232,6 +232,58 @@ describe("ATLAS free-tier staging API", () => {
 
 
 
+  test("AI briefing records safe stage diagnostics when model inference fails", async () => {
+    globalThis.fetch = async input => {
+      const url = String(input);
+      const headers = { "content-type": "application/json" };
+      if (url.includes("earthquake.usgs.gov")) {
+        return new Response(JSON.stringify({ features: [{
+          id: "q1",
+          properties: { title: "Magnitude 4.5 event", mag: 4.5, place: "Test region", time: 1765810000000, url: "https://earthquake.usgs.gov/test" }
+        }] }), { headers });
+      }
+      if (url.includes("eonet.gsfc.nasa.gov")) {
+        return new Response(JSON.stringify({ events: [{
+          id: "e1", title: "Open storm event", categories: [{ title: "Severe Storm" }],
+          geometry: [], sources: [{ url: "https://eonet.gsfc.nasa.gov/test" }], closed: null
+        }] }), { headers });
+      }
+      if (url.includes("gdeltproject.org")) {
+        return new Response(JSON.stringify({ articles: [{
+          title: "Verified article title", url: "https://news.example/article",
+          domain: "news.example", seendate: "2026-12-15T16:00:00Z",
+          sourcecountry: "US", language: "English"
+        }] }), { headers });
+      }
+      throw new Error("Unexpected source URL");
+    };
+    const cache = {
+      get: async () => null,
+      put: async () => {},
+      delete: async () => {}
+    };
+    const originalError = console.error;
+    let diagnostic;
+    console.error = (...args) => { diagnostic = args; };
+    try {
+      const response = await atlas.fetch(new Request("https://atlas.test/api/ai/briefing"), {
+        ATLAS_ENV: "staging",
+        AI: { run: async () => { const error = new Error("do-not-log-this-secret"); error.name = "secret-name-must-not-log"; throw error; } },
+        AI_CACHE: cache
+      });
+      assert.equal(response.status, 503);
+      assert.equal((await response.json()).reason, "evidence_briefing_unavailable");
+      assert.equal(diagnostic?.[0], "ATLAS_AI_BRIEFING_FAILURE");
+      const details = diagnostic?.[1] ?? {};
+      assert.equal(details.stage, "workers_ai_inference");
+      assert.equal(details.errorCode, "Error");
+      assert.ok(Array.isArray(details.sourceTimings));
+      assert.doesNotMatch(JSON.stringify(details), /do-not-log-this-secret|secret-name-must-not-log/);
+    } finally {
+      console.error = originalError;
+    }
+  });
+
   test("transient upstream 503 is retried and recovers without fixture data", async () => {
     let attempts = 0;
     globalThis.fetch = async () => {
