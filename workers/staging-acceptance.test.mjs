@@ -62,3 +62,8 @@ test("tenant-isolation probe rolls back all staging fixtures", () => {
   assert.match(source, /ROLLBACK TO SAVEPOINT atlas_tenant_isolation_probe/);
   assert.match(source, /persistedFixtureRows: 0/);
 });
+test("staging source-check query normalizes persisted lowercase provider keys", () => {
+  const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
+  assert.match(source, /upper\\(replace\\(source_key,'-','_'\\)\\)/);
+});
+
