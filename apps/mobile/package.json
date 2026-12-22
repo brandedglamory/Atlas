@@ -28,6 +28,7 @@
   "overrides": {
     "@expo/fingerprint": {
       "minimatch": "^11.0.19"
-    }
+    },
+    "plist": "5.2.2"
   }
 }
