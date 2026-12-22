@@ -18,7 +18,7 @@ All entries below belong to the GitHub Actions environment named `test` in `bran
 | `ATLAS_QUEUE_DATABASE_URL` | Queue acceptance | Existing configured secret; dedicated `atlas_queue_runtime` staging login. |
 | `ATLAS_BACKUP_STATUS_DATABASE_URL` | Backup-status acceptance | Existing configured secret; dedicated `atlas_backup_status_runtime` staging login. |
 | `ATLAS_RETENTION_DATABASE_URL` | Retention acceptance | Existing configured secret; dedicated `atlas_retention_runtime` staging login. |
-| `ATLAS_RESTORE_DATABASE_URL` | Isolated restore drill only | Dedicated disposable restore database URL on the approved isolated Neon branch, login `atlas_restore_runner`; database name must identify staging/disposable restore. Never point at `atlas_staging` or production. |
+| `ATLAS_RESTORE_DATABASE_URL` | Isolated restore drill only | Dedicated disposable restore database URL on the approved isolated Neon branch, login `atlas_restore_runtime` (SET-only member of capability role `atlas_restore_runner`); database name must identify staging/disposable restore. Never point at `atlas_staging` or production. |
 
 ## Required GitHub environment variables
 
@@ -54,3 +54,12 @@ All entries below belong to the GitHub Actions environment named `test` in `bran
 - Do not reuse production credentials in staging or staging credentials in production.
 - If a secret is rotated, update every authorized consumer through its native secret manager and perform a controlled validation before enabling schedules.
 - This runbook is not evidence that any secret has been configured or that any backup/restore gate has passed.
+
+
+## Live backup trigger status rechecked — 2026-12-22
+
+Cloudflare Worker `atlas-staging-backup-trigger` is present with the daily UTC cron `0 3 * * *`, `ATLAS_BACKUP_TRIGGER_ENABLED=true`, the exact Render staging backup endpoint, and a bound `ATLAS_BACKUP_TRIGGER_SECRET`. The schedule is **enabled**, not disabled. Do not describe this schedule as gated or disabled.
+
+A direct read-only Neon query of `atlas_staging.public.backup_runs` on 2026-12-22 returned the newest row as ID 13, `success`, created `2026-12-21T03:01:03.629Z`, object key `atlas/db/2026-12-21T03-01-01-720Z.json.gz.enc`, 488,990 bytes. No newer row was present. At the time of the check (2026-12-22 10:56 UTC), this was older than 24 hours. Therefore the daily trigger's current end-to-end execution and today's backup are **not verified**, and the backup freshness release gate remains blocked. The GitHub freshness workflow is configured to run at 03:15 UTC, but its environment preflight still lacks the required credentials/variables; this workflow does not inherit Render environment values.
+
+The worker's Cloudflare observability query returned zero matching events for the seven-day window. This is not proof that the schedule did not execute; the authoritative ledger query above establishes that no successful backup ledger row newer than 2026-12-21 03:01 UTC was present. Do not infer a backup trigger success from the configured cron or a bound secret alone.
