@@ -147,6 +147,9 @@ jobs:
       - name: Verify Expo dependency compatibility
         working-directory: apps/mobile
         run: npx expo install --check
+      - name: Verify native iOS prebuild and Xcode project parsing
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --no-install --clean
       - name: Type-check mobile client
         working-directory: apps/mobile
         run: npm run typecheck
