@@ -1,0 +1,54 @@
+name: ATLAS Render staging live health
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-render-staging-live-health
+  cancel-in-progress: true
+
+jobs:
+  live-health:
+    name: Verify public dashboard and database-backed health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public dashboard response
+        shell: bash
+        run: |
+          set -euo pipefail
+          headers="$(mktemp)"
+          body="$(mktemp)"
+          trap 'rm -f "$headers" "$body"' EXIT
+          curl --silent --show-error --fail --location \
+            --retry 3 --retry-all-errors --retry-delay 5 --max-time 90 \
+            --dump-header "$headers" --output "$body" \
+            https://atlas-staging-app.onrender.com/
+          grep -Eiq '^content-type: text/html' "$headers"
+          test "$(wc -c < "$body")" -gt 1000
+          echo "Dashboard returned HTTP success and an HTML document."
+      - name: Check database-backed health response
+        shell: bash
+        run: |
+          set -euo pipefail
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+          curl --silent --show-error --fail --location \
+            --retry 3 --retry-all-errors --retry-delay 5 --max-time 90 \
+            --header 'accept: application/json' \
+            --output "$body" \
+            https://atlas-staging-app.onrender.com/api/system/health
+          jq -e '
+            .service == "atlas-command-centre" and
+            .status == "operational" and
+            .database.status == "connected" and
+            (.database.latencyMs | type == "number") and
+            (.checkedAt | type == "string") and
+            (.runtime | startswith("Bun "))
+          ' "$body" >/dev/null
+          echo "Application reports operational and PostgreSQL connected."
