@@ -11,10 +11,11 @@ const requiredGrantStatements = [
   /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.sessions TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.email_verification_tokens TO atlas_api_runtime/,
   /GRANT INSERT \(rate_key, window_start, attempts\), UPDATE \(window_start, attempts\), DELETE ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
-  /GRANT INSERT, DELETE ON TABLE public\.watchlists, public\.endpoint_monitors TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, name, query, kind\), DELETE ON TABLE public\.watchlists TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, name, url\), DELETE ON TABLE public\.endpoint_monitors TO atlas_api_runtime/,
   /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.audit_events, public\.backup_runs TO atlas_api_runtime/,
   /GRANT INSERT ON TABLE public\.agent_jobs TO atlas_api_runtime/,
-  /GRANT INSERT, UPDATE ON TABLE public\.integration_registrations TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, service_id, environment, registration, validation\),\s*UPDATE \(status, validation, reviewer_user_id, reviewed_at, updated_at\)\s*ON TABLE public\.integration_registrations TO atlas_api_runtime/,
 ];
 
 test("staging migration rebuilds API grants from an explicit table allowlist", () => {
