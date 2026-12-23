@@ -1,19 +1,14 @@
-# 💬 Chatbot template
+# Discussion Bot — Tutorial Template Only
 
-A simple Streamlit app that shows how to build a chatbot using OpenAI's GPT-3.5.
+**Status: quarantined tutorial; not an ATLAS production assistant.**
 
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://chatbot-template.streamlit.app/)
+This Streamlit source is retained only as an educational example. It has no approved ATLAS tenant identity, authorization model, per-tenant quotas, retention controls, privacy review, abuse protection or governed assistant API integration.
 
-### How to run it on your own machine
+Do not deploy it as a shared service or connect it to production data. If reused, migrate inference to the governed OMNIS assistant API and implement authenticated tenant context, rate/usage quotas, audit logging, privacy/retention controls and explicit user consent. Provider credentials must remain server-side and must never be committed or embedded in browser/mobile assets.
 
-1. Install the requirements
+## Local tutorial use
 
-   ```
-   $ pip install -r requirements.txt
-   ```
-
-2. Run the app
-
-   ```
-   $ streamlit run streamlit_app.py
-   ```
+1. Create an isolated development environment.
+2. Review `requirements.txt` and the upstream source before installation.
+3. Run only with synthetic data and a development-only provider configuration.
+4. Do not publish a shared deployment or process real user conversations.
