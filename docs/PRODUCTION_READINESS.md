@@ -1,13 +1,13 @@
-# Current verified checkpoint — 2026-12-23 23:21 UTC
+# Current verified checkpoint — 2026-12-23 23:25 UTC
 
 > This checkpoint supersedes earlier dated status sections below. Those sections are retained as an audit trail; use this section for the current release decision.
 
 ## Release decision: NOT PRODUCTION-READY
 
-Verified main commit: `1c6888eeb1d9a66f7c64a65ba3023cf783fd6888`.
+Verified main commit: `60a089d9d5754c51c955288c168bce069d58b9ce`.
 
-- Render `atlas-staging-app` is live on this exact commit (deployment `dep-dcm5eigm7kps73cms1b0`); its deployment health workflow passed.
-- Main validation, staging acceptance, backup freshness and live-source evidence workflows all passed for this exact commit.
+- Render `atlas-staging-app` is live on this exact commit (deployment `dep-dcm5gvec6qcc73dq2oi0`); its deployment health workflow passed.
+- Main validation [#51462923647](https://github.com/brandedglamory/Atlas/actions/runs/51462923647), staging acceptance [#51462923657](https://github.com/brandedglamory/Atlas/actions/runs/51462923657), backup freshness [#51462923599](https://github.com/brandedglamory/Atlas/actions/runs/51462923599) and live-source evidence [#51462923644](https://github.com/brandedglamory/Atlas/actions/runs/51462923644) all passed for this exact commit.
 - **12 of 17 required release gates** are currently published as passed for this commit.
 - Staging acceptance verified API runtime identity, column-scoped privileges, 9 RLS-enabled tables, the required tenant-isolation probes, and all five isolated capability-role handshakes.
 - Backup freshness verified the recent encrypted B2 object, ledger row and authenticated read-back.
