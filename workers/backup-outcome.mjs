@@ -6,7 +6,7 @@ export function countBackupFailure(failedCount, backupResult) {
 
 
 // Map storage failures to a fixed safe vocabulary; never persist provider messages or arbitrary codes.
-const SAFE_BACKUP_ERROR_NAMES = new Set([
+const SAFE_BACKUP_ERROR_CODES = new Set([
   "AccessDenied",
   "NoSuchBucket",
   "NoSuchKey",
@@ -18,6 +18,15 @@ const SAFE_BACKUP_ERROR_NAMES = new Set([
   "AbortError",
   "InternalError",
   "ServiceUnavailable",
+  "InvalidArgument",
+  "InvalidRequest",
+  "InvalidBucketName",
+  "PermanentRedirect",
+  "AuthorizationHeaderMalformed",
+  "RequestTimeout",
+  "BadDigest",
+  "InvalidDigest",
+  "IncompleteBody",
 ]);
 
 export function safeBackupErrorCode(error) {
@@ -25,5 +34,10 @@ export function safeBackupErrorCode(error) {
   if (Number.isInteger(status) && status >= 400 && status <= 599) {
     return "HTTP_" + status;
   }
-  return SAFE_BACKUP_ERROR_NAMES.has(error?.name) ? error.name : "StorageError";
+  // AWS SDK v3 service exceptions commonly expose the provider code on Code/code
+  // while name is the generic S3ServiceException. Only return a fixed safe vocabulary.
+  for (const candidate of [error?.Code, error?.code, error?.name]) {
+    if (typeof candidate === "string" && SAFE_BACKUP_ERROR_CODES.has(candidate)) return candidate;
+  }
+  return "StorageError";
 }
