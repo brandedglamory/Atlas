@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { summarizeSourceChecks, verifyHealth } from "./staging-acceptance.mjs";
+import { summarizeSourceChecks, summarizeStagingEvidenceContext, verifyHealth } from "./staging-acceptance.mjs";
 import { assertStagingDatabaseUrl, EXPECTED_STAGING_DATABASE_HOST } from "./staging-db-url.mjs";
 
 const NOW = new Date("2026-12-21T03:30:00.000Z");

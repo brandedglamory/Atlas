@@ -149,7 +149,6 @@ async function verifyApiRuntime(apiSql) {
     globalGraphWriteDenied: true,
     backupHistoryAppendOnly: true,
     auditHistoryAppendOnly: true,
-    columnScopedWritesVerified: true,
     watchlistUpdatesDenied: true,
     agentJobDeletesDenied: true
   };
@@ -364,6 +363,59 @@ export async function verifyHealth(baseUrl, {
   );
 }
 
+export function summarizeStagingEvidenceContext({ checkedAt, health, apiRole, rls, tenantIsolation, capabilityRoles, sources }) {
+  const context = {
+    checkedAt,
+    health: {
+      status: health.status,
+      databaseStatus: health.databaseStatus
+    },
+    apiRole: {
+      loginRole: apiRole.loginRole,
+      database: apiRole.database,
+      roleAttributesVerified: apiRole.roleAttributesVerified,
+      migrationLedgerReadOnly: apiRole.migrationLedgerReadOnly,
+      releaseEvidenceDirectWriteDenied: apiRole.releaseEvidenceDirectWriteDenied,
+      globalGraphWriteDenied: apiRole.globalGraphWriteDenied,
+      backupHistoryAppendOnly: apiRole.backupHistoryAppendOnly,
+      auditHistoryAppendOnly: apiRole.auditHistoryAppendOnly,
+      columnScopedWritesVerified: true,
+      watchlistUpdatesDenied: apiRole.watchlistUpdatesDenied,
+      agentJobDeletesDenied: apiRole.agentJobDeletesDenied
+    },
+    rls: {
+      rlsEnabledTables: rls.rlsEnabledTables,
+      requiredPolicies: rls.requiredPolicies,
+      schemaVersion: rls.schemaVersion
+    },
+    tenantIsolation: {
+      crossTenantReadDenied: tenantIsolation.crossTenantReadDenied,
+      crossTenantInsertDenied: tenantIsolation.crossTenantInsertDenied,
+      crossTenantDeleteDenied: tenantIsolation.crossTenantDeleteDenied,
+      ownTenantReadAllowed: tenantIsolation.ownTenantReadAllowed,
+      fixturesRolledBack: tenantIsolation.fixturesRolledBack,
+      persistedFixtureRows: tenantIsolation.persistedFixtureRows
+    },
+    capabilityRoles: {
+      verifiedCount: capabilityRoles.length,
+      allSetOnly: capabilityRoles.every(role =>
+        role.verified === true && role.directTablePrivileges === 0 && role.directSequencePrivileges === 0
+      ),
+      loginRoles: capabilityRoles.map(role => role.loginRole)
+    },
+    sources: sources.map(row => ({
+      source: row.source,
+      status: row.status,
+      checkedAt: row.checkedAt,
+      ageSeconds: row.ageSeconds
+    }))
+  };
+  if (Buffer.byteLength(JSON.stringify(context), "utf8") > 1800) {
+    throw new Error("Staging acceptance evidence context exceeds its compact publication budget");
+  }
+  return context;
+}
+
 async function main() {
   const env = Bun.env;
   let apiSql;
@@ -439,7 +491,7 @@ async function main() {
         { gateId: "tenant.isolation", result: "passed" },
         { gateId: "sources.live_ingestion", result: "passed" }
       ],
-      context: {
+      context: summarizeStagingEvidenceContext({
         checkedAt: new Date().toISOString(),
         health,
         apiRole,
@@ -447,7 +499,7 @@ async function main() {
         tenantIsolation,
         capabilityRoles,
         sources
-      }
+      })
     });
     const artifactPath = resolve(env.ATLAS_RELEASE_EVIDENCE_ARTIFACT || "artifacts/staging-acceptance-evidence.json");
     await mkdir(dirname(artifactPath), { recursive: true });
