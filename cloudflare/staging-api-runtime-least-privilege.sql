@@ -50,7 +50,7 @@ GRANT INSERT (user_id, action, entity_type, entity_id, details) ON TABLE public.
 GRANT INSERT (object_key, bytes, status, detail) ON TABLE public.backup_runs TO atlas_api_runtime;
 -- Agent job writes use atlas_queue_runtime -> atlas_queue_writer, never the API login.
 REVOKE UPDATE, DELETE ON TABLE public.agent_jobs FROM atlas_api_runtime;
-GRANT INSERT (user_id, agent, prompt, priority, max_attempts, parent_job_id, idempotency_key, next_run_at) ON TABLE public.agent_jobs TO atlas_api_runtime;
+GRANT INSERT (user_id, agent, prompt, status, priority, max_attempts, parent_job_id, idempotency_key, next_run_at) ON TABLE public.agent_jobs TO atlas_api_runtime;
 GRANT INSERT (user_id, service_id, environment, registration, validation),
   UPDATE (status, validation, reviewer_user_id, reviewed_at, updated_at)
   ON TABLE public.integration_registrations TO atlas_api_runtime;
