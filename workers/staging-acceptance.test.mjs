@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { summarizeSourceChecks } from "./staging-acceptance.mjs";
+import { summarizeSourceChecks, verifyHealth } from "./staging-acceptance.mjs";
 import { assertStagingDatabaseUrl, EXPECTED_STAGING_DATABASE_HOST } from "./staging-db-url.mjs";
 
 const NOW = new Date("2026-12-21T03:30:00.000Z");
@@ -108,3 +108,60 @@ test("staging acceptance runs on relevant main pushes as well as its schedule", 
   assert.match(workflow, /workers\/staging-acceptance\.mjs/);
 });
 
+
+test("staging health probe retries transient Render cold-start responses", async () => {
+  let clock = 0;
+  let calls = 0;
+  const health = await verifyHealth("https://atlas-staging-app.onrender.com", {
+    timeoutMs: 5_000,
+    retryDelayMs: 100,
+    now: () => clock,
+    sleep: async milliseconds => { clock += milliseconds; },
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 503 };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "operational", database: { status: "connected" } })
+      };
+    }
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(health, { httpStatus: 200, status: "operational", databaseStatus: "connected" });
+});
+
+test("staging health probe fails immediately on permanent HTTP errors", async () => {
+  let calls = 0;
+  await assert.rejects(verifyHealth("https://atlas-staging-app.onrender.com", {
+    fetchImpl: async () => {
+      calls += 1;
+      return { ok: false, status: 404 };
+    },
+    timeoutMs: 5_000,
+    retryDelayMs: 0
+  }), /non-success status/);
+  assert.equal(calls, 1);
+});
+
+test("staging health probe enforces a bounded retry budget", async () => {
+  let clock = 0;
+  let calls = 0;
+  await assert.rejects(verifyHealth("https://atlas-staging-app.onrender.com", {
+    timeoutMs: 3_000,
+    retryDelayMs: 1_000,
+    now: () => clock,
+    sleep: async milliseconds => { clock += milliseconds; },
+    fetchImpl: async () => {
+      calls += 1;
+      throw new DOMException("request timed out", "TimeoutError");
+    }
+  }), /within 3 seconds/);
+  assert.equal(calls, 3);
+});
+
+test("staging health probe rejects non-approved origins", async () => {
+  await assert.rejects(verifyHealth("https://example.invalid", {
+    fetchImpl: async () => { throw new Error("must not fetch"); }
+  }), /approved Render staging origin/);
+});

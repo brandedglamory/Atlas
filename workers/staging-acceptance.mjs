@@ -266,18 +266,50 @@ async function verifyCapabilityRoles(env) {
   return verified;
 }
 
-async function verifyHealth(baseUrl) {
+export async function verifyHealth(baseUrl, {
+  fetchImpl = fetch,
+  timeoutMs = 60_000,
+  retryDelayMs = 2_000,
+  now = Date.now,
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+} = {}) {
   const url = new URL("/api/system/health", baseUrl);
   if (url.protocol !== "https:" || url.hostname !== "atlas-staging-app.onrender.com") {
     throw new Error("Staging acceptance health URL is not the approved Render staging origin");
   }
-  const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error("Staging health endpoint returned a non-success status");
-  const health = await response.json();
-  if (health?.status !== "operational" || health?.database?.status !== "connected") {
-    throw new Error("Staging application health or database connectivity is not operational");
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || !Number.isFinite(retryDelayMs) || retryDelayMs < 0) {
+    throw new Error("Staging health retry limits are invalid");
   }
-  return { httpStatus: response.status, status: health.status, databaseStatus: health.database.status };
+
+  const deadline = now() + timeoutMs;
+  let lastTransientError;
+  while (now() < deadline) {
+    const remaining = deadline - now();
+    try {
+      const response = await fetchImpl(url, { signal: AbortSignal.timeout(Math.min(10_000, remaining)) });
+      if ([502, 503, 504].includes(response.status)) {
+        lastTransientError = new Error("Staging health endpoint returned a transient gateway status");
+      } else {
+        if (!response.ok) throw new Error("Staging health endpoint returned a non-success status");
+        const health = await response.json();
+        if (health?.status !== "operational" || health?.database?.status !== "connected") {
+          throw new Error("Staging application health or database connectivity is not operational");
+        }
+        return { httpStatus: response.status, status: health.status, databaseStatus: health.database.status };
+      }
+    } catch (error) {
+      if (error?.name !== "TimeoutError" && error?.name !== "TypeError") throw error;
+      lastTransientError = error;
+    }
+
+    const delay = Math.min(retryDelayMs, Math.max(0, deadline - now()));
+    if (delay > 0) await sleep(delay);
+  }
+
+  throw new Error(
+    "Staging health endpoint did not become operational within " +
+    Math.ceil(timeoutMs / 1000) + " seconds (" + String(lastTransientError?.name || "timeout") + ")"
+  );
 }
 
 async function main() {
