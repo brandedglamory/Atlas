@@ -45,10 +45,12 @@ GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts)
 -- Tenant feature operations exposed by the API.
 GRANT INSERT (user_id, name, query, kind), DELETE ON TABLE public.watchlists TO atlas_api_runtime;
 GRANT INSERT (user_id, name, url), DELETE ON TABLE public.endpoint_monitors TO atlas_api_runtime;
-GRANT INSERT ON TABLE public.endpoint_monitor_checks, public.audit_events, public.backup_runs TO atlas_api_runtime;
+GRANT INSERT (monitor_id, status_code, ok, latency_ms, detail) ON TABLE public.endpoint_monitor_checks TO atlas_api_runtime;
+GRANT INSERT (user_id, action, entity_type, entity_id, details) ON TABLE public.audit_events TO atlas_api_runtime;
+GRANT INSERT (object_key, bytes, status, detail) ON TABLE public.backup_runs TO atlas_api_runtime;
 -- Agent job writes use atlas_queue_runtime -> atlas_queue_writer, never the API login.
 REVOKE UPDATE, DELETE ON TABLE public.agent_jobs FROM atlas_api_runtime;
-GRANT INSERT ON TABLE public.agent_jobs TO atlas_api_runtime;
+GRANT INSERT (user_id, agent, prompt, status, priority, max_attempts, parent_job_id, idempotency_key, next_run_at) ON TABLE public.agent_jobs TO atlas_api_runtime;
 GRANT INSERT (user_id, service_id, environment, registration, validation),
   UPDATE (status, validation, reviewer_user_id, reviewed_at, updated_at)
   ON TABLE public.integration_registrations TO atlas_api_runtime;

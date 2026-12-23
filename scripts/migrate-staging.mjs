@@ -39,9 +39,11 @@ try {
   await sql.unsafe("GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts), DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, name, query, kind), DELETE ON TABLE public.watchlists TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, name, url), DELETE ON TABLE public.endpoint_monitors TO atlas_api_runtime");
-  await sql.unsafe("GRANT INSERT ON TABLE public.endpoint_monitor_checks, public.audit_events, public.backup_runs TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT (monitor_id, status_code, ok, latency_ms, detail) ON TABLE public.endpoint_monitor_checks TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT (user_id, action, entity_type, entity_id, details) ON TABLE public.audit_events TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT (object_key, bytes, status, detail) ON TABLE public.backup_runs TO atlas_api_runtime");
   await sql.unsafe("REVOKE UPDATE, DELETE ON TABLE public.agent_jobs FROM atlas_api_runtime");
-  await sql.unsafe("GRANT INSERT ON TABLE public.agent_jobs TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT (user_id, agent, prompt, status, priority, max_attempts, parent_job_id, idempotency_key, next_run_at) ON TABLE public.agent_jobs TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, service_id, environment, registration, validation), UPDATE (status, validation, reviewer_user_id, reviewed_at, updated_at) ON TABLE public.integration_registrations TO atlas_api_runtime");
   await sql.unsafe("GRANT USAGE ON SEQUENCE public.audit_events_id_seq, public.backup_runs_id_seq, public.email_verification_tokens_id_seq, public.endpoint_monitor_checks_id_seq TO atlas_api_runtime");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime");
@@ -133,14 +135,20 @@ try {
     has_table_privilege('atlas_api_runtime','public.endpoint_monitors','INSERT') AS api_runtime_insert_endpoint_monitors_table,
     has_table_privilege('atlas_api_runtime','public.endpoint_monitors','UPDATE') AS api_runtime_update_endpoint_monitors,
     has_table_privilege('atlas_api_runtime','public.endpoint_monitors','DELETE') AS api_runtime_delete_endpoint_monitors,
-    has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','INSERT') AS api_runtime_insert_monitor_checks,
+    has_column_privilege('atlas_api_runtime','public.endpoint_monitor_checks','monitor_id','INSERT') AS api_runtime_insert_monitor_checks,
+    has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','INSERT') AS api_runtime_insert_monitor_checks_table,
     has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','UPDATE') AS api_runtime_update_monitor_checks,
     has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','DELETE') AS api_runtime_delete_monitor_checks,
-    has_table_privilege('atlas_api_runtime','public.agent_jobs','INSERT') AS api_runtime_insert_agent_jobs,
+    has_column_privilege('atlas_api_runtime','public.agent_jobs','user_id','INSERT') AND has_column_privilege('atlas_api_runtime','public.agent_jobs','status','INSERT') AS api_runtime_insert_agent_jobs,
+    has_table_privilege('atlas_api_runtime','public.agent_jobs','INSERT') AS api_runtime_insert_agent_jobs_table,
     has_table_privilege('atlas_api_runtime','public.agent_jobs','UPDATE') AS api_runtime_update_agent_jobs,
     has_table_privilege('atlas_api_runtime','public.agent_jobs','DELETE') AS api_runtime_delete_agent_jobs,
+    has_column_privilege('atlas_api_runtime','public.audit_events','user_id','INSERT') AS api_runtime_insert_audit,
+    has_table_privilege('atlas_api_runtime','public.audit_events','INSERT') AS api_runtime_insert_audit_table,
     has_table_privilege('atlas_api_runtime','public.audit_events','UPDATE') AS api_runtime_update_audit,
     has_table_privilege('atlas_api_runtime','public.audit_events','DELETE') AS api_runtime_delete_audit,
+    has_column_privilege('atlas_api_runtime','public.backup_runs','object_key','INSERT') AS api_runtime_insert_backups,
+    has_table_privilege('atlas_api_runtime','public.backup_runs','INSERT') AS api_runtime_insert_backups_table,
     has_table_privilege('atlas_api_runtime','public.backup_runs','UPDATE') AS api_runtime_update_backups,
     has_table_privilege('atlas_api_runtime','public.backup_runs','DELETE') AS api_runtime_delete_backups,
     has_column_privilege('atlas_api_runtime','public.integration_registrations','user_id','INSERT') AS api_runtime_insert_registrations,
@@ -230,7 +238,7 @@ try {
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
-    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs",
+    "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs", "api_runtime_insert_audit", "api_runtime_insert_backups",
     "api_runtime_insert_registrations", "api_runtime_update_registrations",
     "api_runtime_audit_sequence", "api_runtime_backup_sequence", "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
     "reader_read_audit", "ingest_insert_graph", "ingest_update_graph", "ingest_insert_source_checks", "ingest_insert_audit", "ingest_writer_sequence_usage",
@@ -246,6 +254,8 @@ try {
     "api_runtime_insert_rate_limits_table", "api_runtime_update_rate_limits_table", "api_runtime_read_sessions_table",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
+    "api_runtime_insert_monitor_checks_table", "api_runtime_insert_agent_jobs_table",
+    "api_runtime_insert_audit_table", "api_runtime_insert_backups_table",
     "api_runtime_update_agent_jobs", "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
     "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations",
     "api_runtime_insert_watchlists_table", "api_runtime_insert_endpoint_monitors_table",
