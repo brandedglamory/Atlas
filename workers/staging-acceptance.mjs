@@ -175,19 +175,18 @@ export async function runTenantIsolationProbe(apiSql) {
       const hiddenDelete = await tx.unsafe("DELETE FROM public.watchlists WHERE id=$1 RETURNING id", [ownerRows[0]?.id]);
       if (hiddenDelete.length !== 0) throw new Error("Cross-tenant watchlist delete was not denied");
 
-      await tx.unsafe("SAVEPOINT atlas_forbidden_tenant_insert");
       let insertDenied = false;
       try {
-        await tx.unsafe(
-          "INSERT INTO public.watchlists(user_id,name,query,kind) VALUES ($1,$2,$3,'news')",
-          [ownerId, "Forbidden cross-tenant fixture", "ATLAS-tenant-isolation-probe"]
-        );
+        await tx.savepoint(async forbidden => {
+          await forbidden.unsafe(
+            "INSERT INTO public.watchlists(user_id,name,query,kind) VALUES ($1,$2,$3,'news')",
+            [ownerId, "Forbidden cross-tenant fixture", "ATLAS-tenant-isolation-probe"]
+          );
+        });
       } catch (error) {
         if (error?.code === "42501") insertDenied = true;
         else throw error;
       }
-      await tx.unsafe("ROLLBACK TO SAVEPOINT atlas_forbidden_tenant_insert");
-      await tx.unsafe("RELEASE SAVEPOINT atlas_forbidden_tenant_insert");
       if (!insertDenied) throw new Error("Cross-tenant watchlist insert was not denied");
 
       const own = await tx.unsafe("SELECT id FROM public.watchlists WHERE id=$1", [viewerRows[0]?.id]);
