@@ -13,8 +13,9 @@ GRANT USAGE ON SCHEMA public TO atlas_api_runtime;
 
 -- Every table the API reads. Tenant-owned rows remain constrained by RLS
 -- and transaction-local atlas.user_id / atlas.user_role context.
+GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified)
+  ON TABLE public.users TO atlas_api_runtime;
 GRANT SELECT ON TABLE
-  public.users,
   public.sessions,
   public.email_verification_tokens,
   public.auth_rate_limits,
@@ -34,7 +35,9 @@ GRANT SELECT ON TABLE
   public.release_gate_evidence TO atlas_api_runtime;
 
 -- Authentication and account lifecycle operations.
-GRANT INSERT, UPDATE, DELETE ON TABLE public.users TO atlas_api_runtime;
+GRANT INSERT (email, display_name, password_hash, role, email_verified),
+  UPDATE (password_hash, email_verified, role, disabled),
+  DELETE ON TABLE public.users TO atlas_api_runtime;
 GRANT INSERT, DELETE ON TABLE public.sessions, public.email_verification_tokens TO atlas_api_runtime;
 GRANT INSERT, UPDATE, DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime;
 
