@@ -148,7 +148,8 @@ export async function runTenantIsolationProbe(apiSql) {
           viewerId, `atlas-rls-${viewerId}@example.invalid`, "Temporary RLS viewer fixture", "non-authenticating-release-fixture"
         ]
       );
-      await tx.unsafe("SELECT set_config('atlas.user_id',$1,true) AS tenant_user_id,set_config('atlas.user_role',$2,true) AS tenant_user_role", [ownerId, "analyst"]);
+      await tx.unsafe("SET LOCAL atlas.user_id = '" + ownerId + "'");
+      await tx.unsafe("SET LOCAL atlas.user_role = 'analyst'");
       const [ownerContext] = await tx.unsafe("SELECT current_setting('atlas.user_id',true) AS user_id,current_setting('atlas.user_role',true) AS user_role");
       if (ownerContext?.user_id !== ownerId || ownerContext?.user_role !== "analyst") {
         throw new Error("Tenant isolation probe could not establish the owner RLS context");
@@ -157,7 +158,8 @@ export async function runTenantIsolationProbe(apiSql) {
         "INSERT INTO public.watchlists(user_id,name,query,kind) VALUES ($1,$2,$3,'news') RETURNING id",
         [ownerId, "Temporary owner-only release fixture", "ATLAS-tenant-isolation-probe"]
       );
-      await tx.unsafe("SELECT set_config('atlas.user_id',$1,true) AS tenant_user_id,set_config('atlas.user_role',$2,true) AS tenant_user_role", [viewerId, "analyst"]);
+      await tx.unsafe("SET LOCAL atlas.user_id = '" + viewerId + "'");
+      await tx.unsafe("SET LOCAL atlas.user_role = 'analyst'");
       const [viewerContext] = await tx.unsafe("SELECT current_setting('atlas.user_id',true) AS user_id,current_setting('atlas.user_role',true) AS user_role");
       if (viewerContext?.user_id !== viewerId || viewerContext?.user_role !== "analyst") {
         throw new Error("Tenant isolation probe could not establish the viewer RLS context");
