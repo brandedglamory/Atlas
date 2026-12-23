@@ -9,6 +9,9 @@ const data = JSON.parse(await readFile(new URL("data/performance-data.json", roo
 const gcd = await readFile(new URL("../vendor/upstream/quarantine/gcd-pvsnp/docs/README.md", import.meta.url), "utf8");
 const portfolio = await readFile(new URL("../vendor/upstream/projects/portfolio/README.md", import.meta.url), "utf8");
 const jacobsBay = await readFile(new URL("../vendor/upstream/quarantine/jacobsbay-site/README.md", import.meta.url), "utf8");
+const android = await readFile(new URL("../vendor/upstream/quarantine/chatgpt-android-os/README.md", import.meta.url), "utf8");
+const discussionBot = await readFile(new URL("../vendor/upstream/quarantine/discussion-bot/README.md", import.meta.url), "utf8");
+const analyzer = await readFile(new URL("../vendor/upstream/quarantine/self-improving-code-analyzer/README.md", import.meta.url), "utf8");
 
 test("SAT portal clearly labels all bundled figures as unverified demonstration data", () => {
   assert.match(page, /UNVERIFIED SAMPLE DATA/);
@@ -28,4 +31,10 @@ test("SAT portal clearly labels all bundled figures as unverified demonstration 
   assert.match(portfolio, /Publication status: blocked/);
   assert.match(jacobsBay, /Not Authorized for Hosting/);
   assert.match(jacobsBay, /written authorization/);
+  assert.match(android, /Do not place an OpenAI or other provider API key/);
+  assert.doesNotMatch(android, /Add your OpenAI API key in the `ChatGPTApi` file/);
+  assert.match(discussionBot, /Tutorial Template Only/);
+  assert.match(discussionBot, /tenant identity/);
+  assert.match(analyzer, /version and source mismatch unresolved/i);
+  assert.match(analyzer, /Do not install the similarly named TestPyPI package/);
 });
