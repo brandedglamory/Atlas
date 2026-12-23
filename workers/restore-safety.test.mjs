@@ -12,6 +12,8 @@ const safeTarget = {
 
 test("restore target requires staging, explicit confirmation, exact host and restore database name", () => {
   assert.equal(validateRestoreTarget(safeTarget).databaseName, "atlas_disposable_restore");
+  assert.equal(validateRestoreTarget({ ...safeTarget, allowedHost: "ep-test-pooler.neon.tech" }).databaseName, "atlas_disposable_restore");
+  assert.equal(validateRestoreTarget({ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("ep-test.neon.tech", "ep-other.neon.tech"), allowedHost: "ep-other-pooler.neon.tech" }).databaseName, "atlas_disposable_restore");
   assert.throws(() => validateRestoreTarget({ ...safeTarget, environment: "production" }), /only when ATLAS_ENV=staging/);
   assert.throws(() => validateRestoreTarget({ ...safeTarget, confirmation: "" }), /confirmation/);
   assert.throws(() => validateRestoreTarget({ ...safeTarget, allowedHost: "production.neon.tech" }), /allowlist/);

@@ -22,6 +22,8 @@ test("missing backup credentials must be represented as a failure, not a harmles
 test("backup error records use only a fixed safe code vocabulary", async () => {
   const { safeBackupErrorCode } = await import("./backup-outcome.mjs");
   assert.equal(safeBackupErrorCode({ name: "AccessDenied", message: "secret authorization header" }), "AccessDenied");
+  assert.equal(safeBackupErrorCode({ name: "S3ServiceException", Code: "InvalidArgument", message: "private provider detail" }), "InvalidArgument");
+  assert.equal(safeBackupErrorCode({ name: "Error", code: "SignatureDoesNotMatch", message: "private provider detail" }), "SignatureDoesNotMatch");
   assert.equal(safeBackupErrorCode({ name: "Error", Code: "secret-signed-url" }), "StorageError");
   assert.equal(safeBackupErrorCode({ name: "UntrustedSecretToken" }), "StorageError");
   assert.equal(safeBackupErrorCode({ name: "Error", $metadata: { httpStatusCode: 503 } }), "HTTP_503");
