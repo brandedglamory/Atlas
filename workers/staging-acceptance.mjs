@@ -149,7 +149,6 @@ async function verifyApiRuntime(apiSql) {
     globalGraphWriteDenied: true,
     backupHistoryAppendOnly: true,
     auditHistoryAppendOnly: true,
-    columnScopedWritesVerified: true,
     watchlistUpdatesDenied: true,
     agentJobDeletesDenied: true
   };
