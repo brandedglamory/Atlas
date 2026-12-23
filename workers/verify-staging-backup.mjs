@@ -123,9 +123,13 @@ async function main() {
     }
     const required = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "ATLAS_BACKUP_ENCRYPTION_KEY", "ATLAS_API_DATABASE_URL", "ATLAS_RELEASE_EVIDENCE_DATABASE_URL", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL", "GITHUB_WORKFLOW"];
     if (required.some(key => !env[key])) throw new Error("Backup verification configuration is incomplete");
+    phase = "database_api_configuration";
     assertStagingDatabaseUrl(env.ATLAS_API_DATABASE_URL, "ATLAS_API_DATABASE_URL");
+    phase = "database_evidence_configuration";
     assertStagingDatabaseUrl(env.ATLAS_RELEASE_EVIDENCE_DATABASE_URL, "ATLAS_RELEASE_EVIDENCE_DATABASE_URL");
+    phase = "encryption_key_configuration";
     const encryptionKey = decodeBackupEncryptionKey(env.ATLAS_BACKUP_ENCRYPTION_KEY);
+    phase = "storage_endpoint_configuration";
     const endpoint = new URL(env.S3_ENDPOINT);
     if (endpoint.protocol !== "https:" || endpoint.hostname !== "s3." + env.S3_REGION + ".backblazeb2.com") {
       throw new Error("Staging backup storage endpoint does not match the configured Backblaze B2 region");
