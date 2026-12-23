@@ -8,9 +8,9 @@ const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
 
 const requiredGrantStatements = [
   /GRANT INSERT \(email, display_name, password_hash, role, email_verified\),\s*UPDATE \(password_hash, email_verified, role, disabled\),\s*DELETE ON TABLE public\.users TO atlas_api_runtime/,
-  /GRANT INSERT \\(user_id, token_hash, expires_at\\), DELETE ON TABLE public\\.sessions TO atlas_api_runtime/,
-  /GRANT INSERT \\(user_id, token_hash, expires_at\\), DELETE ON TABLE public\\.email_verification_tokens TO atlas_api_runtime/,
-  /GRANT INSERT \\(rate_key, window_start, attempts\\), UPDATE \\(window_start, attempts\\), DELETE ON TABLE public\\.auth_rate_limits TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.sessions TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.email_verification_tokens TO atlas_api_runtime/,
+  /GRANT INSERT \(rate_key, window_start, attempts\), UPDATE \(window_start, attempts\), DELETE ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
   /GRANT INSERT, DELETE ON TABLE public\.watchlists, public\.endpoint_monitors TO atlas_api_runtime/,
   /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.audit_events, public\.backup_runs TO atlas_api_runtime/,
   /GRANT INSERT ON TABLE public\.agent_jobs TO atlas_api_runtime/,
@@ -64,7 +64,7 @@ test("standalone staging ACL SQL matches the same least-privilege allowlist", ()
   assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
   assert.ok(acl.includes("GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified)") && acl.includes("ON TABLE public.users TO atlas_api_runtime"));
-  assert.ok(acl.includes("GRANT SELECT ON TABLE") && acl.includes("public.sessions,") && acl.includes("public.release_gate_evidence TO atlas_api_runtime"));
+  assert.ok(acl.includes("GRANT SELECT ON TABLE") && acl.includes("public.watchlists,") && acl.includes("public.release_gate_evidence TO atlas_api_runtime"));
   for (const pattern of requiredGrantStatements) assert.match(acl, pattern);
   assert.match(acl, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(acl, /GRANT USAGE ON SEQUENCE[\s\S]*public\.endpoint_monitor_checks_id_seq/);
