@@ -11,6 +11,8 @@ on:
       - "workers/backup-encryption.mjs"
       - "workers/s3-object-verification.mjs"
       - "workers/restore-safety.mjs"
+      - "workers/staging-db-url.mjs"
+      - "workers/staging-db-url.test.mjs"
       - "scripts/publish-release-gate-evidence.mjs"
       - "src/migrations.mjs"
   schedule:
