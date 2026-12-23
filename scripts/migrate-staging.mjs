@@ -31,7 +31,7 @@ try {
   await sql.unsafe("GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified) ON TABLE public.users TO atlas_api_runtime");
   await sql.unsafe("GRANT SELECT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime");
   await sql.unsafe("GRANT SELECT (rate_key, window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime");
-  await sql.unsafe("GRANT SELECT ON TABLE public.sessions, public.watchlists, public.watchlist_alerts, public.endpoint_monitors, public.endpoint_monitor_checks, public.agent_jobs, public.audit_events, public.backup_runs, public.integration_registrations, public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.schema_migrations, public.release_gate_definitions, public.release_gate_evidence TO atlas_api_runtime");
+  await sql.unsafe("GRANT SELECT ON TABLE public.watchlists, public.watchlist_alerts, public.endpoint_monitors, public.endpoint_monitor_checks, public.agent_jobs, public.audit_events, public.backup_runs, public.integration_registrations, public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.schema_migrations, public.release_gate_definitions, public.release_gate_evidence TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (email, display_name, password_hash, role, email_verified), UPDATE (password_hash, email_verified, role, disabled), DELETE ON TABLE public.users TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.sessions TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.email_verification_tokens TO atlas_api_runtime");
