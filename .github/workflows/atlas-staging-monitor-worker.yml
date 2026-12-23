@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   monitor-worker:
-    if: ${{ vars.ATLAS_STAGING_MONITOR_WORKER_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.confirm_staging_monitor_worker == true) }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_monitor_worker == true) || (github.event_name == 'schedule' && vars.ATLAS_STAGING_MONITOR_WORKER_ENABLED == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: test
