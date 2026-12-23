@@ -8,8 +8,9 @@ const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
 
 const requiredGrantStatements = [
   /GRANT INSERT \(email, display_name, password_hash, role, email_verified\),\s*UPDATE \(password_hash, email_verified, role, disabled\),\s*DELETE ON TABLE public\.users TO atlas_api_runtime/,
-  /GRANT INSERT, DELETE ON TABLE public\.sessions, public\.email_verification_tokens TO atlas_api_runtime/,
-  /GRANT INSERT, UPDATE, DELETE ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
+  /GRANT INSERT \\(user_id, token_hash, expires_at\\), DELETE ON TABLE public\\.sessions TO atlas_api_runtime/,
+  /GRANT INSERT \\(user_id, token_hash, expires_at\\), DELETE ON TABLE public\\.email_verification_tokens TO atlas_api_runtime/,
+  /GRANT INSERT \\(rate_key, window_start, attempts\\), UPDATE \\(window_start, attempts\\), DELETE ON TABLE public\\.auth_rate_limits TO atlas_api_runtime/,
   /GRANT INSERT, DELETE ON TABLE public\.watchlists, public\.endpoint_monitors TO atlas_api_runtime/,
   /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.audit_events, public\.backup_runs TO atlas_api_runtime/,
   /GRANT INSERT ON TABLE public\.agent_jobs TO atlas_api_runtime/,
