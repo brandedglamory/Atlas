@@ -60,7 +60,7 @@ export function validateRestoreTarget({ environment, confirmation, databaseUrl, 
   const expectedHost = String(allowedHost).trim().toLowerCase();
   // Neon direct and pooled connection hosts are aliases for the same compute endpoint.
   // Normalize only the documented "-pooler" suffix; the endpoint identity must still match exactly.
-  const canonicalHost = host => host.replace(/-pooler(?=\\.)/, "");
+  const canonicalHost = host => host.replace(/-pooler(?=\.)/, "");
   if (!actualHost || canonicalHost(actualHost) !== canonicalHost(expectedHost)) {
     throw restoreValidationError("RESTORE_HOST_ALLOWLIST_MISMATCH", "Restore database host does not match the explicit allowlist");
   }
