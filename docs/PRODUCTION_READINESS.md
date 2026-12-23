@@ -1,22 +1,25 @@
-# Current verified checkpoint — 2026-12-23 23:16 UTC
+# Current verified checkpoint — 2026-12-23 23:21 UTC
 
 > This checkpoint supersedes earlier dated status sections below. Those sections are retained as an audit trail; use this section for the current release decision.
 
 ## Release decision: NOT PRODUCTION-READY
 
-Current main commit: `6e4a68c31ec2540ac552c94ddd7337130f1c2bbf`.
+Verified main commit: `1c6888eeb1d9a66f7c64a65ba3023cf783fd6888`.
 
-- Render `atlas-staging-app` is live on this exact main commit; the deployment health workflow passed.
-- Main validation and the current-main staging acceptance workflow both passed. The current commit has **11 of 17 required release gates** published as passed.
-- Staging acceptance verified API runtime identity, column-scoped privileges, 9 RLS-enabled tables, required tenant-isolation probes, and all five isolated capability-role handshakes. Evidence publication succeeded after the context was reduced below the publisher's 2,048-byte limit.
-- Current live-source evidence passed with USGS and GDACS healthy; NASA EONET is explicitly marked degraded/unavailable because the upstream returned HTTP 429. The verifier accepts this documented degraded-provider state and preserves it in evidence.
-- Current main deployment and ACL work are isolated to Neon `ATLAS-staging-isolated` / database `atlas_staging`. No production database, service, credentials or traffic were changed.
+- Render `atlas-staging-app` is live on this exact commit (deployment `dep-dcm5eigm7kps73cms1b0`); its deployment health workflow passed.
+- Main validation, staging acceptance, backup freshness and live-source evidence workflows all passed for this exact commit.
+- **12 of 17 required release gates** are currently published as passed for this commit.
+- Staging acceptance verified API runtime identity, column-scoped privileges, 9 RLS-enabled tables, the required tenant-isolation probes, and all five isolated capability-role handshakes.
+- Backup freshness verified the recent encrypted B2 object, ledger row and authenticated read-back.
+- Live-source evidence passed with USGS and GDACS healthy; NASA EONET is explicitly recorded as degraded/unavailable because the upstream returned HTTP 429. The verifier accepts this documented degraded-provider state and preserves it in evidence.
+- All database ACL changes are isolated to Neon `ATLAS-staging-isolated` / database `atlas_staging`. No production database, service, credentials or traffic were changed.
 
 ### Current commit-bound gate status
 
 | Gate | Status |
 |---|---|
 | `artifact.provenance` | Passed |
+| `backup.freshness` | Passed — encrypted B2 read-back verified |
 | `build.reproducible` | Passed |
 | `migration.compatibility` | Passed |
 | `security.monitor_ssrf` | Passed |
@@ -27,7 +30,6 @@ Current main commit: `6e4a68c31ec2540ac552c94ddd7337130f1c2bbf`.
 | `tenant.isolation` | Passed |
 | `tests.integration` | Passed |
 | `tests.unit` | Passed |
-| `backup.freshness` | Missing current-commit evidence |
 | `restore.drill` | Not run |
 | `release.email_delivery` | Not verified |
 | `legal.contact_details` | External evidence required |
@@ -45,14 +47,13 @@ Current main commit: `6e4a68c31ec2540ac552c94ddd7337130f1c2bbf`.
 
 ### Required remaining work
 
-1. Publish current-commit encrypted backup freshness/read-back evidence.
-2. Execute the approved restore drill against the disposable staging database and publish independent restore evidence.
-3. Complete the controlled staging monitor-worker one-off run and retain end-to-end evidence.
-4. Verify transactional email delivery and one-time token consumption.
-5. Supply/approve legal contact details, operator identity and POPIA review evidence.
-6. Finish the separately reviewed authentication/account DELETE capability design.
+1. Execute the approved restore drill against the disposable staging database and publish independent restore evidence.
+2. Complete the controlled staging monitor-worker one-off run and retain end-to-end evidence.
+3. Verify transactional email delivery and one-time token consumption.
+4. Supply/approve legal contact details, operator identity and POPIA review evidence.
+5. Finish the separately reviewed authentication/account DELETE capability design.
 
-The workflows include this document in the staging-acceptance, backup-freshness and live-source evidence path filters so future readiness checkpoint updates can refresh commit-bound evidence.
+This documentation-only update creates a new commit. The path-triggered main validation, staging acceptance, backup freshness and live-source workflows must publish fresh evidence for that resulting commit; evidence from `1c6888e` must not be reused for a different SHA.
 
 ---
 
