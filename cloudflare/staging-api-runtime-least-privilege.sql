@@ -15,9 +15,10 @@ GRANT USAGE ON SCHEMA public TO atlas_api_runtime;
 -- and transaction-local atlas.user_id / atlas.user_role context.
 GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified)
   ON TABLE public.users TO atlas_api_runtime;
+GRANT SELECT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime;
+GRANT SELECT (rate_key, window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime;
 GRANT SELECT ON TABLE
   public.sessions,
-  public.email_verification_tokens,
   public.auth_rate_limits,
   public.watchlists,
   public.watchlist_alerts,
@@ -38,8 +39,9 @@ GRANT SELECT ON TABLE
 GRANT INSERT (email, display_name, password_hash, role, email_verified),
   UPDATE (password_hash, email_verified, role, disabled),
   DELETE ON TABLE public.users TO atlas_api_runtime;
-GRANT INSERT, DELETE ON TABLE public.sessions, public.email_verification_tokens TO atlas_api_runtime;
-GRANT INSERT, UPDATE, DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime;
+GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.sessions TO atlas_api_runtime;
+GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.email_verification_tokens TO atlas_api_runtime;
+GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts), DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime;
 
 -- Tenant feature operations exposed by the API.
 GRANT INSERT, DELETE ON TABLE public.watchlists, public.endpoint_monitors TO atlas_api_runtime;
