@@ -43,12 +43,15 @@ GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.email_ver
 GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts), DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime;
 
 -- Tenant feature operations exposed by the API.
-GRANT INSERT, DELETE ON TABLE public.watchlists, public.endpoint_monitors TO atlas_api_runtime;
+GRANT INSERT (user_id, name, query, kind), DELETE ON TABLE public.watchlists TO atlas_api_runtime;
+GRANT INSERT (user_id, name, url), DELETE ON TABLE public.endpoint_monitors TO atlas_api_runtime;
 GRANT INSERT ON TABLE public.endpoint_monitor_checks, public.audit_events, public.backup_runs TO atlas_api_runtime;
 -- Agent job writes use atlas_queue_runtime -> atlas_queue_writer, never the API login.
 REVOKE UPDATE, DELETE ON TABLE public.agent_jobs FROM atlas_api_runtime;
 GRANT INSERT ON TABLE public.agent_jobs TO atlas_api_runtime;
-GRANT INSERT, UPDATE ON TABLE public.integration_registrations TO atlas_api_runtime;
+GRANT INSERT (user_id, service_id, environment, registration, validation),
+  UPDATE (status, validation, reviewer_user_id, reviewed_at, updated_at)
+  ON TABLE public.integration_registrations TO atlas_api_runtime;
 
 
 -- Only the four serial sequences used by API INSERT paths.
