@@ -32,7 +32,13 @@ export const RESTORE_TABLES = [
   "release_gate_evidence",
 ];
 
-function restoreValidationError(code, message) {\n  const error = new Error(message);\n  error.code = code;\n  return error;\n}\n\nexport function validateRestoreTarget({ environment, confirmation, databaseUrl, allowedHost }) {
+function restoreValidationError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+export function validateRestoreTarget({ environment, confirmation, databaseUrl, allowedHost }) {
   if (environment !== "staging") throw restoreValidationError("RESTORE_ENVIRONMENT_INVALID", "Restore is permitted only when ATLAS_ENV=staging");
   if (confirmation !== RESTORE_CONFIRMATION) throw restoreValidationError("RESTORE_CONFIRMATION_INVALID", "Explicit disposable-staging restore confirmation is required");
   if (!databaseUrl || !allowedHost) throw restoreValidationError("RESTORE_TARGET_CONFIGURATION_MISSING", "A dedicated restore database URL and exact allowed host are required");
@@ -94,7 +100,8 @@ function stableValue(value) {
 export function digestRestoreTableRows(rows) {
   if (!Array.isArray(rows)) throw new Error("Restore checksum input must be a row array");
   const canonicalRows = rows.map(row => JSON.stringify(stableValue(row))).sort();
-  return createHash("sha256").update(canonicalRows.join("\\n")).digest("hex");
+  return createHash("sha256").update(canonicalRows.join("\
+")).digest("hex");
 }
 
 export function digestRestoreChecksums(checksums) {
