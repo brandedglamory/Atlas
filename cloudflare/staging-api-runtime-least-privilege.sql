@@ -16,6 +16,7 @@ GRANT USAGE ON SCHEMA public TO atlas_api_runtime;
 GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified)
   ON TABLE public.users TO atlas_api_runtime;
 GRANT SELECT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime;
+GRANT SELECT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime;
 GRANT SELECT (rate_key, window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime;
 GRANT SELECT ON TABLE
   public.watchlists,
