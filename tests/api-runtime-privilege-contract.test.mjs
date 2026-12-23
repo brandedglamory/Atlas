@@ -19,7 +19,7 @@ const requiredGrantStatements = [
 test("staging migration rebuilds API grants from an explicit table allowlist", () => {
   assert.match(migration, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(migration, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
-  assert.match(migration, /GRANT SELECT ON TABLE\s+public\.users,[\s\S]*public\.schema_migrations,[\s\S]*public\.release_gate_definitions,[\s\S]*public\.release_gate_evidence\s+TO atlas_api_runtime/);
+  assert.match(migration, /GRANT SELECT \\(id, email, display_name, password_hash, role, disabled, created_at, email_verified\\) ON TABLE public\\.users TO atlas_api_runtime/);\n  assert.match(migration, /GRANT SELECT ON TABLE public\\.sessions,[\\s\\S]*public\\.schema_migrations,[\\s\\S]*public\\.release_gate_definitions,[\\s\\S]*public\\.release_gate_evidence\\s+TO atlas_api_runtime/);
   for (const pattern of requiredGrantStatements) assert.match(migration, pattern);
   assert.match(migration, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime/);
@@ -60,7 +60,7 @@ test("logical backup reader receives read-only access to the release ledger", ()
 test("standalone staging ACL SQL matches the same least-privilege allowlist", () => {
   assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(acl, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
-  assert.match(acl, /GRANT SELECT ON TABLE\s+public\.users,[\s\S]*public\.release_gate_definitions,[\s\S]*public\.release_gate_evidence\s+TO atlas_api_runtime/);
+  assert.match(acl, /GRANT SELECT \\(id, email, display_name, password_hash, role, disabled, created_at, email_verified\\)\\s+ON TABLE public\\.users TO atlas_api_runtime/);\n  assert.match(acl, /GRANT SELECT ON TABLE\\s+public\\.sessions,[\\s\\S]*public\\.release_gate_definitions,[\\s\\S]*public\\.release_gate_evidence\\s+TO atlas_api_runtime/);
   for (const pattern of requiredGrantStatements) assert.match(acl, pattern);
   assert.match(acl, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(acl, /GRANT USAGE ON SEQUENCE[\s\S]*public\.endpoint_monitor_checks_id_seq/);
