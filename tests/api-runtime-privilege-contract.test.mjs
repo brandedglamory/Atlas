@@ -16,7 +16,7 @@ const requiredGrantStatements = [
   /GRANT INSERT \(monitor_id, status_code, ok, latency_ms, detail\) ON TABLE public\.endpoint_monitor_checks TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, action, entity_type, entity_id, details\) ON TABLE public\.audit_events TO atlas_api_runtime/,
   /GRANT INSERT \(object_key, bytes, status, detail\) ON TABLE public\.backup_runs TO atlas_api_runtime/,
-  /GRANT INSERT \(user_id, agent, prompt, priority, max_attempts, parent_job_id, idempotency_key, next_run_at\) ON TABLE public\.agent_jobs TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, agent, prompt, status, priority, max_attempts, parent_job_id, idempotency_key, next_run_at\) ON TABLE public\.agent_jobs TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, service_id, environment, registration, validation\),\s*UPDATE \(status, validation, reviewer_user_id, reviewed_at, updated_at\)\s*ON TABLE public\.integration_registrations TO atlas_api_runtime/,
 ];
 
