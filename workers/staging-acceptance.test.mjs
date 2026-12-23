@@ -84,6 +84,21 @@ test("staging acceptance verifies append-only backup and audit history ACLs", ()
   }
 });
 
+
+test("staging acceptance verifies column-scoped API writes instead of table-wide grants", () => {
+  const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
+  assert.match(source, /has_column_privilege\(r\.rolname,'public\.users','password_hash','SELECT'\)/);
+  assert.match(source, /has_column_privilege\(r\.rolname,'public\.users','email','INSERT'\)/);
+  assert.match(source, /can_insert_users_table !== false/);
+  assert.match(source, /can_insert_watchlists_table !== false/);
+  assert.match(source, /can_insert_backup_runs_table !== false/);
+  assert.match(source, /can_insert_audit_events_table !== false/);
+  assert.match(source, /can_insert_agent_jobs_table !== false/);
+  assert.match(source, /can_insert_monitor_checks_table !== false/);
+  assert.match(source, /INSERT INTO public\.users\(email,display_name,password_hash,role,email_verified\)/);
+  assert.doesNotMatch(source, /INSERT INTO public\.users\(id,email,/);
+});
+
 test("database URLs are pinned to the exact ATLAS staging Neon endpoint", () => {
   const valid = `postgresql://atlas_api_runtime:placeholder@${EXPECTED_STAGING_DATABASE_HOST}/atlas_staging?sslmode=require`;
   assert.equal(assertStagingDatabaseUrl(valid, "ATLAS_API_DATABASE_URL").databaseHostVerified, true);
