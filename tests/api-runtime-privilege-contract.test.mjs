@@ -29,7 +29,7 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
 test("migration verifies the required and denied API table privileges", () => {
   for (const key of [
     "api_runtime_no_role_memberships", "api_runtime_read_release_definitions", "api_runtime_read_release_evidence",
-    "api_runtime_insert_users", "api_runtime_update_users", "api_runtime_delete_users",
+    "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions",
     "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
@@ -41,7 +41,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_verification_sequence", "api_runtime_monitor_sequence",
   ]) assert.match(migration, new RegExp(key));
   for (const key of [
-    "api_runtime_insert_release_evidence", "api_runtime_update_release_evidence", "api_runtime_delete_release_evidence",
+    "api_runtime_read_users", "api_runtime_insert_users", "api_runtime_update_users",\n    "api_runtime_insert_release_evidence", "api_runtime_update_release_evidence", "api_runtime_delete_release_evidence",
     "api_runtime_update_sessions", "api_runtime_update_verification_tokens",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
