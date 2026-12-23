@@ -1,4 +1,62 @@
-# ATLAS production-readiness gates
+# Current verified checkpoint — 2026-12-23 23:16 UTC
+
+> This checkpoint supersedes earlier dated status sections below. Those sections are retained as an audit trail; use this section for the current release decision.
+
+## Release decision: NOT PRODUCTION-READY
+
+Current main commit: `6e4a68c31ec2540ac552c94ddd7337130f1c2bbf`.
+
+- Render `atlas-staging-app` is live on this exact main commit; the deployment health workflow passed.
+- Main validation and the current-main staging acceptance workflow both passed. The current commit has **11 of 17 required release gates** published as passed.
+- Staging acceptance verified API runtime identity, column-scoped privileges, 9 RLS-enabled tables, required tenant-isolation probes, and all five isolated capability-role handshakes. Evidence publication succeeded after the context was reduced below the publisher's 2,048-byte limit.
+- Current live-source evidence passed with USGS and GDACS healthy; NASA EONET is explicitly marked degraded/unavailable because the upstream returned HTTP 429. The verifier accepts this documented degraded-provider state and preserves it in evidence.
+- Current main deployment and ACL work are isolated to Neon `ATLAS-staging-isolated` / database `atlas_staging`. No production database, service, credentials or traffic were changed.
+
+### Current commit-bound gate status
+
+| Gate | Status |
+|---|---|
+| `artifact.provenance` | Passed |
+| `build.reproducible` | Passed |
+| `migration.compatibility` | Passed |
+| `security.monitor_ssrf` | Passed |
+| `security.request_limits` | Passed |
+| `security.static` | Passed |
+| `sources.live_ingestion` | Passed — NASA EONET degraded by upstream HTTP 429 |
+| `staging.acceptance` | Passed |
+| `tenant.isolation` | Passed |
+| `tests.integration` | Passed |
+| `tests.unit` | Passed |
+| `backup.freshness` | Missing current-commit evidence |
+| `restore.drill` | Not run |
+| `release.email_delivery` | Not verified |
+| `legal.contact_details` | External evidence required |
+| `legal.operator` | External evidence required |
+| `legal.popia` | External review/evidence required |
+
+### Security and staging state
+
+- `atlas_worker` has zero direct table grants and zero direct sequence grants. Its only runtime membership is SET-only, non-inheriting access to `atlas_api_reader`, with no admin option.
+- `atlas_api_runtime` has no table-wide INSERT or UPDATE grants. Required operations are column-scoped and verified by staging acceptance.
+- Remaining table-level DELETE grants on `atlas_api_runtime` are limited to `auth_rate_limits`, `email_verification_tokens`, `endpoint_monitors`, `sessions`, `users` and `watchlists`. The tenant tables remain RLS-protected; authentication/account delete paths need a separate audited capability/function design. Issue #99 remains open.
+- The scheduled monitor worker remains disabled. PR #306 made a one-off run dispatchable only with `confirm_staging_monitor_worker=true`; no worker execution has yet been recorded. Issue #236 remains open.
+- The restore workflow is pinned to the verified direct non-pooler endpoint for disposable branch `br-steep-violet-b6p67jlq` and checks the restore URL hostname before data operations. Candidate encrypted object: `atlas/db/2026-12-23T07-40-23-400Z.json.gz.enc`. No restore has been run. Issue #232 remains open.
+- Mobile CI passed, but no physical-device acceptance or app-store release is claimed. SAT benchmark data remains explicitly unverified demonstration data; GCD-PvsNP is research-only; confidential portfolio and Jacobs Bay content remain quarantined pending rights/privacy approvals. Issue #47 remains open.
+
+### Required remaining work
+
+1. Publish current-commit encrypted backup freshness/read-back evidence.
+2. Execute the approved restore drill against the disposable staging database and publish independent restore evidence.
+3. Complete the controlled staging monitor-worker one-off run and retain end-to-end evidence.
+4. Verify transactional email delivery and one-time token consumption.
+5. Supply/approve legal contact details, operator identity and POPIA review evidence.
+6. Finish the separately reviewed authentication/account DELETE capability design.
+
+The workflows include this document in the staging-acceptance, backup-freshness and live-source evidence path filters so future readiness checkpoint updates can refresh commit-bound evidence.
+
+---
+
+# Historical production-readiness checkpoints
 
 ## Follow-up evidence refresh — 2026-12-21 14:26 UTC
 

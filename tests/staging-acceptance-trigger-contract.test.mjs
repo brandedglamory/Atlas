@@ -14,6 +14,7 @@ test("staging acceptance reruns when API privilege or integration contracts chan
     "workers/staging-acceptance.mjs",
     "workers/staging-acceptance.test.mjs",
     "workers/role-scoped-sql.mjs",
+    "docs/PRODUCTION_READINESS.md",
   ]) assert.ok(workflow.includes(path), `missing staging acceptance trigger path: ${path}`);
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /workflow_dispatch:/);

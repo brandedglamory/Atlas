@@ -15,6 +15,9 @@ on:
       - "workers/staging-db-url.test.mjs"
       - "scripts/publish-release-gate-evidence.mjs"
       - "src/migrations.mjs"
+      - "cloudflare/staging-api-runtime-least-privilege.sql"
+      - "scripts/migrate-staging.mjs"
+      - "docs/PRODUCTION_READINESS.md"
   schedule:
     - cron: "15 3 * * *"
   workflow_dispatch:
