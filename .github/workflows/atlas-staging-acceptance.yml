@@ -12,6 +12,11 @@ on:
       - "workers/role-scoped-sql.mjs"
       - "scripts/publish-release-gate-evidence.mjs"
       - "migrations/**"
+      - "cloudflare/staging-api-runtime-least-privilege.sql"
+      - "scripts/migrate-staging.mjs"
+      - "tests/api-runtime-privilege-contract.test.mjs"
+      - "tests/app-integration.integration.mjs"
+      - "tests/staging-worker-access-boundaries.test.mjs"
       - "src/**"
   schedule:
     - cron: "*/30 * * * *"
