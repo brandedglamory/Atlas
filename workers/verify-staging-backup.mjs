@@ -54,6 +54,15 @@ export function verifyBackupLedgerRow({ row, objectKey, objectBytes, backupLastM
   };
 }
 
+function inVerificationPhase(phase, operation) {
+  try {
+    return operation();
+  } catch (error) {
+    if (error && typeof error === "object") error.backupVerificationPhase = phase;
+    throw error;
+  }
+}
+
 export function verifyBackupPayload({ objectKey, object, encryptedBytes, encryptionKey, now = new Date(), latestMigrationVersion = LATEST_MIGRATION_VERSION }) {
   if (typeof objectKey !== "string" || !OBJECT_KEY_PATTERN.test(objectKey)) {
     throw new Error("Backup object key is not a canonical ATLAS encrypted snapshot key");
@@ -61,7 +70,7 @@ export function verifyBackupPayload({ objectKey, object, encryptedBytes, encrypt
   if (!Buffer.isBuffer(encryptedBytes) && !(encryptedBytes instanceof Uint8Array)) {
     throw new Error("Encrypted backup payload is missing");
   }
-  assertBackupObjectResponse(object, encryptedBytes.byteLength);
+  inVerificationPhase("object_response_validation", () => assertBackupObjectResponse(object, encryptedBytes.byteLength));
   const nowMs = new Date(now).getTime();
   if (!Number.isFinite(nowMs)) throw new Error("Backup verification clock is invalid");
   const modifiedAt = new Date(object.LastModified).getTime();
@@ -69,17 +78,25 @@ export function verifyBackupPayload({ objectKey, object, encryptedBytes, encrypt
     throw new Error("Latest encrypted backup object is outside the 24-hour freshness window");
   }
 
-  const compressed = decryptBackupPayload(encryptedBytes, encryptionKey);
-  const snapshot = JSON.parse(gunzipSync(compressed, { maxOutputLength: MAX_BACKUP_SNAPSHOT_BYTES }).toString("utf8"));
-  validateSnapshot(snapshot, latestMigrationVersion);
-  const snapshotAt = new Date(snapshot.createdAt).getTime();
-  if (!Number.isFinite(snapshotAt) || snapshotAt > nowMs + FUTURE_TOLERANCE_MS || nowMs - snapshotAt > DAY_MS ||
-      snapshotAt > modifiedAt + FUTURE_TOLERANCE_MS || modifiedAt - snapshotAt > MAX_BACKUP_UPLOAD_AGE_MS) {
-    throw new Error("Decrypted snapshot timestamp is stale or inconsistent with its object upload time");
-  }
-  const schemaVersions = snapshot.tables.schema_migrations.map(row => Number(row?.version)).filter(Number.isSafeInteger);
-  const schemaVersion = schemaVersions.length ? Math.max(...schemaVersions) : 0;
-  if (schemaVersion < latestMigrationVersion) throw new Error("Encrypted backup schema is older than the current staging migration");
+  const compressed = inVerificationPhase("client_side_decryption", () => decryptBackupPayload(encryptedBytes, encryptionKey));
+  const snapshot = inVerificationPhase("snapshot_decompression_and_parse", () =>
+    JSON.parse(gunzipSync(compressed, { maxOutputLength: MAX_BACKUP_SNAPSHOT_BYTES }).toString("utf8"))
+  );
+  inVerificationPhase("snapshot_schema_validation", () => validateSnapshot(snapshot, latestMigrationVersion));
+  const snapshotAt = inVerificationPhase("snapshot_freshness_validation", () => {
+    const value = new Date(snapshot.createdAt).getTime();
+    if (!Number.isFinite(value) || value > nowMs + FUTURE_TOLERANCE_MS || nowMs - value > DAY_MS ||
+        value > modifiedAt + FUTURE_TOLERANCE_MS || modifiedAt - value > MAX_BACKUP_UPLOAD_AGE_MS) {
+      throw new Error("Decrypted snapshot timestamp is stale or inconsistent with its object upload time");
+    }
+    return value;
+  });
+  const schemaVersion = inVerificationPhase("snapshot_migration_validation", () => {
+    const versions = snapshot.tables.schema_migrations.map(row => Number(row?.version)).filter(Number.isSafeInteger);
+    const value = versions.length ? Math.max(...versions) : 0;
+    if (value < latestMigrationVersion) throw new Error("Encrypted backup schema is older than the current staging migration");
+    return value;
+  });
 
   return {
     objectKey,
@@ -229,7 +246,7 @@ async function main() {
   } catch (error) {
     console.error(JSON.stringify({
       status: "failed",
-      phase,
+      phase: error?.backupVerificationPhase || phase,
       code: safeBackupErrorCode(error)
     }));
     process.exitCode = 1;
