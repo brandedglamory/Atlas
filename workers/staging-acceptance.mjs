@@ -63,35 +63,80 @@ async function verifyApiRuntime(apiSql) {
   const [role] = await apiSql.unsafe(`SELECT
     r.rolcanlogin,r.rolinherit,r.rolsuper,r.rolcreatedb,r.rolcreaterole,r.rolbypassrls,
     (SELECT count(*)::int FROM pg_auth_members m WHERE m.member=r.oid) AS memberships,
-    has_table_privilege(r.rolname,'public.users','SELECT') AS can_read_users,
-    has_table_privilege(r.rolname,'public.users','INSERT') AS can_insert_users,
-    has_table_privilege(r.rolname,'public.watchlists','INSERT') AS can_insert_watchlists,
+    (has_column_privilege(r.rolname,'public.users','id','SELECT')
+      AND has_column_privilege(r.rolname,'public.users','email','SELECT')
+      AND has_column_privilege(r.rolname,'public.users','display_name','SELECT')
+      AND has_column_privilege(r.rolname,'public.users','password_hash','SELECT')
+      AND has_column_privilege(r.rolname,'public.users','role','SELECT')
+      AND has_column_privilege(r.rolname,'public.users','disabled','SELECT')
+      AND has_column_privilege(r.rolname,'public.users','created_at','SELECT')
+      AND has_column_privilege(r.rolname,'public.users','email_verified','SELECT')) AS can_read_users,
+    (has_column_privilege(r.rolname,'public.users','email','INSERT')
+      AND has_column_privilege(r.rolname,'public.users','display_name','INSERT')
+      AND has_column_privilege(r.rolname,'public.users','password_hash','INSERT')
+      AND has_column_privilege(r.rolname,'public.users','role','INSERT')
+      AND has_column_privilege(r.rolname,'public.users','email_verified','INSERT')) AS can_insert_users,
+    has_table_privilege(r.rolname,'public.users','INSERT') AS can_insert_users_table,
+    (has_column_privilege(r.rolname,'public.watchlists','user_id','INSERT')
+      AND has_column_privilege(r.rolname,'public.watchlists','name','INSERT')
+      AND has_column_privilege(r.rolname,'public.watchlists','query','INSERT')
+      AND has_column_privilege(r.rolname,'public.watchlists','kind','INSERT')) AS can_insert_watchlists,
+    has_table_privilege(r.rolname,'public.watchlists','INSERT') AS can_insert_watchlists_table,
     has_table_privilege(r.rolname,'public.watchlists','DELETE') AS can_delete_watchlists,
     has_table_privilege(r.rolname,'public.schema_migrations','SELECT') AS can_read_migrations,
     has_table_privilege(r.rolname,'public.schema_migrations','INSERT') AS can_write_migrations,
     has_table_privilege(r.rolname,'public.release_gate_evidence','INSERT') AS can_write_release_evidence,
     has_table_privilege(r.rolname,'public.knowledge_nodes','INSERT') AS can_write_graph,
     has_table_privilege(r.rolname,'public.backup_runs','SELECT') AS can_read_backup_runs,
-    has_table_privilege(r.rolname,'public.backup_runs','INSERT') AS can_insert_backup_runs,
+    (has_column_privilege(r.rolname,'public.backup_runs','object_key','INSERT')
+      AND has_column_privilege(r.rolname,'public.backup_runs','bytes','INSERT')
+      AND has_column_privilege(r.rolname,'public.backup_runs','status','INSERT')
+      AND has_column_privilege(r.rolname,'public.backup_runs','detail','INSERT')) AS can_insert_backup_runs,
+    has_table_privilege(r.rolname,'public.backup_runs','INSERT') AS can_insert_backup_runs_table,
     has_table_privilege(r.rolname,'public.backup_runs','UPDATE') AS can_update_backup_runs,
     has_table_privilege(r.rolname,'public.backup_runs','DELETE') AS can_delete_backup_runs,
     has_table_privilege(r.rolname,'public.audit_events','SELECT') AS can_read_audit_events,
-    has_table_privilege(r.rolname,'public.audit_events','INSERT') AS can_insert_audit_events,
+    (has_column_privilege(r.rolname,'public.audit_events','user_id','INSERT')
+      AND has_column_privilege(r.rolname,'public.audit_events','action','INSERT')
+      AND has_column_privilege(r.rolname,'public.audit_events','entity_type','INSERT')
+      AND has_column_privilege(r.rolname,'public.audit_events','entity_id','INSERT')
+      AND has_column_privilege(r.rolname,'public.audit_events','details','INSERT')) AS can_insert_audit_events,
+    has_table_privilege(r.rolname,'public.audit_events','INSERT') AS can_insert_audit_events_table,
     has_table_privilege(r.rolname,'public.audit_events','UPDATE') AS can_update_audit_events,
     has_table_privilege(r.rolname,'public.audit_events','DELETE') AS can_delete_audit_events,
+    (has_column_privilege(r.rolname,'public.agent_jobs','user_id','INSERT')
+      AND has_column_privilege(r.rolname,'public.agent_jobs','agent','INSERT')
+      AND has_column_privilege(r.rolname,'public.agent_jobs','prompt','INSERT')
+      AND has_column_privilege(r.rolname,'public.agent_jobs','status','INSERT')
+      AND has_column_privilege(r.rolname,'public.agent_jobs','priority','INSERT')
+      AND has_column_privilege(r.rolname,'public.agent_jobs','max_attempts','INSERT')
+      AND has_column_privilege(r.rolname,'public.agent_jobs','parent_job_id','INSERT')
+      AND has_column_privilege(r.rolname,'public.agent_jobs','idempotency_key','INSERT')
+      AND has_column_privilege(r.rolname,'public.agent_jobs','next_run_at','INSERT')) AS can_insert_agent_jobs,
+    has_table_privilege(r.rolname,'public.agent_jobs','INSERT') AS can_insert_agent_jobs_table,
+    (has_column_privilege(r.rolname,'public.endpoint_monitor_checks','monitor_id','INSERT')
+      AND has_column_privilege(r.rolname,'public.endpoint_monitor_checks','status_code','INSERT')
+      AND has_column_privilege(r.rolname,'public.endpoint_monitor_checks','ok','INSERT')
+      AND has_column_privilege(r.rolname,'public.endpoint_monitor_checks','latency_ms','INSERT')
+      AND has_column_privilege(r.rolname,'public.endpoint_monitor_checks','detail','INSERT')) AS can_insert_monitor_checks,
+    has_table_privilege(r.rolname,'public.endpoint_monitor_checks','INSERT') AS can_insert_monitor_checks_table,
     has_table_privilege(r.rolname,'public.watchlists','UPDATE') AS can_update_watchlists,
     has_table_privilege(r.rolname,'public.agent_jobs','DELETE') AS can_delete_agent_jobs
     FROM pg_roles r WHERE r.rolname='atlas_api_runtime'`);
   if (!role || role.rolcanlogin !== true || role.rolinherit !== false || role.rolsuper !== false ||
       role.rolcreatedb !== false || role.rolcreaterole !== false || role.rolbypassrls !== false ||
       Number(role.memberships) !== 0 || role.can_read_users !== true || role.can_insert_users !== true ||
-      role.can_insert_watchlists !== true || role.can_delete_watchlists !== true ||
+      role.can_insert_users_table !== false || role.can_insert_watchlists !== true ||
+      role.can_insert_watchlists_table !== false || role.can_delete_watchlists !== true ||
       role.can_read_migrations !== true || role.can_write_migrations !== false ||
       role.can_write_release_evidence !== false || role.can_write_graph !== false ||
       role.can_read_backup_runs !== true || role.can_insert_backup_runs !== true ||
-      role.can_update_backup_runs !== false || role.can_delete_backup_runs !== false ||
-      role.can_read_audit_events !== true || role.can_insert_audit_events !== true ||
+      role.can_insert_backup_runs_table !== false || role.can_update_backup_runs !== false ||
+      role.can_delete_backup_runs !== false || role.can_read_audit_events !== true ||
+      role.can_insert_audit_events !== true || role.can_insert_audit_events_table !== false ||
       role.can_update_audit_events !== false || role.can_delete_audit_events !== false ||
+      role.can_insert_agent_jobs !== true || role.can_insert_agent_jobs_table !== false ||
+      role.can_insert_monitor_checks !== true || role.can_insert_monitor_checks_table !== false ||
       role.can_update_watchlists !== false || role.can_delete_agent_jobs !== false) {
     throw new Error("Staging API runtime role attributes or explicit privilege boundaries failed");
   }
@@ -104,6 +149,7 @@ async function verifyApiRuntime(apiSql) {
     globalGraphWriteDenied: true,
     backupHistoryAppendOnly: true,
     auditHistoryAppendOnly: true,
+    columnScopedWritesVerified: true,
     watchlistUpdatesDenied: true,
     agentJobDeletesDenied: true
   };
@@ -134,20 +180,26 @@ async function verifyRlsCoverage(apiSql) {
 }
 
 export async function runTenantIsolationProbe(apiSql) {
-  const ownerId = randomUUID();
-  const viewerId = randomUUID();
-  const fixtureIds = [ownerId, viewerId];
+  const fixtureNonce = randomUUID();
+  let ownerId;
+  let viewerId;
+  const fixtureIds = [];
   let probeResult;
   await apiSql.begin(async tx => {
     await tx.unsafe("SAVEPOINT atlas_tenant_isolation_probe");
     try {
-      await tx.unsafe(
-        "INSERT INTO public.users(id,email,display_name,password_hash,role,disabled,email_verified) VALUES ($1,$2,$3,$4,'analyst',false,false),($5,$6,$7,$8,'analyst',false,false)",
-        [
-          ownerId, `atlas-rls-${ownerId}@example.invalid`, "Temporary RLS owner fixture", "non-authenticating-release-fixture",
-          viewerId, `atlas-rls-${viewerId}@example.invalid`, "Temporary RLS viewer fixture", "non-authenticating-release-fixture"
-        ]
+      const [ownerFixture] = await tx.unsafe(
+        "INSERT INTO public.users(email,display_name,password_hash,role,email_verified) VALUES ($1,$2,$3,'analyst',false) RETURNING id",
+        [`atlas-rls-${fixtureNonce}-owner@example.invalid`, "Temporary RLS owner fixture", "non-authenticating-release-fixture"]
       );
+      const [viewerFixture] = await tx.unsafe(
+        "INSERT INTO public.users(email,display_name,password_hash,role,email_verified) VALUES ($1,$2,$3,'analyst',false) RETURNING id",
+        [`atlas-rls-${fixtureNonce}-viewer@example.invalid`, "Temporary RLS viewer fixture", "non-authenticating-release-fixture"]
+      );
+      ownerId = ownerFixture?.id;
+      viewerId = viewerFixture?.id;
+      if (!ownerId || !viewerId) throw new Error("Tenant isolation probe could not create fixture identities");
+      fixtureIds.push(ownerId, viewerId);
       await tx.unsafe("SET LOCAL atlas.user_id = '" + ownerId + "'");
       await tx.unsafe("SET LOCAL atlas.user_role = 'analyst'");
       const [ownerContext] = await tx.unsafe("SELECT current_setting('atlas.user_id',true) AS user_id,current_setting('atlas.user_role',true) AS user_role");
