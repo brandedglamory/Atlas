@@ -43,7 +43,7 @@ try {
   await sql.unsafe("GRANT INSERT (user_id, action, entity_type, entity_id, details) ON TABLE public.audit_events TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (object_key, bytes, status, detail) ON TABLE public.backup_runs TO atlas_api_runtime");
   await sql.unsafe("REVOKE UPDATE, DELETE ON TABLE public.agent_jobs FROM atlas_api_runtime");
-  await sql.unsafe("GRANT INSERT (user_id, agent, prompt, priority, max_attempts, parent_job_id, idempotency_key, next_run_at) ON TABLE public.agent_jobs TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT (user_id, agent, prompt, status, priority, max_attempts, parent_job_id, idempotency_key, next_run_at) ON TABLE public.agent_jobs TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, service_id, environment, registration, validation), UPDATE (status, validation, reviewer_user_id, reviewed_at, updated_at) ON TABLE public.integration_registrations TO atlas_api_runtime");
   await sql.unsafe("GRANT USAGE ON SEQUENCE public.audit_events_id_seq, public.backup_runs_id_seq, public.email_verification_tokens_id_seq, public.endpoint_monitor_checks_id_seq TO atlas_api_runtime");
   await sql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime");
@@ -139,7 +139,7 @@ try {
     has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','INSERT') AS api_runtime_insert_monitor_checks_table,
     has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','UPDATE') AS api_runtime_update_monitor_checks,
     has_table_privilege('atlas_api_runtime','public.endpoint_monitor_checks','DELETE') AS api_runtime_delete_monitor_checks,
-    has_column_privilege('atlas_api_runtime','public.agent_jobs','user_id','INSERT') AS api_runtime_insert_agent_jobs,
+    has_column_privilege('atlas_api_runtime','public.agent_jobs','user_id','INSERT') AND has_column_privilege('atlas_api_runtime','public.agent_jobs','status','INSERT') AS api_runtime_insert_agent_jobs,
     has_table_privilege('atlas_api_runtime','public.agent_jobs','INSERT') AS api_runtime_insert_agent_jobs_table,
     has_table_privilege('atlas_api_runtime','public.agent_jobs','UPDATE') AS api_runtime_update_agent_jobs,
     has_table_privilege('atlas_api_runtime','public.agent_jobs','DELETE') AS api_runtime_delete_agent_jobs,
