@@ -18,8 +18,6 @@ GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at
 GRANT SELECT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime;
 GRANT SELECT (rate_key, window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime;
 GRANT SELECT ON TABLE
-  public.sessions,
-  public.auth_rate_limits,
   public.watchlists,
   public.watchlist_alerts,
   public.endpoint_monitors,
