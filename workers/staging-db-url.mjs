@@ -3,7 +3,7 @@ export const EXPECTED_STAGING_DATABASE_HOST = "ep-hidden-cloud-b6opc1lj.c-2.sa-e
 // Neon direct and pooled URLs identify the same compute endpoint. Accept only
 // the documented "-pooler" alias; all other hostname components remain exact.
 export function canonicalDatabaseHost(host) {
-  return String(host || "").trim().toLowerCase().replace(/-pooler(?=\\.)/, "");
+  return String(host || "").trim().toLowerCase().replace(/-pooler(?=\.)/, "");
 }
 
 export function assertStagingDatabaseUrl(url, envKey = "database URL") {
