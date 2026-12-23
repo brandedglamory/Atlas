@@ -32,34 +32,40 @@ export const RESTORE_TABLES = [
   "release_gate_evidence",
 ];
 
+function restoreValidationError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
 export function validateRestoreTarget({ environment, confirmation, databaseUrl, allowedHost }) {
-  if (environment !== "staging") throw new Error("Restore is permitted only when ATLAS_ENV=staging");
-  if (confirmation !== RESTORE_CONFIRMATION) throw new Error("Explicit disposable-staging restore confirmation is required");
-  if (!databaseUrl || !allowedHost) throw new Error("A dedicated restore database URL and exact allowed host are required");
+  if (environment !== "staging") throw restoreValidationError("RESTORE_ENVIRONMENT_INVALID", "Restore is permitted only when ATLAS_ENV=staging");
+  if (confirmation !== RESTORE_CONFIRMATION) throw restoreValidationError("RESTORE_CONFIRMATION_INVALID", "Explicit disposable-staging restore confirmation is required");
+  if (!databaseUrl || !allowedHost) throw restoreValidationError("RESTORE_TARGET_CONFIGURATION_MISSING", "A dedicated restore database URL and exact allowed host are required");
 
   let parsed;
   try {
     parsed = new URL(databaseUrl);
   } catch {
-    throw new Error("Restore database URL is invalid");
+    throw restoreValidationError("RESTORE_DATABASE_URL_INVALID", "Restore database URL is invalid");
   }
   if (!["postgres:", "postgresql:"].includes(parsed.protocol)) {
-    throw new Error("Restore target must use a PostgreSQL connection URL");
+    throw restoreValidationError("RESTORE_DATABASE_PROTOCOL_INVALID", "Restore target must use a PostgreSQL connection URL");
   }
   const databaseName = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
   if (!/^[A-Za-z0-9_-]{1,63}$/.test(databaseName)) {
-    throw new Error("Restore database name is invalid");
+    throw restoreValidationError("RESTORE_DATABASE_NAME_INVALID", "Restore database name is invalid");
   }
   const expectedHost = String(allowedHost).trim().toLowerCase();
   if (!parsed.hostname || parsed.hostname.toLowerCase() !== expectedHost) {
-    throw new Error("Restore database host does not match the explicit allowlist");
+    throw restoreValidationError("RESTORE_HOST_ALLOWLIST_MISMATCH", "Restore database host does not match the explicit allowlist");
   }
   const normalizedDatabaseName = databaseName.toLowerCase();
   if (!normalizedDatabaseName.includes("restore") || !(normalizedDatabaseName.includes("staging") || normalizedDatabaseName.includes("disposable"))) {
-    throw new Error("Restore database name must identify a staging or disposable restore target");
+    throw restoreValidationError("RESTORE_DATABASE_NOT_DISPOSABLE", "Restore database name must identify a staging or disposable restore target");
   }
   if (parsed.username === "" || parsed.password === "") {
-    throw new Error("Restore database credentials are missing");
+    throw restoreValidationError("RESTORE_DATABASE_CREDENTIALS_MISSING", "Restore database credentials are missing");
   }
   return { host: parsed.hostname, databaseName };
 }
@@ -94,7 +100,8 @@ function stableValue(value) {
 export function digestRestoreTableRows(rows) {
   if (!Array.isArray(rows)) throw new Error("Restore checksum input must be a row array");
   const canonicalRows = rows.map(row => JSON.stringify(stableValue(row))).sort();
-  return createHash("sha256").update(canonicalRows.join("\\n")).digest("hex");
+  return createHash("sha256").update(canonicalRows.join("\
+")).digest("hex");
 }
 
 export function digestRestoreChecksums(checksums) {

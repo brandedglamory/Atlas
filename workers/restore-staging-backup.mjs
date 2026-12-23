@@ -20,8 +20,11 @@ function safeRestoreDiagnostic(error) {
   const sqlState = typeof error?.code === "string" && /^[0-9A-Z]{5}$/.test(error.code)
     ? error.code
     : null;
+  const validationCode = typeof error?.code === "string" && /^RESTORE_[A-Z0-9_]+$/.test(error.code)
+    ? error.code
+    : null;
   return {
-    code: safeBackupErrorCode(error),
+    code: validationCode || safeBackupErrorCode(error),
     sqlState,
     httpStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
   };

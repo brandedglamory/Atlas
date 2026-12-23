@@ -118,3 +118,21 @@ test("restore table checksums are deterministic across row and key ordering", ()
   const manifestB = { sessions: "b".repeat(64), users: "a".repeat(64) };
   assert.equal(digestRestoreChecksums(manifestA), digestRestoreChecksums(manifestB));
 });
+
+
+test("restore target failures expose fixed safe diagnostic codes", () => {
+  const cases = [
+    [{ ...safeTarget, environment: "production" }, "RESTORE_ENVIRONMENT_INVALID"],
+    [{ ...safeTarget, confirmation: "" }, "RESTORE_CONFIRMATION_INVALID"],
+    [{ ...safeTarget, databaseUrl: "" }, "RESTORE_TARGET_CONFIGURATION_MISSING"],
+    [{ ...safeTarget, databaseUrl: "not-a-url" }, "RESTORE_DATABASE_URL_INVALID"],
+    [{ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("postgres://", "https://") }, "RESTORE_DATABASE_PROTOCOL_INVALID"],
+    [{ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas_disposable_restore%2Fother") }, "RESTORE_DATABASE_NAME_INVALID"],
+    [{ ...safeTarget, allowedHost: "other.neon.tech" }, "RESTORE_HOST_ALLOWLIST_MISMATCH"],
+    [{ ...safeTarget, databaseUrl: safeTarget.databaseUrl.replace("atlas_disposable_restore", "atlas_restore") }, "RESTORE_DATABASE_NOT_DISPOSABLE"],
+    [{ ...safeTarget, databaseUrl: "postgres://@ep-test.neon.tech/atlas_disposable_restore" }, "RESTORE_DATABASE_CREDENTIALS_MISSING"],
+  ];
+  for (const [target, expectedCode] of cases) {
+    assert.throws(() => validateRestoreTarget(target), error => error.code === expectedCode);
+  }
+});
