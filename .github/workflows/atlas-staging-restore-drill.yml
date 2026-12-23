@@ -34,7 +34,8 @@ jobs:
       - name: Validate staging-only restore configuration
         env:
           ATLAS_RESTORE_DATABASE_URL: ${{ secrets.ATLAS_RESTORE_DATABASE_URL }}
-          ATLAS_RESTORE_ALLOWED_HOST: ${{ vars.ATLAS_RESTORE_ALLOWED_HOST }}
+          # Direct, non-pooler endpoint for disposable branch br-steep-violet-b6p67jlq.
+          ATLAS_RESTORE_ALLOWED_HOST: ep-odd-breeze-b6u0njc7.c-2.sa-east-1.aws.neon.tech
           ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
           ATLAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.ATLAS_BACKUP_ENCRYPTION_KEY }}
           S3_ENDPOINT: ${{ vars.ATLAS_STAGING_B2_ENDPOINT }}
@@ -46,6 +47,15 @@ jobs:
         run: |
           test -n "$ATLAS_RESTORE_DATABASE_URL"
           test -n "$ATLAS_RESTORE_ALLOWED_HOST"
+          test "$ATLAS_RESTORE_ALLOWED_HOST" = "ep-odd-breeze-b6u0njc7.c-2.sa-east-1.aws.neon.tech"
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          actual = urlparse(os.environ["ATLAS_RESTORE_DATABASE_URL"]).hostname
+          expected = os.environ["ATLAS_RESTORE_ALLOWED_HOST"]
+          if actual != expected:
+              raise SystemExit("Restore URL host does not match the pinned disposable staging endpoint")
+          PY
           test -n "$ATLAS_RELEASE_EVIDENCE_DATABASE_URL"
           test -n "$ATLAS_BACKUP_ENCRYPTION_KEY"
           test -n "$S3_ENDPOINT"
@@ -62,7 +72,8 @@ jobs:
           ATLAS_ENV: staging
           ATLAS_RESTORE_CONFIRM: RESTORE_TO_DISPOSABLE_STAGING
           ATLAS_RESTORE_DATABASE_URL: ${{ secrets.ATLAS_RESTORE_DATABASE_URL }}
-          ATLAS_RESTORE_ALLOWED_HOST: ${{ vars.ATLAS_RESTORE_ALLOWED_HOST }}
+          # Direct, non-pooler endpoint for disposable branch br-steep-violet-b6p67jlq.
+          ATLAS_RESTORE_ALLOWED_HOST: ep-odd-breeze-b6u0njc7.c-2.sa-east-1.aws.neon.tech
           ATLAS_RESTORE_OBJECT_KEY: ${{ inputs.backup_object_key }}
           ATLAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.ATLAS_BACKUP_ENCRYPTION_KEY }}
           ATLAS_RELEASE_EVIDENCE_DATABASE_URL: ${{ secrets.ATLAS_RELEASE_EVIDENCE_DATABASE_URL }}
