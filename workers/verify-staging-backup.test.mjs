@@ -113,6 +113,28 @@ test("rejects old-schema snapshots even when their object is recent", () => {
   }), /current schema/);
 });
 
+test("reports a safe sub-phase for encrypted read-back failures", () => {
+  const data = fixture();
+  const missingMetadata = { ...data.object, Metadata: {} };
+  assert.throws(
+    () => verifyBackupPayload({ objectKey: OBJECT_KEY, object: missingMetadata, encryptedBytes: data.encryptedBytes, encryptionKey: KEY, now: data.now }),
+    error => error.backupVerificationPhase === "object_response_validation"
+  );
+
+  const wrongKey = Buffer.alloc(32, 0x24);
+  assert.throws(
+    () => verifyBackupPayload({ objectKey: OBJECT_KEY, object: data.object, encryptedBytes: data.encryptedBytes, encryptionKey: wrongKey, now: data.now }),
+    error => error.backupVerificationPhase === "client_side_decryption"
+  );
+
+  const invalidGzip = encryptBackupPayload(Buffer.from("not-gzip"), KEY);
+  const invalidGzipObject = { ...data.object, ContentLength: invalidGzip.byteLength };
+  assert.throws(
+    () => verifyBackupPayload({ objectKey: OBJECT_KEY, object: invalidGzipObject, encryptedBytes: invalidGzip, encryptionKey: KEY, now: data.now }),
+    error => error.backupVerificationPhase === "snapshot_decompression_and_parse"
+  );
+});
+
 test("rejects tampered encryption, missing B2 encryption metadata, and malformed keys", () => {
   const data = fixture();
   const tampered = Buffer.from(data.encryptedBytes);
