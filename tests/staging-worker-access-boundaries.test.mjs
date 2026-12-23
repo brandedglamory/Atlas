@@ -54,7 +54,11 @@ test("staging API runtime ACL keeps shared evidence append-only and metadata rea
   assert.match(source, /public\.source_checks,/);
   assert.match(source, /public\.schema_migrations/);
   assert.match(source, /TO atlas_api_runtime;/);
-  assert.match(source, /GRANT INSERT ON TABLE public\.endpoint_monitor_checks, public\.audit_events, public\.backup_runs TO atlas_api_runtime/);
+  assert.match(source, /GRANT INSERT \(monitor_id, status_code, ok, latency_ms, detail\) ON TABLE public\.endpoint_monitor_checks TO atlas_api_runtime/);
+  assert.match(source, /GRANT INSERT \(user_id, action, entity_type, entity_id, details\) ON TABLE public\.audit_events TO atlas_api_runtime/);
+  assert.match(source, /GRANT INSERT \(object_key, bytes, status, detail\) ON TABLE public\.backup_runs TO atlas_api_runtime/);
+  assert.match(source, /GRANT INSERT \(user_id, agent, prompt, priority, max_attempts, parent_job_id, idempotency_key, next_run_at\) ON TABLE public\.agent_jobs TO atlas_api_runtime/);
+  assert.doesNotMatch(source, /GRANT INSERT ON TABLE public\.(?:agent_jobs|endpoint_monitor_checks|audit_events|backup_runs) TO atlas_api_runtime/);
   assert.match(source, /GRANT USAGE ON SEQUENCE/);
   assert.match(source, /public\.endpoint_monitor_checks_id_seq/);
   assert.match(source, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public/);
