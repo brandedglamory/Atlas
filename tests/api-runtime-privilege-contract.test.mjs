@@ -21,7 +21,7 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
   assert.match(migration, /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM atlas_api_runtime/);
   assert.match(migration, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM atlas_api_runtime/);
   assert.ok(migration.includes("GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified) ON TABLE public.users TO atlas_api_runtime"));
-  assert.ok(migration.includes("GRANT SELECT ON TABLE public.sessions,") && migration.includes("public.release_gate_evidence TO atlas_api_runtime"));
+  assert.ok(migration.includes("GRANT SELECT ON TABLE public.watchlists,") && migration.includes("public.release_gate_evidence TO atlas_api_runtime"));
   for (const pattern of requiredGrantStatements) assert.match(migration, pattern);
   assert.match(migration, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime/);
