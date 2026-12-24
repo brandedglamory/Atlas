@@ -185,16 +185,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 10 }];
+      return [{ version: 11 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 10, expectedVersion: 10 });
+  assert.deepEqual(result, { appliedVersion: 11, expectedVersion: 11 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 10, found 5/
+    /expected version 11, found 5/
   );
 });
 
