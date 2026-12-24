@@ -1,6 +1,7 @@
 import { agentJobEngineMigration } from "./migrations/009-durable-agent-jobs.mjs";
 import { releaseGateEvidenceMigration } from "./migrations/010-release-gate-evidence.mjs";
 import { authDeleteCapabilitiesMigration } from "./migrations/011-auth-delete-capabilities.mjs";
+import { scopedApiDeleteCapabilitiesMigration } from "./migrations/012-scoped-api-delete-capabilities.mjs";
 export const migrations = [
   { version: 1, name: "initial_atlas_schema", statements: [
   "CREATE TABLE IF NOT EXISTS users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),email text NOT NULL UNIQUE,display_name text NOT NULL,password_hash text NOT NULL,role text NOT NULL DEFAULT 'analyst' CHECK(role IN ('admin','analyst','viewer')),disabled boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now())",
@@ -86,6 +87,7 @@ export const migrations = [
   ,agentJobEngineMigration
   ,releaseGateEvidenceMigration
   ,authDeleteCapabilitiesMigration
+  ,scopedApiDeleteCapabilitiesMigration
 ];
 
 export const LATEST_MIGRATION_VERSION = migrations.at(-1).version;
