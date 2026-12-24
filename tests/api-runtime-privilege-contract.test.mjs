@@ -9,7 +9,7 @@ const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
 const requiredGrantStatements = [
   /GRANT INSERT \(email, display_name, password_hash, role, email_verified\),\s*UPDATE \(password_hash, email_verified, role, disabled\),\s*DELETE ON TABLE public\.users TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.sessions TO atlas_api_runtime/,
-  /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.email_verification_tokens TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, token_hash, expires_at\) ON TABLE public\.email_verification_tokens TO atlas_api_runtime/,
   /GRANT INSERT \(rate_key, window_start, attempts\), UPDATE \(window_start, attempts\) ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, name, query, kind\), DELETE ON TABLE public\.watchlists TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, name, url\), DELETE ON TABLE public\.endpoint_monitors TO atlas_api_runtime/,
@@ -26,10 +26,12 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
   assert.ok(migration.includes("GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified) ON TABLE public.users TO atlas_api_runtime"));
   assert.ok(migration.includes("GRANT SELECT ON TABLE public.watchlists,") && migration.includes("public.release_gate_evidence TO atlas_api_runtime"));
   for (const pattern of requiredGrantStatements) assert.match(migration, pattern);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.atlas_cleanup_expired_verification_tokens/);
   assert.match(migration, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_api_runtime/);
 });
+
 
 test("migration verifies the required and denied API table privileges", () => {
   for (const key of [
@@ -69,6 +71,7 @@ test("standalone staging ACL SQL matches the same least-privilege allowlist", ()
   assert.ok(acl.includes("GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified)") && acl.includes("ON TABLE public.users TO atlas_api_runtime"));
   assert.ok(acl.includes("GRANT SELECT ON TABLE") && acl.includes("public.watchlists,") && acl.includes("public.release_gate_evidence TO atlas_api_runtime"));
   for (const pattern of requiredGrantStatements) assert.match(acl, pattern);
+  assert.match(acl, /GRANT EXECUTE ON FUNCTION public\\.atlas_cleanup_expired_verification_tokens/);
   assert.match(acl, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(acl, /GRANT USAGE ON SEQUENCE[\s\S]*public\.endpoint_monitor_checks_id_seq/);
   assert.doesNotMatch(acl, /public\.knowledge_edges_id_seq/);
@@ -81,7 +84,9 @@ test("successful login resets its account rate-limit window without DELETE privi
   assert.doesNotMatch(app, /DELETE FROM auth_rate_limits WHERE rate_key=\$1/);
 });
 
-test("email verification atomically consumes a token without UPDATE privilege", () => {
-  assert.match(app, /DELETE FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) RETURNING user_id/);
-  assert.doesNotMatch(app, /SELECT user_id FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) FOR UPDATE/);
+test("email verification token lifecycle uses narrow definer capabilities", () => {
+  assert.match(app, /atlas_consume_verification_token/);
+  assert.match(app, /atlas_replace_verification_token/);
+  assert.match(app, /atlas_cleanup_expired_verification_tokens/);
+  assert.doesNotMatch(app, /DELETE FROM email_verification_tokens/);
 });
