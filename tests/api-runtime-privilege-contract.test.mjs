@@ -7,7 +7,7 @@ const acl = await readFile(new URL("../cloudflare/staging-api-runtime-least-priv
 const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
 
 const requiredGrantStatements = [
-  /GRANT INSERT \(email, display_name, password_hash, role, email_verified\),\s*UPDATE \(password_hash, email_verified, role, disabled\)\\s*ON TABLE public\.users TO atlas_api_runtime/,
+  /GRANT INSERT \(email, display_name, password_hash, role, email_verified\),\s*UPDATE \(password_hash, email_verified, role, disabled\)\s*ON TABLE public\.users TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, token_hash, expires_at\) ON TABLE public\.sessions TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, token_hash, expires_at\) ON TABLE public\.email_verification_tokens TO atlas_api_runtime/,
   /GRANT INSERT \(rate_key, window_start, attempts\), UPDATE \(window_start, attempts\) ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
