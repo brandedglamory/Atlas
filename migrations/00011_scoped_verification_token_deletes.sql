@@ -25,7 +25,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $body$
 BEGIN
-  IF p_user_id IS NULL OR p_token_hash IS NULL OR length(p_token_hash) <> 64
+  IF p_user_id IS NULL OR p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$'
      OR p_expires_at IS NULL OR p_expires_at <= pg_catalog.now()
      OR p_expires_at > pg_catalog.now() + interval '1 hour' THEN
     RETURN false;
@@ -52,7 +52,7 @@ SET search_path = pg_catalog, public
 AS $body$
 DECLARE consumed_user_id uuid;
 BEGIN
-  IF p_token_hash IS NULL OR length(p_token_hash) <> 64 THEN
+  IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN
     RETURN NULL;
   END IF;
   SELECT user_id INTO consumed_user_id
