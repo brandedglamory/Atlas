@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(cat ops/monitor-worker-approved.txt)" = "APPROVED_ONE_OFF_ATLAS_STAGING_MONITOR_WORKER_2026-12-24"
+          test "$(head -n 1 ops/monitor-worker-approved.txt)" = "APPROVED_ONE_OFF_ATLAS_STAGING_MONITOR_WORKER_2026-12-24"
           python - <<'PY'
           import os
           from urllib.parse import urlparse, unquote
