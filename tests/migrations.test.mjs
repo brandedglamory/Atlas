@@ -20,7 +20,7 @@ function splitSqlStatements(source) {
       continue;
     }
     if (char === "$") {
-      const match = source.slice(i).match(/^\\$[A-Za-z0-9_]*\\$/);
+      const match = source.slice(i).match(/^\$[A-Za-z0-9_]*\$/);
       if (match) {
         dollarTag = match[0];
         current += dollarTag;
@@ -172,8 +172,7 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "ci_backed_release_gate_evidence",
       "scoped_verification_token_deletes"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
-    const statements = sql.replace(/^\s*--.*$/gm, "")
-      .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const statements = splitSqlStatements(sql.replace(/^\s*--.*$/gm, "")).map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
     const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=,])\s*/g, "$1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
     assert.deepEqual(migration.statements.map(normalize), statements.map(normalize), `Migration ${migration.version} SQL drift`);
   }
