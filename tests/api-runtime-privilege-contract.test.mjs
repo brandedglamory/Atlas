@@ -27,6 +27,7 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
   assert.ok(migration.includes("GRANT SELECT ON TABLE public.watchlists,") && migration.includes("public.release_gate_evidence TO atlas_api_runtime"));
   for (const pattern of requiredGrantStatements) assert.match(migration, pattern);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.atlas_cleanup_expired_verification_tokens/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.atlas_delete_session_by_token_hash/);
   assert.match(migration, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_api_runtime/);
@@ -36,12 +37,12 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
 test("migration verifies the required and denied API table privileges", () => {
   for (const key of [
     "api_runtime_no_role_memberships", "api_runtime_read_release_definitions", "api_runtime_read_release_evidence",
-    "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash", "api_runtime_delete_users",
-    "api_runtime_insert_sessions", "api_runtime_delete_sessions",
-    "api_runtime_insert_verification_tokens", "api_runtime_cleanup_verification_tokens", "api_runtime_replace_verification_token", "api_runtime_consume_verification_token",
+    "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash",
+    "api_runtime_insert_sessions",
+    "api_runtime_insert_verification_tokens", "api_runtime_cleanup_verification_tokens", "api_runtime_replace_verification_token", "api_runtime_consume_verification_token", "api_runtime_delete_session_by_token_hash", "api_runtime_revoke_other_sessions", "api_runtime_revoke_user_sessions", "api_runtime_delete_own_account", "api_runtime_delete_own_watchlist", "api_runtime_delete_own_monitor",
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits",
-    "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
-    "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
+    "api_runtime_insert_watchlists",
+    "api_runtime_insert_endpoint_monitors",
     "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs",
     "api_runtime_insert_registrations", "api_runtime_update_registrations",
     "api_runtime_audit_sequence", "api_runtime_backup_sequence",
@@ -50,7 +51,7 @@ test("migration verifies the required and denied API table privileges", () => {
   for (const key of [
     "api_runtime_read_users", "api_runtime_insert_users", "api_runtime_update_users",
     "api_runtime_insert_release_evidence", "api_runtime_update_release_evidence", "api_runtime_delete_release_evidence",
-    "api_runtime_update_sessions", "api_runtime_update_verification_tokens", "api_runtime_delete_verification_tokens",
+    "api_runtime_update_sessions", "api_runtime_update_verification_tokens", "api_runtime_delete_verification_tokens", "api_runtime_delete_users", "api_runtime_delete_sessions", "api_runtime_delete_watchlists", "api_runtime_delete_endpoint_monitors",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
     "api_runtime_update_agent_jobs", "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
@@ -84,7 +85,7 @@ test("successful login resets its account rate-limit window without DELETE privi
   assert.doesNotMatch(app, /DELETE FROM auth_rate_limits WHERE rate_key=\$1/);
 });
 
-test("email verification token lifecycle uses narrow definer capabilities", () => {
+test("API row deletion uses narrow definer capabilities rather than table DELETE grants", () => {\n  for (const fn of ["atlas_delete_session_by_token_hash","atlas_revoke_other_sessions","atlas_revoke_user_sessions","atlas_delete_own_account","atlas_delete_own_watchlist","atlas_delete_own_monitor"]) assert.match(app, new RegExp(fn));\n  for (const table of ["users","sessions","watchlists","endpoint_monitors"]) assert.doesNotMatch(app, new RegExp("DELETE FROM " + table));\n});\n\ntest("email verification token lifecycle uses narrow definer capabilities", () => {
   assert.match(app, /atlas_consume_verification_token/);
   assert.match(app, /atlas_replace_verification_token/);
   assert.match(app, /atlas_cleanup_expired_verification_tokens/);
