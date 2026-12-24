@@ -18,6 +18,8 @@ on:
       - "cloudflare/staging-api-runtime-least-privilege.sql"
       - "scripts/migrate-staging.mjs"
       - "cloudflare/wrangler.atlas-staging-backup-trigger.jsonc"
+      - ".github/workflows/atlas-staging-restore-drill-once.yml"
+      - "ops/restore-drill-approved.txt"
       - "docs/PRODUCTION_READINESS.md"
   schedule:
     - cron: "15 3 * * *"
