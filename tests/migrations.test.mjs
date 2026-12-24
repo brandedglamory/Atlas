@@ -175,7 +175,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "fair_monitor_scheduling",
       "durable_agent_jobs",
       "ci_backed_release_gate_evidence",
-      "scoped_verification_token_deletes"
+      "scoped_verification_token_deletes",
+      "scoped_api_delete_capabilities"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = splitSqlStatements(sql.replace(/^\s*--.*$/gm, "")).map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
     const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=,])\s*/g, "$1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
