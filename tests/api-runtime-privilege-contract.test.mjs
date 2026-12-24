@@ -97,3 +97,10 @@ test("email verification token lifecycle uses narrow definer capabilities", () =
   assert.match(app, /atlas_cleanup_expired_verification_tokens/);
   assert.doesNotMatch(app, /DELETE FROM email_verification_tokens/);
 });
+
+
+test("security-definer delete capabilities are unavailable to inherited authenticated role", () => {
+  const revoke = /REVOKE ALL ON FUNCTION public\\.atlas_cleanup_expired_verification_tokens[\\s\\S]*FROM authenticated/;
+  assert.match(migration, revoke);
+  assert.match(acl, revoke);
+});
