@@ -13,8 +13,23 @@ export const authDeleteCapabilitiesMigration = {
        DELETE FROM public.email_verification_tokens WHERE expires_at < pg_catalog.now();
        GET DIAGNOSTICS deleted_count = ROW_COUNT;
        RETURN deleted_count;
-     END
-     $body$`,
+     END;
+     $bodyexport const authDeleteCapabilitiesMigration = {
+  version: 11,
+  name: "scoped_email_verification_delete_capabilities",
+  statements: [
+    `CREATE OR REPLACE FUNCTION public.atlas_cleanup_expired_verification_tokens()
+     RETURNS integer
+     LANGUAGE plpgsql
+     SECURITY DEFINER
+     SET search_path = pg_catalog, public
+     AS $body$
+     DECLARE deleted_count integer;
+     BEGIN
+       DELETE FROM public.email_verification_tokens WHERE expires_at < pg_catalog.now();
+       GET DIAGNOSTICS deleted_count = ROW_COUNT;
+       RETURN deleted_count;
+,
     `CREATE OR REPLACE FUNCTION public.atlas_replace_verification_token(
        p_user_id uuid, p_token_hash text, p_expires_at timestamptz
      ) RETURNS boolean
@@ -24,7 +39,7 @@ export const authDeleteCapabilitiesMigration = {
      AS $body$
      BEGIN
        IF p_user_id IS NULL OR p_token_hash IS NULL OR length(p_token_hash) <> 64
-          OR p_expires_at <= pg_catalog.now()
+          OR p_expires_at IS NULL OR p_expires_at <= pg_catalog.now()
           OR p_expires_at > pg_catalog.now() + interval '1 hour' THEN
          RAISE EXCEPTION 'invalid verification token replacement request';
        END IF;
