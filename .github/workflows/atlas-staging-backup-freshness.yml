@@ -17,6 +17,7 @@ on:
       - "src/migrations.mjs"
       - "cloudflare/staging-api-runtime-least-privilege.sql"
       - "scripts/migrate-staging.mjs"
+      - "cloudflare/wrangler.atlas-staging-backup-trigger.jsonc"
       - "docs/PRODUCTION_READINESS.md"
   schedule:
     - cron: "15 3 * * *"
