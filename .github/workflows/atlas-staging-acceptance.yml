@@ -22,6 +22,8 @@ on:
       - "workers/role-scoped-sql.mjs"
       - "docs/PRODUCTION_READINESS.md"
       - "cloudflare/wrangler.atlas-staging-backup-trigger.jsonc"
+      - ".github/workflows/atlas-staging-restore-drill-once.yml"
+      - "ops/restore-drill-approved.txt"
       - "src/**"
   schedule:
     - cron: "*/30 * * * *"
