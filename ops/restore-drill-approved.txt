@@ -1,0 +1,8 @@
+One-off restore drill approved for disposable staging only.
+
+Target branch: br-steep-violet-b6p67jlq
+Target database: atlas_staging_restore_20261219
+Pinned host: ep-odd-breeze-b6u0njc7.c-2.sa-east-1.aws.neon.tech
+Backup object: atlas/db/2026-12-24T14-35-59-126Z.json.gz.enc
+
+The target was independently verified empty, schema version 13, and protected by the atlas_restore_runtime -> SET-only atlas_restore_runner capability boundary. This marker exists only to authorize the single push-triggered staging run and will be removed immediately after the run.
