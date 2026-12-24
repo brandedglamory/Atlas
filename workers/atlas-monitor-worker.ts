@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { createRoleScopedSql } from "./role-scoped-sql.mjs";
+import { upsertKnowledgeGraphBatch } from "./knowledge-graph-batch.mjs";
 import { claimAgentJobsForWorker, heartbeatAgentJobForWorker, completeAgentJobForWorker, failAgentJobForWorker, reclaimExpiredAgentJobsForWorker } from "../src/agent-job-engine.mjs";
 import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -68,13 +69,33 @@ async function fetchValidatedFeed(url,sourceKey,validator){
 }
 const [usgsCheck,eonetCheck]=await Promise.all([fetchValidatedFeed(usgsUrl,"usgs_feed",validateUsgsFeed),fetchValidatedFeed(eonetUrl,"nasa_eonet_feed",validateEonetFeed)]);
 const kgQuakes=usgsCheck.ok?{features:usgsCheck.records}:null,kgEonet=eonetCheck.ok?{events:eonetCheck.records}:null;
-const putNode=async(id,type,label,properties,url)=>ingestSql.unsafe("INSERT INTO knowledge_nodes(id,type,label,properties,source_url) VALUES($1,$2,$3,$4::jsonb,$5) ON CONFLICT(id) DO UPDATE SET label=EXCLUDED.label,properties=EXCLUDED.properties,source_url=EXCLUDED.source_url,observed_at=now()",[id,type,label,JSON.stringify(properties||{}),url]);
-const putEdge=async(from,to,relation,url)=>ingestSql.unsafe("INSERT INTO knowledge_edges(from_id,to_id,relation,source_url) VALUES($1,$2,$3,$4) ON CONFLICT(from_id,to_id,relation) DO UPDATE SET source_url=EXCLUDED.source_url,observed_at=now()",[from,to,relation,url]);
-await putNode("source:usgs","source","USGS Earthquake Hazards Program",{provider:"USGS"},usgsUrl);
-await putNode("source:nasa-eonet","source","NASA Earth Observatory Natural Event Tracker",{provider:"NASA EONET"},eonetUrl);
-let intelligenceNodeUpsertAttempts=0,intelligenceEdgeUpsertAttempts=0;
-for(const f of (kgQuakes?.features||[]).slice(0,500)){const id="usgs:"+f.id,place=f.properties.place||"Unspecified location",loc="location:"+place.toLowerCase(),coords=f.geometry?.coordinates||[],coordinates=coords.length>=3?{lat:coords[1],lon:coords[0],depthKm:coords[2]}:null,props={magnitude:f.properties.mag,time:f.properties.time?new Date(f.properties.time).toISOString():null,coordinates,url:f.properties.url};await putNode(id,"earthquake",f.properties.title||"Earthquake",props,usgsUrl);await putNode(loc,"location",place,{},usgsUrl);await putEdge("source:usgs",id,"reported-by",usgsUrl);await putEdge(id,loc,"reported-at",usgsUrl);intelligenceNodeUpsertAttempts+=2;intelligenceEdgeUpsertAttempts+=2}
-for(const ev of (kgEonet?.events||[]).slice(0,150)){const id="eonet:"+ev.id,geom=ev.geometry?.[0]||{},props={categories:(ev.categories||[]).map(c=>c.title),date:geom.date||null,coordinates:geom.coordinates||null,source:ev.sources?.[0]?.url||null};await putNode(id,"natural-event",ev.title||"Natural event",props,eonetUrl);await putEdge("source:nasa-eonet",id,"reported-by",eonetUrl);intelligenceNodeUpsertAttempts++;intelligenceEdgeUpsertAttempts++}
+const graphNodes=[
+ {id:"source:usgs",type:"source",label:"USGS Earthquake Hazards Program",properties:{provider:"USGS"},source_url:usgsUrl},
+ {id:"source:nasa-eonet",type:"source",label:"NASA Earth Observatory Natural Event Tracker",properties:{provider:"NASA EONET"},source_url:eonetUrl},
+];
+const graphEdges=[];
+for(const f of (kgQuakes?.features||[]).slice(0,500)){
+ const id="usgs:"+f.id;
+ const place=f.properties.place||"Unspecified location";
+ const loc="location:"+place.toLowerCase();
+ const coords=f.geometry?.coordinates||[];
+ const coordinates=coords.length>=3?{lat:coords[1],lon:coords[0],depthKm:coords[2]}:null;
+ const props={magnitude:f.properties.mag,time:f.properties.time?new Date(f.properties.time).toISOString():null,coordinates,url:f.properties.url};
+ graphNodes.push({id,type:"earthquake",label:f.properties.title||"Earthquake",properties:props,source_url:usgsUrl});
+ graphNodes.push({id:loc,type:"location",label:place,properties:{},source_url:usgsUrl});
+ graphEdges.push({from_id:"source:usgs",to_id:id,relation:"reported-by",source_url:usgsUrl});
+ graphEdges.push({from_id:id,to_id:loc,relation:"reported-at",source_url:usgsUrl});
+}
+for(const ev of (kgEonet?.events||[]).slice(0,150)){
+ const id="eonet:"+ev.id;
+ const geom=ev.geometry?.[0]||{};
+ const props={categories:(ev.categories||[]).map(c=>c.title),date:geom.date||null,coordinates:geom.coordinates||null,source:ev.sources?.[0]?.url||null};
+ graphNodes.push({id,type:"natural-event",label:ev.title||"Natural event",properties:props,source_url:eonetUrl});
+ graphEdges.push({from_id:"source:nasa-eonet",to_id:id,relation:"reported-by",source_url:eonetUrl});
+}
+const graphWriteSummary=await upsertKnowledgeGraphBatch(ingestSql,{nodes:graphNodes,edges:graphEdges,batchSize:200});
+const intelligenceNodeUpsertAttempts=Math.max(0,graphWriteSummary.nodeUpsertAttempts-2);
+const intelligenceEdgeUpsertAttempts=graphWriteSummary.edgeUpsertAttempts;
 
 const expiredJobs=await reclaimExpiredAgentJobsForWorker(queueSql,{limit:50});
 const workerId="atlas-monitor-worker:"+crypto.randomUUID();
@@ -185,6 +206,6 @@ const retentionResult=await retentionSql.unsafe("SELECT public.atlas_run_retenti
 const retentionSummary=retentionResult[0]?.deleted||null;
 const sourceChecks={usgs:{ok:usgsCheck.ok,httpStatus:usgsCheck.statusCode,latencyMs:usgsCheck.latencyMs,accepted:usgsCheck.accepted,rejected:usgsCheck.rejected,error:usgsCheck.error},nasaEonet:{ok:eonetCheck.ok,httpStatus:eonetCheck.statusCode,latencyMs:eonetCheck.latencyMs,accepted:eonetCheck.accepted,rejected:eonetCheck.rejected,error:eonetCheck.error}};
 const runStatus=failed===0?"healthy":"degraded";
-console.log(JSON.stringify({worker:"atlas-monitor-worker",status:runStatus,checkedMonitors:monitors.length,healthyMonitors:ok,failed,watchlists:watchlists.length,watchlistFailures,newAlerts:alertCount,agentJobsCompleted,agentJobsFailed,sourceChecks,acceptedUsgsRecords:usgsCheck.accepted,acceptedEonetRecords:eonetCheck.accepted,intelligenceNodeUpsertAttempts,intelligenceEdgeUpsertAttempts,sourceMetadataUpsertAttempts:2,retention:retentionSummary,completedAt:new Date().toISOString(),backup:backupResult}));
+console.log(JSON.stringify({worker:"atlas-monitor-worker",status:runStatus,checkedMonitors:monitors.length,healthyMonitors:ok,failed,watchlists:watchlists.length,watchlistFailures,newAlerts:alertCount,agentJobsCompleted,agentJobsFailed,sourceChecks,acceptedUsgsRecords:usgsCheck.accepted,acceptedEonetRecords:eonetCheck.accepted,intelligenceNodeUpsertAttempts,intelligenceEdgeUpsertAttempts,sourceMetadataUpsertAttempts:2,knowledgeGraphBatches:{nodes:graphWriteSummary.nodeBatchCount,edges:graphWriteSummary.edgeBatchCount},retention:retentionSummary,completedAt:new Date().toISOString(),backup:backupResult}));
 if(backupResult.status==="failed")process.exitCode=1;
 await Promise.all([ingestSql.end(),monitorSql.end(),queueSql.end(),backupStatusSql.end(),retentionSql.end(),backupSql?.end()]);

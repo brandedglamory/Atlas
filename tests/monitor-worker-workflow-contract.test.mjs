@@ -17,3 +17,12 @@ test("monitor worker requires explicit confirmation for one-off staging dispatch
     "ATLAS_RETENTION_DATABASE_URL",
   ]) assert.match(workflow, new RegExp(secret));
 });
+
+const monitorWorker = await readFile(new URL("../workers/atlas-monitor-worker.ts", import.meta.url), "utf8");
+
+test("monitor worker batches knowledge graph upserts instead of issuing per-feature writes", () => {
+  assert.match(monitorWorker, /upsertKnowledgeGraphBatch/);
+  assert.match(monitorWorker, /batchSize:200/);
+  assert.doesNotMatch(monitorWorker, /const putNode=async/);
+  assert.doesNotMatch(monitorWorker, /const putEdge=async/);
+});
