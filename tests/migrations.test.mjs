@@ -112,7 +112,6 @@ test("versioned SQL files document the executable migration statements", async (
   const durableModule = await readFile(new URL("../src/migrations/009-durable-agent-jobs.mjs", import.meta.url), "utf8");
   const authDeleteModule = await readFile(new URL("../src/migrations/011-auth-delete-capabilities.mjs", import.meta.url), "utf8");
   const scopedDeleteModule = await readFile(new URL("../src/migrations/012-scoped-api-delete-capabilities.mjs", import.meta.url), "utf8");
-  const scopedDeleteModule = await readFile(new URL("../src/migrations/012-scoped-api-delete-capabilities.mjs", import.meta.url), "utf8");
   const baseline = await readFile(new URL("../migrations/0001_initial_schema.sql", import.meta.url), "utf8");
   const monitoring = await readFile(new URL("../migrations/0002_monitoring_source_checks.sql", import.meta.url), "utf8");
   const email = await readFile(new URL("../migrations/0003_email_verification.sql", import.meta.url), "utf8");
@@ -135,9 +134,6 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(authDeleteModule, /SECURITY DEFINER/);
   assert.match(authDeleteModule, /atlas_consume_verification_token/);
   assert.match(scopedDeleteModule, /version: 12,\s*name: "scoped_api_delete_capabilities"/);
-  assert.match(scopedDeleteModule, /SECURITY DEFINER/);
-  for (const fn of ["atlas_delete_session_by_token_hash", "atlas_revoke_other_sessions", "atlas_revoke_user_sessions", "atlas_delete_own_account", "atlas_delete_own_watchlist", "atlas_delete_own_monitor"]) assert.ok(scopedDeleteModule.includes(fn));
-  assert.match(scopedDeleteModule, /version: 12,\\s*name: "scoped_api_delete_capabilities"/);
   assert.match(scopedDeleteModule, /SECURITY DEFINER/);
   for (const fn of ["atlas_delete_session_by_token_hash", "atlas_revoke_other_sessions", "atlas_revoke_user_sessions", "atlas_delete_own_account", "atlas_delete_own_watchlist", "atlas_delete_own_monitor"]) assert.ok(scopedDeleteModule.includes(fn));
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
