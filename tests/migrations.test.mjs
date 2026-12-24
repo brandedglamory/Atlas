@@ -3,6 +3,57 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { assertMigrationsCurrent, migrations, runMigrations } from "../src/migrations.mjs";
 
+function splitSqlStatements(source) {
+  const statements = [];
+  let current = "";
+  let dollarTag = null;
+  let singleQuoted = false;
+  let doubleQuoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (dollarTag) {
+      if (source.startsWith(dollarTag, i)) {
+        current += dollarTag;
+        i += dollarTag.length - 1;
+        dollarTag = null;
+      } else current += char;
+      continue;
+    }
+    if (char === "$") {
+      const match = source.slice(i).match(/^\\$[A-Za-z0-9_]*\\$/);
+      if (match) {
+        dollarTag = match[0];
+        current += dollarTag;
+        i += dollarTag.length - 1;
+        continue;
+      }
+    }
+    if (char === "'" && !doubleQuoted) {
+      if (singleQuoted && source[i + 1] === "'") {
+        current += "''";
+        i++;
+        continue;
+      }
+      singleQuoted = !singleQuoted;
+      current += char;
+      continue;
+    }
+    if (char === '"' && !singleQuoted) {
+      doubleQuoted = !doubleQuoted;
+      current += char;
+      continue;
+    }
+    if (char === ";" && !singleQuoted && !doubleQuoted) {
+      if (current.trim()) statements.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim()) statements.push(current.trim());
+  return statements;
+}
+
 function fakeDatabase() {
   const applied = new Map();
   const executed = [];
