@@ -79,7 +79,7 @@ test("staging source-check query normalizes persisted lowercase provider keys", 
 
 test("staging acceptance verifies append-only backup and audit history ACLs", () => {
   const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
-  for (const key of ["can_update_backup_runs", "can_delete_backup_runs", "can_update_audit_events", "can_delete_audit_events", "can_update_watchlists", "can_delete_agent_jobs"]) {
+  for (const key of ["can_update_backup_runs", "can_delete_backup_runs", "can_update_audit_events", "can_delete_audit_events", "can_update_watchlists", "can_delete_watchlists", "can_delete_agent_jobs"]) {
     assert.ok(source.includes(key), "missing API runtime privilege assertion: " + key);
   }
 });
@@ -91,6 +91,7 @@ test("staging acceptance verifies column-scoped API writes instead of table-wide
   assert.match(source, /has_column_privilege\(r\.rolname,'public\.users','email','INSERT'\)/);
   assert.match(source, /can_insert_users_table !== false/);
   assert.match(source, /can_insert_watchlists_table !== false/);
+  assert.match(source, /can_delete_watchlists !== false/);
   assert.match(source, /can_insert_backup_runs_table !== false/);
   assert.match(source, /can_insert_audit_events_table !== false/);
   assert.match(source, /can_insert_agent_jobs_table !== false/);
