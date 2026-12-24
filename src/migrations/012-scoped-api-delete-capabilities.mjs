@@ -110,7 +110,7 @@ export const scopedApiDeleteCapabilitiesMigration = {
     SET search_path = pg_catalog, public
     AS $body$
     DECLARE actor_id uuid;
-    DECLARE deleted_id uuid;
+    deleted_id uuid;
     BEGIN
       actor_id := NULLIF(current_setting('atlas.user_id', true), '')::uuid;
       IF actor_id IS NULL OR p_monitor_id IS NULL THEN
