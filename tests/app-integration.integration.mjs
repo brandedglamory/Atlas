@@ -897,6 +897,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       /permission denied/i,
       "API login must not have direct DELETE privilege"
     );
+    await adminSql.unsafe("DELETE FROM users WHERE id=$1", [verificationUserId]);
   } finally {
     await apiVerificationSql.end();
   }
