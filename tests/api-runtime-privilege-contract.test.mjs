@@ -73,6 +73,7 @@ test("standalone staging ACL SQL matches the same least-privilege allowlist", ()
   assert.ok(acl.includes("GRANT SELECT ON TABLE") && acl.includes("public.watchlists,") && acl.includes("public.release_gate_evidence TO atlas_api_runtime"));
   for (const pattern of requiredGrantStatements) assert.match(acl, pattern);
   assert.match(acl, /GRANT EXECUTE ON FUNCTION public\.atlas_cleanup_expired_verification_tokens/);
+  assert.match(acl, /GRANT EXECUTE ON FUNCTION public\.atlas_delete_session_by_token_hash/);
   assert.match(acl, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(acl, /GRANT USAGE ON SEQUENCE[\s\S]*public\.endpoint_monitor_checks_id_seq/);
   assert.doesNotMatch(acl, /public\.knowledge_edges_id_seq/);
