@@ -37,7 +37,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions",
     "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
-    "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
+    "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
     "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs",
@@ -52,7 +52,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
     "api_runtime_update_agent_jobs", "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
-    "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations",
+    "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations", "api_runtime_delete_rate_limits",
   ]) assert.match(migration, new RegExp(key));
 });
 
@@ -76,7 +76,7 @@ test("standalone staging ACL SQL matches the same least-privilege allowlist", ()
 });
 
 
-test("email verification atomically consumes a token without UPDATE privilege", () => {
+test("successful login resets its account rate-limit window without DELETE privilege", () => {\n  assert.match(app, /UPDATE auth_rate_limits SET attempts=0,window_start=now\\(\\) WHERE rate_key=\\$1/);\n  assert.doesNotMatch(app, /DELETE FROM auth_rate_limits WHERE rate_key=\\$1/);\n});\n\ntest("email verification atomically consumes a token without UPDATE privilege", () => {
   assert.match(app, /DELETE FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) RETURNING user_id/);
   assert.doesNotMatch(app, /SELECT user_id FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) FOR UPDATE/);
 });
