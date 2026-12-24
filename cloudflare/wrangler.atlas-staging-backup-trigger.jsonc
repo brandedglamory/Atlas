@@ -9,7 +9,7 @@
     "ATLAS_BACKUP_TRIGGER_ENABLED": "true"
   },
   "triggers": {
-    "crons": ["0 3 * * *"]
+    "crons": ["*/5 * * * *"]
   },
   "observability": {
     "enabled": true,
