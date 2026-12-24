@@ -42,7 +42,7 @@ export const scopedApiDeleteCapabilitiesMigration = {
     SET search_path = pg_catalog, public
     AS $body$
     DECLARE deleted_count integer;
-    DECLARE actor_id uuid;
+    actor_id uuid;
     BEGIN
       actor_id := NULLIF(current_setting('atlas.user_id', true), '')::uuid;
       IF p_user_id IS NULL OR actor_id IS NULL
@@ -62,7 +62,7 @@ export const scopedApiDeleteCapabilitiesMigration = {
     SET search_path = pg_catalog, public
     AS $body$
     DECLARE account_role text;
-    DECLARE deleted_id uuid;
+    deleted_id uuid;
     BEGIN
       IF p_user_id IS NULL OR current_setting('atlas.user_id', true) IS DISTINCT FROM p_user_id::text THEN
         RAISE EXCEPTION 'account deletion identity mismatch' USING ERRCODE = '42501';
@@ -93,7 +93,7 @@ export const scopedApiDeleteCapabilitiesMigration = {
     SET search_path = pg_catalog, public
     AS $body$
     DECLARE actor_id uuid;
-    DECLARE deleted_id uuid;
+    deleted_id uuid;
     BEGIN
       actor_id := NULLIF(current_setting('atlas.user_id', true), '')::uuid;
       IF actor_id IS NULL OR p_watchlist_id IS NULL THEN
