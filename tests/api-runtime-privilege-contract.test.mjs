@@ -7,12 +7,12 @@ const acl = await readFile(new URL("../cloudflare/staging-api-runtime-least-priv
 const app = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
 
 const requiredGrantStatements = [
-  /GRANT INSERT \(email, display_name, password_hash, role, email_verified\),\s*UPDATE \(password_hash, email_verified, role, disabled\),\s*DELETE ON TABLE public\.users TO atlas_api_runtime/,
-  /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.sessions TO atlas_api_runtime/,
+  /GRANT INSERT \(email, display_name, password_hash, role, email_verified\),\s*UPDATE \(password_hash, email_verified, role, disabled\) ON TABLE public\.users TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, token_hash, expires_at\) ON TABLE public\.sessions TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, token_hash, expires_at\) ON TABLE public\.email_verification_tokens TO atlas_api_runtime/,
   /GRANT INSERT \(rate_key, window_start, attempts\), UPDATE \(window_start, attempts\) ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
-  /GRANT INSERT \(user_id, name, query, kind\), DELETE ON TABLE public\.watchlists TO atlas_api_runtime/,
-  /GRANT INSERT \(user_id, name, url\), DELETE ON TABLE public\.endpoint_monitors TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, name, query, kind\) ON TABLE public\.watchlists TO atlas_api_runtime/,
+  /GRANT INSERT \(user_id, name, url\) ON TABLE public\.endpoint_monitors TO atlas_api_runtime/,
   /GRANT INSERT \(monitor_id, status_code, ok, latency_ms, detail\) ON TABLE public\.endpoint_monitor_checks TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, action, entity_type, entity_id, details\) ON TABLE public\.audit_events TO atlas_api_runtime/,
   /GRANT INSERT \(object_key, bytes, status, detail\) ON TABLE public\.backup_runs TO atlas_api_runtime/,
@@ -85,7 +85,12 @@ test("successful login resets its account rate-limit window without DELETE privi
   assert.doesNotMatch(app, /DELETE FROM auth_rate_limits WHERE rate_key=\$1/);
 });
 
-test("API row deletion uses narrow definer capabilities rather than table DELETE grants", () => {\n  for (const fn of ["atlas_delete_session_by_token_hash","atlas_revoke_other_sessions","atlas_revoke_user_sessions","atlas_delete_own_account","atlas_delete_own_watchlist","atlas_delete_own_monitor"]) assert.match(app, new RegExp(fn));\n  for (const table of ["users","sessions","watchlists","endpoint_monitors"]) assert.doesNotMatch(app, new RegExp("DELETE FROM " + table));\n});\n\ntest("email verification token lifecycle uses narrow definer capabilities", () => {
+test("API row deletion uses narrow definer capabilities rather than table DELETE grants", () => {
+  for (const fn of ["atlas_delete_session_by_token_hash","atlas_revoke_other_sessions","atlas_revoke_user_sessions","atlas_delete_own_account","atlas_delete_own_watchlist","atlas_delete_own_monitor"]) assert.match(app, new RegExp(fn));
+  for (const table of ["users","sessions","watchlists","endpoint_monitors"]) assert.doesNotMatch(app, new RegExp("DELETE FROM " + table));
+});
+
+test("email verification token lifecycle uses narrow definer capabilities", () => {
   assert.match(app, /atlas_consume_verification_token/);
   assert.match(app, /atlas_replace_verification_token/);
   assert.match(app, /atlas_cleanup_expired_verification_tokens/);
