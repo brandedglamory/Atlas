@@ -1,18 +1,18 @@
-# Current verified checkpoint — 2026-12-23 23:25 UTC
+# Current verified checkpoint — 2026-12-24 14:47 UTC
 
-> This checkpoint supersedes earlier dated status sections below. Those sections are retained as an audit trail; use this section for the current release decision.
+> This section is the authoritative current release checkpoint. Older dated sections below are retained as an audit trail and must not override this section.
 
 ## Release decision: NOT PRODUCTION-READY
 
-Verified main commit: `60a089d9d5754c51c955288c168bce069d58b9ce`.
+Verified current main commit: `73c2118e82d6973d609d2d033f8e8c3058a44741`.
 
-- Render `atlas-staging-app` is live on this exact commit (deployment `dep-dcm5gvec6qcc73dq2oi0`); its deployment health workflow passed.
-- Main validation [#51462923647](https://github.com/brandedglamory/Atlas/actions/runs/51462923647), staging acceptance [#51462923657](https://github.com/brandedglamory/Atlas/actions/runs/51462923657), backup freshness [#51462923599](https://github.com/brandedglamory/Atlas/actions/runs/51462923599) and live-source evidence [#51462923644](https://github.com/brandedglamory/Atlas/actions/runs/51462923644) all passed for this exact commit.
-- **12 of 17 required release gates** are currently published as passed for this commit.
-- Staging acceptance verified API runtime identity, column-scoped privileges, 9 RLS-enabled tables, the required tenant-isolation probes, and all five isolated capability-role handshakes.
-- Backup freshness verified the recent encrypted B2 object, ledger row and authenticated read-back.
-- Live-source evidence passed with USGS and GDACS healthy; NASA EONET is explicitly recorded as degraded/unavailable because the upstream returned HTTP 429. The verifier accepts this documented degraded-provider state and preserves it in evidence.
-- All database ACL changes are isolated to Neon `ATLAS-staging-isolated` / database `atlas_staging`. No production database, service, credentials or traffic were changed.
+- **12 of 17 required release gates passed** on this exact commit in the isolated staging evidence ledger.
+- GitHub Actions validation, staging acceptance, Render staging health and backup freshness all completed successfully for this SHA.
+- Render `atlas-staging-app` is live on application commit `e48190460842aa4e19d7da28d6f13ff225fe6d39`. The later current-main change is restore-workflow diagnostics only; the application bundle itself is unchanged.
+- The current-schema encrypted B2 backup is `atlas/db/2026-12-24T14-35-59-126Z.json.gz.enc`: schema version 13, 17 tables, 819,038 bytes matching the backup ledger, SHA-256 read-back verified, and AES256 server-side encryption. Evidence remains valid until 2026-12-25 14:46 UTC.
+- Staging acceptance and tenant-isolation evidence passed with schema version 13, nine RLS-enabled tables, cross-tenant read/insert/delete denial and zero persisted test fixtures.
+- All six application/capability runtime logins inspected are NOINHERIT and lack elevated role flags. `atlas_worker` has zero direct public-table and public-sequence grants. `atlas_api_runtime` has no direct table-level DELETE privilege on any of the 18 public tables; its required deletion workflows use scoped SECURITY DEFINER capabilities. The inherited `authenticated` role cannot execute those capabilities.
+- All changes and checks described here are isolated to Neon staging and Render staging. Production remains untouched.
 
 ### Current commit-bound gate status
 
@@ -25,35 +25,33 @@ Verified main commit: `60a089d9d5754c51c955288c168bce069d58b9ce`.
 | `security.monitor_ssrf` | Passed |
 | `security.request_limits` | Passed |
 | `security.static` | Passed |
-| `sources.live_ingestion` | Passed — NASA EONET degraded by upstream HTTP 429 |
+| `sources.live_ingestion` | Passed — time-limited evidence |
 | `staging.acceptance` | Passed |
 | `tenant.isolation` | Passed |
 | `tests.integration` | Passed |
 | `tests.unit` | Passed |
-| `restore.drill` | Not run |
-| `release.email_delivery` | Not verified |
-| `legal.contact_details` | External evidence required |
-| `legal.operator` | External evidence required |
-| `legal.popia` | External review/evidence required |
+| `restore.drill` | Pending — manual one-off restore required |
+| `email.delivery` | Pending — real provider delivery and one-time-token consumption not verified |
+| `legal.contact_details` | External operator/contact evidence required |
+| `legal.operator_identity` | External registration evidence required |
+| `legal.popia_review` | Documented South African legal/POPIA approval required |
 
-### Security and staging state
+### Remaining release blockers
 
-- `atlas_worker` has zero direct table grants and zero direct sequence grants. Its only runtime membership is SET-only, non-inheriting access to `atlas_api_reader`, with no admin option.
-- `atlas_api_runtime` has no table-wide INSERT or UPDATE grants. Required operations are column-scoped and verified by staging acceptance.
-- Remaining table-level DELETE grants on `atlas_api_runtime` are limited to `auth_rate_limits`, `email_verification_tokens`, `endpoint_monitors`, `sessions`, `users` and `watchlists`. The tenant tables remain RLS-protected; authentication/account delete paths need a separate audited capability/function design. Issue #99 remains open.
-- The scheduled monitor worker remains disabled. PR #306 made a one-off run dispatchable only with `confirm_staging_monitor_worker=true`; no worker execution has yet been recorded. Issue #236 remains open.
-- The restore workflow is pinned to the verified direct non-pooler endpoint for disposable branch `br-steep-violet-b6p67jlq` and checks the restore URL hostname before data operations. Candidate encrypted object: `atlas/db/2026-12-23T07-40-23-400Z.json.gz.enc`. No restore has been run. Issue #232 remains open.
-- Mobile CI passed, but no physical-device acceptance or app-store release is claimed. SAT benchmark data remains explicitly unverified demonstration data; GCD-PvsNP is research-only; confidential portfolio and Jacobs Bay content remain quarantined pending rights/privacy approvals. Issue #47 remains open.
+1. **Independent restore:** The disposable Neon branch is `br-steep-violet-b6p67jlq`, target database `atlas_staging_restore_20261219`, on the direct non-pooler endpoint `ep-odd-breeze-b6u0njc7.c-2.sa-east-1.aws.neon.tech`. The target has schema migrations 1–13 and the checked application/evidence tables are empty. PR [#327](https://github.com/brandedglamory/Atlas/pull/327) pins the direct endpoint and database path and adds credential-safe diagnostics. A manual GitHub Actions dispatch with the exact encrypted backup object key and `confirm_restore=true` is still required; the push workflow correctly skipped the restore job. No restore is claimed.
+2. **Transactional email:** Render staging has `ATLAS_PUBLIC_URL`, but the environment-name audit found no `RESEND_API_KEY` or `ATLAS_FROM_EMAIL`. Real provider delivery, verified sender and one-time-token consumption remain unverified.
+3. **Legal/operator:** Registered operator identity, verified registered address, monitored privacy/support contact, Information Officer and documented POPIA/cross-border processing review require authentic external records and approval. Do not invent these values.
+4. **Monitor worker:** The dedicated monitor/queue/retention runtime roles are provisioned and scoped, but the one-off worker execution has not been evidenced. Issue [#236](https://github.com/brandedglamory/Atlas/issues/236) remains open. The manual workflow requires `confirm_staging_monitor_worker=true`; recurring scheduling remains disabled.
 
-### Required remaining work
+### Current exact-SHA workflow evidence
 
-1. Execute the approved restore drill against the disposable staging database and publish independent restore evidence.
-2. Complete the controlled staging monitor-worker one-off run and retain end-to-end evidence.
-3. Verify transactional email delivery and one-time token consumption.
-4. Supply/approve legal contact details, operator identity and POPIA review evidence.
-5. Finish the separately reviewed authentication/account DELETE capability design.
+- [Validation checks — all five jobs passed](https://github.com/brandedglamory/Atlas/actions/runs/51607710520)
+- [Staging acceptance — passed](https://github.com/brandedglamory/Atlas/actions/runs/51607710602)
+- [Render staging live health — passed](https://github.com/brandedglamory/Atlas/actions/runs/51607710428)
+- [Backup freshness — passed](https://github.com/brandedglamory/Atlas/actions/runs/51607710711)
 
-This documentation-only update creates a new commit. The path-triggered main validation, staging acceptance, backup freshness and live-source workflows must publish fresh evidence for that resulting commit; evidence from `1c6888e` must not be reused for a different SHA.
+The restore job in the push-triggered workflow was skipped by design; it is manual-dispatch only. No production deployment, production database mutation, DNS cutover or traffic change is approved or claimed.
+
 
 ---
 
