@@ -59,25 +59,27 @@ jobs:
               "ATLAS_BACKUP_STATUS_DATABASE_URL": "atlas_backup_status_runtime",
               "ATLAS_RETENTION_DATABASE_URL": "atlas_retention_runtime",
           }
+          failures = []
           for key, expected_user in expected_users.items():
               raw = os.environ.get(key, "")
               if not raw:
-                  raise SystemExit(f"Missing required staging environment secret: {key}")
+                  print(f"{key}: present=false host_match=false database_match=false login_match=false password_present=false")
+                  failures.append(key)
+                  continue
               parsed = urlparse(raw)
               host = parsed.hostname or ""
               database = unquote(parsed.path.lstrip("/"))
               username = unquote(parsed.username or "")
-              print(f"{key}: configured target {username or '[missing-user]'}@{host or '[missing-host]'}/{database or '[missing-database]'}")
-              if parsed.scheme not in ("postgres", "postgresql"):
-                  raise SystemExit(f"{key} must be a PostgreSQL URL")
-              if host not in allowed_hosts:
-                  raise SystemExit(f"{key} does not target the pinned isolated staging endpoint")
-              if database != "atlas_staging":
-                  raise SystemExit(f"{key} does not target atlas_staging")
-              if username != expected_user or not parsed.password:
-                  raise SystemExit(f"{key} does not use its designated non-admin runtime login")
+              host_match = host in allowed_hosts
+              database_match = database == "atlas_staging"
+              login_match = username == expected_user
+              password_present = bool(parsed.password)
+              print(f"{key}: present=true host_match={host_match} database_match={database_match} login_match={login_match} password_present={password_present}")
+              if parsed.scheme not in ("postgres", "postgresql") or not all((host_match, database_match, login_match, password_present)):
+                  failures.append(key)
+          if failures:
+              raise SystemExit("Staging capability URL preflight failed for: " + ", ".join(failures))
           PY
-
       - name: Run the one-off isolated staging monitor, queue and retention worker
         env:
           ATLAS_ENV: staging
