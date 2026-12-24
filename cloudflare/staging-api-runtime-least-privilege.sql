@@ -36,16 +36,17 @@ GRANT SELECT ON TABLE
 
 -- Authentication and account lifecycle operations.
 GRANT INSERT (email, display_name, password_hash, role, email_verified),
-  UPDATE (password_hash, email_verified, role, disabled),
-  DELETE ON TABLE public.users TO atlas_api_runtime;
-GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.sessions TO atlas_api_runtime;
+  UPDATE (password_hash, email_verified, role, disabled)
+  ON TABLE public.users TO atlas_api_runtime;
+GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime;
 GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime;
 GRANT EXECUTE ON FUNCTION public.atlas_cleanup_expired_verification_tokens(), public.atlas_replace_verification_token(uuid,text,timestamptz), public.atlas_consume_verification_token(text) TO atlas_api_runtime;
+GRANT EXECUTE ON FUNCTION public.atlas_delete_session_by_token_hash(text), public.atlas_revoke_other_sessions(uuid,text), public.atlas_revoke_user_sessions(uuid), public.atlas_delete_own_account(uuid), public.atlas_delete_own_watchlist(uuid), public.atlas_delete_own_monitor(uuid) TO atlas_api_runtime;
 GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime;
 
 -- Tenant feature operations exposed by the API.
-GRANT INSERT (user_id, name, query, kind), DELETE ON TABLE public.watchlists TO atlas_api_runtime;
-GRANT INSERT (user_id, name, url), DELETE ON TABLE public.endpoint_monitors TO atlas_api_runtime;
+GRANT INSERT (user_id, name, query, kind) ON TABLE public.watchlists TO atlas_api_runtime;
+GRANT INSERT (user_id, name, url) ON TABLE public.endpoint_monitors TO atlas_api_runtime;
 GRANT INSERT (monitor_id, status_code, ok, latency_ms, detail) ON TABLE public.endpoint_monitor_checks TO atlas_api_runtime;
 GRANT INSERT (user_id, action, entity_type, entity_id, details) ON TABLE public.audit_events TO atlas_api_runtime;
 GRANT INSERT (object_key, bytes, status, detail) ON TABLE public.backup_runs TO atlas_api_runtime;

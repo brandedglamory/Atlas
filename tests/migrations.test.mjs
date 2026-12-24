@@ -91,7 +91,8 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [8, "fair_monitor_scheduling"],
     [9, "durable_agent_job_engine"],
     [10, "ci_backed_release_gate_evidence"],
-    [11, "scoped_email_verification_delete_capabilities"]
+    [11, "scoped_email_verification_delete_capabilities"],
+    [12, "scoped_api_delete_capabilities"],
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
@@ -102,13 +103,14 @@ test("versioned migrations apply once in order under a transaction lock", async 
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 11);
+  assert.equal(db.applied.size, 12);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
   const module = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
   const durableModule = await readFile(new URL("../src/migrations/009-durable-agent-jobs.mjs", import.meta.url), "utf8");
   const authDeleteModule = await readFile(new URL("../src/migrations/011-auth-delete-capabilities.mjs", import.meta.url), "utf8");
+  const scopedDeleteModule = await readFile(new URL("../src/migrations/012-scoped-api-delete-capabilities.mjs", import.meta.url), "utf8");
   const baseline = await readFile(new URL("../migrations/0001_initial_schema.sql", import.meta.url), "utf8");
   const monitoring = await readFile(new URL("../migrations/0002_monitoring_source_checks.sql", import.meta.url), "utf8");
   const email = await readFile(new URL("../migrations/0003_email_verification.sql", import.meta.url), "utf8");
@@ -130,6 +132,9 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(authDeleteModule, /version: 11,\s*name: "scoped_email_verification_delete_capabilities"/);
   assert.match(authDeleteModule, /SECURITY DEFINER/);
   assert.match(authDeleteModule, /atlas_consume_verification_token/);
+  assert.match(scopedDeleteModule, /version: 12,\s*name: "scoped_api_delete_capabilities"/);
+  assert.match(scopedDeleteModule, /SECURITY DEFINER/);
+  for (const fn of ["atlas_delete_session_by_token_hash", "atlas_revoke_other_sessions", "atlas_revoke_user_sessions", "atlas_delete_own_account", "atlas_delete_own_watchlist", "atlas_delete_own_monitor"]) assert.ok(scopedDeleteModule.includes(fn));
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
@@ -170,7 +175,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "fair_monitor_scheduling",
       "durable_agent_jobs",
       "ci_backed_release_gate_evidence",
-      "scoped_verification_token_deletes"
+      "scoped_verification_token_deletes",
+      "scoped_api_delete_capabilities"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = splitSqlStatements(sql.replace(/^\s*--.*$/gm, "")).map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
     const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=,])\s*/g, "$1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
@@ -185,16 +191,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 11 }];
+      return [{ version: 12 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 11, expectedVersion: 11 });
+  assert.deepEqual(result, { appliedVersion: 12, expectedVersion: 12 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 11, found 5/
+    /expected version 12, found 5/
   );
 });
 

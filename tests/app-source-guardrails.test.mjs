@@ -171,3 +171,12 @@ test("agent job API uses durable leases, idempotent enqueue and tenant cancellat
   assert.ok(source.includes("enqueueAgentJob(sql,{userId:me.id,agent,prompt,idempotencyKey}"));
   assert.ok(source.includes("cancelAgentJob(queueSql,{userId:me.id,jobId:id}"));
 });
+
+test("API routes never issue direct DELETE against user-owned or session tables", () => {
+  for (const table of ["users","sessions","watchlists","endpoint_monitors"]) {
+    assert.doesNotMatch(source, new RegExp("DELETE FROM " + table));
+  }
+  for (const fn of ["atlas_delete_session_by_token_hash","atlas_revoke_other_sessions","atlas_revoke_user_sessions","atlas_delete_own_account","atlas_delete_own_watchlist","atlas_delete_own_monitor"]) {
+    assert.match(source, new RegExp(fn));
+  }
+});
