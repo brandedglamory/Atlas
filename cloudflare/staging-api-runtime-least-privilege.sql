@@ -40,7 +40,7 @@ GRANT INSERT (email, display_name, password_hash, role, email_verified),
   DELETE ON TABLE public.users TO atlas_api_runtime;
 GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.sessions TO atlas_api_runtime;
 GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.email_verification_tokens TO atlas_api_runtime;
-GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts), DELETE ON TABLE public.auth_rate_limits TO atlas_api_runtime;
+GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime;
 
 -- Tenant feature operations exposed by the API.
 GRANT INSERT (user_id, name, query, kind), DELETE ON TABLE public.watchlists TO atlas_api_runtime;

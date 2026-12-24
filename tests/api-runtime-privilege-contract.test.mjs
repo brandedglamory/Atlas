@@ -10,7 +10,7 @@ const requiredGrantStatements = [
   /GRANT INSERT \(email, display_name, password_hash, role, email_verified\),\s*UPDATE \(password_hash, email_verified, role, disabled\),\s*DELETE ON TABLE public\.users TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.sessions TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, token_hash, expires_at\), DELETE ON TABLE public\.email_verification_tokens TO atlas_api_runtime/,
-  /GRANT INSERT \(rate_key, window_start, attempts\), UPDATE \(window_start, attempts\), DELETE ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
+  /GRANT INSERT \(rate_key, window_start, attempts\), UPDATE \(window_start, attempts\) ON TABLE public\.auth_rate_limits TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, name, query, kind\), DELETE ON TABLE public\.watchlists TO atlas_api_runtime/,
   /GRANT INSERT \(user_id, name, url\), DELETE ON TABLE public\.endpoint_monitors TO atlas_api_runtime/,
   /GRANT INSERT \(monitor_id, status_code, ok, latency_ms, detail\) ON TABLE public\.endpoint_monitor_checks TO atlas_api_runtime/,
@@ -37,7 +37,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions",
     "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
-    "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits", "api_runtime_delete_rate_limits",
+    "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
     "api_runtime_insert_monitor_checks", "api_runtime_insert_agent_jobs",
@@ -52,7 +52,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
     "api_runtime_update_agent_jobs", "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
-    "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations",
+    "api_runtime_update_backups", "api_runtime_delete_backups", "api_runtime_delete_registrations", "api_runtime_delete_rate_limits",
   ]) assert.match(migration, new RegExp(key));
 });
 
@@ -75,6 +75,11 @@ test("standalone staging ACL SQL matches the same least-privilege allowlist", ()
   assert.doesNotMatch(acl, /public\.watchlist_alerts_id_seq/);
 });
 
+
+test("successful login resets its account rate-limit window without DELETE privilege", () => {
+  assert.match(app, /UPDATE auth_rate_limits SET attempts=0,window_start=now\(\) WHERE rate_key=\$1/);
+  assert.doesNotMatch(app, /DELETE FROM auth_rate_limits WHERE rate_key=\$1/);
+});
 
 test("email verification atomically consumes a token without UPDATE privilege", () => {
   assert.match(app, /DELETE FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) RETURNING user_id/);

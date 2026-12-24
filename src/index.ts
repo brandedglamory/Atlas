@@ -263,7 +263,7 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
  usr=r[0];
  const t=newToken();
  await sql.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[usr.id,await sha(t)]);
- await sql.unsafe("DELETE FROM auth_rate_limits WHERE rate_key=$1",[accountRateKey]);
+ await sql.unsafe("UPDATE auth_rate_limits SET attempts=0,window_start=now() WHERE rate_key=$1",[accountRateKey]);
  await writeAudit(usr.id,"account.login","user",usr.id,{},usr);
  return Response.json({message:"Account ready",id:usr.id,email:usr.email,displayName:usr.display_name,role:usr.role},{headers:{"set-cookie":setCookie(t,604800),"cache-control":"no-store"}});
 }
