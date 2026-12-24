@@ -20,6 +20,8 @@ on:
       - "cloudflare/wrangler.atlas-staging-backup-trigger.jsonc"
       - ".github/workflows/atlas-staging-restore-drill-once.yml"
       - "ops/restore-drill-approved.txt"
+      - ".github/workflows/atlas-staging-monitor-worker-once.yml"
+      - "ops/monitor-worker-approved.txt"
       - "docs/PRODUCTION_READINESS.md"
   schedule:
     - cron: "15 3 * * *"
