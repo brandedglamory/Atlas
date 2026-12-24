@@ -39,7 +39,8 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [7, "tenant_row_level_security"],
     [8, "fair_monitor_scheduling"],
     [9, "durable_agent_job_engine"],
-    [10, "ci_backed_release_gate_evidence"]
+    [10, "ci_backed_release_gate_evidence"],
+    [11, "scoped_email_verification_delete_capabilities"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
@@ -50,12 +51,13 @@ test("versioned migrations apply once in order under a transaction lock", async 
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 10);
+  assert.equal(db.applied.size, 11);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
   const module = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
   const durableModule = await readFile(new URL("../src/migrations/009-durable-agent-jobs.mjs", import.meta.url), "utf8");
+  const authDeleteModule = await readFile(new URL("../src/migrations/011-auth-delete-capabilities.mjs", import.meta.url), "utf8");
   const baseline = await readFile(new URL("../migrations/0001_initial_schema.sql", import.meta.url), "utf8");
   const monitoring = await readFile(new URL("../migrations/0002_monitoring_source_checks.sql", import.meta.url), "utf8");
   const email = await readFile(new URL("../migrations/0003_email_verification.sql", import.meta.url), "utf8");
@@ -113,7 +115,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "tenant_row_level_security",
       "fair_monitor_scheduling",
       "durable_agent_jobs",
-      "ci_backed_release_gate_evidence"
+      "ci_backed_release_gate_evidence",
+      "scoped_verification_token_deletes"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = sql.replace(/^\s*--.*$/gm, "")
       .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
