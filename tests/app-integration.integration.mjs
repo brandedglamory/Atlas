@@ -93,6 +93,46 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(apiRoleCheck[0].registration_table_insert, false);
   assert.equal(apiRoleCheck[0].registration_status_update, true);
   assert.equal(apiRoleCheck[0].registration_table_update, false);
+  const apiVerificationSql = postgres("postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+  try {
+    const verificationUser = await adminSql.unsafe(
+      "INSERT INTO users(email,display_name,password_hash,role,email_verified) VALUES($1,$2,$3,'viewer',false) RETURNING id",
+      ["verification-capability@test.invalid", "Verification Capability", "test-password-hash"]
+    );
+    const verificationUserId = verificationUser[0].id;
+    const verificationHash = "a".repeat(64);
+    const issued = await apiVerificationSql.unsafe(
+      "SELECT public.atlas_replace_verification_token($1,$2,now()+interval '30 minutes') AS issued",
+      [verificationUserId, verificationHash]
+    );
+    assert.equal(issued[0].issued, true, "scoped function issues a token only for an active unverified account");
+    const stored = await adminSql.unsafe("SELECT token_hash FROM email_verification_tokens WHERE user_id=$1", [verificationUserId]);
+    assert.equal(stored[0].token_hash, verificationHash);
+    const consumed = await apiVerificationSql.unsafe(
+      "SELECT public.atlas_consume_verification_token($1) AS user_id",
+      [verificationHash]
+    );
+    assert.equal(consumed[0].user_id, verificationUserId, "token consumption atomically returns its owning account");
+    const replay = await apiVerificationSql.unsafe(
+      "SELECT public.atlas_consume_verification_token($1) AS user_id",
+      [verificationHash]
+    );
+    assert.equal(replay[0].user_id, null, "a verification token is one-time");
+    const expiredHash = "b".repeat(64);
+    await adminSql.unsafe(
+      "INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()-interval '1 minute')",
+      [verificationUserId, expiredHash]
+    );
+    const cleaned = await apiVerificationSql.unsafe("SELECT public.atlas_cleanup_expired_verification_tokens() AS deleted");
+    assert.ok(cleaned[0].deleted >= 1, "cleanup capability deletes expired tokens only");
+    await assert.rejects(
+      () => apiVerificationSql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1", [verificationUserId]),
+      /permission denied/i,
+      "API login must not have direct DELETE privilege"
+    );
+  } finally {
+    await apiVerificationSql.end();
+  }
   await adminSql.unsafe("CREATE ROLE atlas_archive_runtime LOGIN PASSWORD 'atlas_archive_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION");
   await adminSql.unsafe("GRANT CONNECT ON DATABASE atlas_test TO atlas_archive_runtime");
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_archive_runtime");
