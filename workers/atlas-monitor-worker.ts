@@ -54,11 +54,10 @@ async function fetchValidatedFeed(url,sourceKey,validator){
  try{
   const response=await fetch(url,{method:"GET",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(12000),headers:{"Accept":"application/json, application/geo+json"}});
   status=response.status;if(!response.ok)throw Error("HTTP "+response.status);
-  const contentType=response.headers.get("content-type")||"";
-  if(!/(application\/json|application\/[^;]+\+json)/i.test(contentType))throw Error("Unexpected JSON content type");
+  const contentType=response.headers.get("content-type")||"unknown";
   let payload;try{payload=JSON.parse(await readBoundedText(response,5*1024*1024))}catch(error){throw Error(String(error?.message||"Invalid JSON response").slice(0,160))}
   const checked=validator(payload),latency=Date.now()-started;
-  const detail=("HTTP "+status+"; accepted="+checked.records.length+"; rejected="+checked.rejected).slice(0,240);
+  const detail=("HTTP "+status+"; content-type="+contentType+"; accepted="+checked.records.length+"; rejected="+checked.rejected).slice(0,240);
   await ingestSql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES($1,true,$2,$3)",[sourceKey,latency,detail]);
   return {ok:true,statusCode:status,latencyMs:latency,records:checked.records,accepted:checked.records.length,rejected:checked.rejected,error:null};
  }catch(error){
@@ -195,7 +194,7 @@ if(backupResult.status==="failed"&&backupResult.error==="Backup bucket credentia
  await backupStatusSql.unsafe("INSERT INTO backup_runs(object_key,bytes,status,detail) VALUES($1,0,'failed',$2)",["unconfigured-"+Date.now(),backupResult.error]);
 }
 const appBase=Bun.env.RAILWAY_SERVICE_ATLAS_COMMAND_CENTRE_URL;
-const candidates=[appBase,"http://atlas-command-centre.railway.internal:8080"].filter(Boolean);
+const candidates=[appBase,...(atlasEnv==="staging"?[]:["http://atlas-command-centre.railway.internal:8080"])].filter(Boolean);
 let selfStatus="unavailable",selfDetail="No candidate URL";
 if(candidates.length===0&&atlasEnv==="staging"){selfStatus="not-configured";selfDetail="Staging external runner; no self URL configured"}
 for(const candidate of candidates){try{const base=candidate.startsWith("http://")||candidate.startsWith("https://")?candidate:"http://"+candidate;const t=Date.now(),response=await fetch(new URL("/healthz",base),{signal:AbortSignal.timeout(8000)});selfStatus=response.ok?"healthy":"unhealthy";selfDetail="HTTP "+response.status+" via "+new URL(base).host;await ingestSql.unsafe("INSERT INTO source_checks(source_key,ok,latency_ms,detail) VALUES('atlas_self',$1,$2,$3)",[response.ok,Date.now()-t,selfDetail]);if(response.ok)break}catch(err){selfDetail=String(err)}}

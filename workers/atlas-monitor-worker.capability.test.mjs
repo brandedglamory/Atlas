@@ -62,7 +62,15 @@ test("monitor worker container includes its shared runtime source modules", () =
   assert.match(dockerfile, /COPY --chown=bun:bun workers \.\/workers/);
 });
 
-test("staging external runner does not fail solely because no in-cluster self URL is configured", () => {
+test("staging external runner does not probe the production-only Railway internal hostname", () => {
+  assert.match(worker, /candidates=\[appBase,\.\.\.\(atlasEnv==="staging"\?\[\]:\["http:\/\/atlas-command-centre\.railway\.internal:8080"\]\)\]/);
   assert.match(worker, /candidates\.length===0&&atlasEnv==="staging"/);
   assert.match(worker, /selfStatus!=="healthy"&&selfStatus!=="not-configured"/);
+});
+
+test("validated JSON feeds are schema-checked even when providers send a nonstandard content type", () => {
+  assert.match(worker, /const contentType=response\.headers\.get\("content-type"\)\|\|"unknown"/);
+  assert.match(worker, /JSON\.parse\(await readBoundedText\(response,5\*1024\*1024\)\)/);
+  assert.doesNotMatch(worker, /Unexpected JSON content type/);
+  assert.match(worker, /NASA EONET schema does not contain an events array/);
 });
