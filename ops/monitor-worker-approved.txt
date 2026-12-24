@@ -6,3 +6,4 @@ Allowed hosts: ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech and ep-hidde
 Worker: workers/atlas-monitor-worker.ts
 ATLAS_BACKUP_ENABLED=false
 One run only; recurring monitor-worker execution remains disabled.
+Retry dispatch: 2026-12-24; approved one-off only after merged JSONB batch-binding fix; backup disabled; no recurring schedule.
