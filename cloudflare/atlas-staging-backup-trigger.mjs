@@ -1,10 +1,11 @@
 export default {
- async scheduled(controller, env, ctx) {
+ async scheduled(controller, env) {
+  console.log("ATLAS backup trigger invoked", JSON.stringify({ cron: controller.cron, scheduledTime: controller.scheduledTime }));
   if (env.ATLAS_BACKUP_TRIGGER_ENABLED !== "true") {
    console.log("ATLAS backup trigger disabled");
    return;
   }
-  ctx.waitUntil(runBackup(env, controller.scheduledTime));
+  return await runBackup(env, controller.scheduledTime);
  },
  async fetch() {
   return new Response("Not found", { status: 404 });
