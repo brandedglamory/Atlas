@@ -224,8 +224,8 @@ export async function runTenantIsolationProbe(apiSql) {
       if (visible.length !== 1 || visible[0].user_id !== viewerId || visible[0].id !== viewerRows[0]?.id) {
         throw new Error("Cross-tenant watchlist read isolation failed");
       }
-      const hiddenDelete = await tx.unsafe("DELETE FROM public.watchlists WHERE id=$1 RETURNING id", [ownerRows[0]?.id]);
-      if (hiddenDelete.length !== 0) throw new Error("Cross-tenant watchlist delete was not denied");
+      const [hiddenDelete] = await tx.unsafe("SELECT public.atlas_delete_own_watchlist($1) AS deleted", [ownerRows[0]?.id]);
+      if (hiddenDelete?.deleted !== false) throw new Error("Cross-tenant scoped watchlist delete was not denied");
 
       let insertDenied = false;
       try {
