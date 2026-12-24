@@ -63,6 +63,7 @@ jobs:
               "ATLAS_RETENTION_DATABASE_URL",
           ):
               parsed = urlparse(os.environ[key])
+              print(f"{key}: host={parsed.hostname}, database={parsed.path.lstrip(chr(47))}")
               if parsed.hostname not in expected_hosts or parsed.path.lstrip("/") != "atlas_staging":
                   raise SystemExit(f"{key} is not pinned to the isolated atlas_staging branch/database")
           PY
