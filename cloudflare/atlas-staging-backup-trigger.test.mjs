@@ -6,7 +6,7 @@ import { isVerifiedBackupSuccess } from "./atlas-staging-backup-trigger.mjs";
 const config = JSON.parse(fs.readFileSync("cloudflare/wrangler.atlas-staging-backup-trigger.jsonc", "utf8"));
 const source = fs.readFileSync("cloudflare/atlas-staging-backup-trigger.mjs", "utf8");
 
-test("backup trigger is staging-only, non-public, and scheduled daily", () => {
+test("backup trigger is staging-only, non-public, and temporarily scheduled every five minutes", () => {
   assert.equal(config.name, "atlas-staging-backup-trigger");
   assert.equal(config.workers_dev, false);
   assert.deepEqual(config.triggers.crons, ["*/5 * * * *"]);
@@ -18,9 +18,11 @@ test("backup trigger is staging-only, non-public, and scheduled daily", () => {
   assert.doesNotMatch(JSON.stringify(config), /production|secret|token/i);
 });
 
-test("only the scheduled handler can invoke the backup; fetch always returns 404", () => {
-  assert.match(source, /async scheduled\(controller, env, ctx\)/);
-  assert.match(source, /ctx\.waitUntil\(runBackup\(env, controller\.scheduledTime\)\)/);
+test("scheduled handler awaits the backup and fetch always returns 404", () => {
+  assert.match(source, /async scheduled\(controller, env\)/);
+  assert.match(source, /return await runBackup\(env, controller\.scheduledTime\)/);
+  assert.match(source, /ATLAS backup trigger invoked/);
+  assert.doesNotMatch(source, /ctx\.waitUntil/);
   assert.match(source, /async fetch\(\)\s*\{\s*return new Response\("Not found", \{ status: 404 \}\);\s*\}/);
   const fetchBlock = source.match(/async fetch\(\)[\s\S]*?\n \}/)?.[0] || "";
   assert.doesNotMatch(fetchBlock, /runBackup|ATLAS_BACKUP_TRIGGER_SECRET|await fetch\s*\(/);
