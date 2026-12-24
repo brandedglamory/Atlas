@@ -22,3 +22,27 @@ test("invalid timestamps fail closed", () => {
   assert.throws(() => isBackupDueToday("not-a-date", Date.parse("2026-12-17T02:00:00Z")), /invalid/);
   assert.throws(() => isBackupDueToday(null, Number.NaN), /current timestamp/);
 });
+
+test("a same-day backup predating the latest schema migration is due again", () => {
+  assert.equal(isBackupDueToday(
+    "2026-12-24T03:00:00.000Z",
+    Date.parse("2026-12-24T14:00:00Z"),
+    "2026-12-24T13:30:00.000Z"
+  ), true);
+});
+
+test("a same-day backup after the latest schema migration suppresses duplicate backups", () => {
+  assert.equal(isBackupDueToday(
+    "2026-12-24T13:45:00.000Z",
+    Date.parse("2026-12-24T14:00:00Z"),
+    "2026-12-24T13:30:00.000Z"
+  ), false);
+});
+
+test("an invalid latest migration timestamp fails closed", () => {
+  assert.throws(() => isBackupDueToday(
+    "2026-12-24T03:00:00.000Z",
+    Date.parse("2026-12-24T14:00:00Z"),
+    "not-a-date"
+  ), /latest migration timestamp is invalid/);
+});
