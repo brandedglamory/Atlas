@@ -23,8 +23,9 @@ test("monitor worker requires independent, verified capability connections", () 
 
 test("monitor, queue, ingestion, backup status and retention SQL route to their own capability", () => {
   assert.match(worker, /ingestSql\.unsafe\("INSERT INTO source_checks/);
-  assert.match(worker, /ingestSql\.unsafe\("INSERT INTO knowledge_nodes/);
-  assert.match(worker, /ingestSql\.unsafe\("INSERT INTO knowledge_edges/);
+  assert.match(worker, /upsertKnowledgeGraphBatch\(ingestSql/);
+  assert.doesNotMatch(worker, /INSERT INTO knowledge_nodes/);
+  assert.doesNotMatch(worker, /INSERT INTO knowledge_edges/);
   assert.match(worker, /monitorSql\.unsafe\("WITH due AS/);
   assert.match(worker, /monitorSql\.unsafe\("WITH due AS/);
   assert.match(worker, /monitorSql\.unsafe\("INSERT INTO endpoint_monitor_checks/);
