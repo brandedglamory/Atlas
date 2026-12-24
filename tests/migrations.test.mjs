@@ -136,7 +136,7 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(authDeleteModule, /atlas_consume_verification_token/);
   assert.match(scopedDeleteModule, /version: 12,\s*name: "scoped_api_delete_capabilities"/);
   assert.match(scopedDeleteModule, /SECURITY DEFINER/);
-  assert.match(revokeAuthenticatedModule, /version:\\s*13,\\s*name: "revoke_authenticated_definer_execute"/);
+  assert.match(revokeAuthenticatedModule, /version:\s*13,\s*name: "revoke_authenticated_definer_execute"/);
   assert.match(revokeAuthenticatedModule, /FROM authenticated/);
   for (const fn of ["atlas_delete_session_by_token_hash", "atlas_revoke_other_sessions", "atlas_revoke_user_sessions", "atlas_delete_own_account", "atlas_delete_own_watchlist", "atlas_delete_own_monitor"]) assert.ok(scopedDeleteModule.includes(fn));
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
