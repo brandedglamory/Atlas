@@ -76,6 +76,9 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(module, /version: 7, name: "tenant_row_level_security"/);
   assert.match(module, /version: 8, name: "fair_monitor_scheduling"/);
   assert.match(durableModule, /version:\s*9,\s*name: "durable_agent_job_engine"/);
+  assert.match(authDeleteModule, /version: 11,\s*name: "scoped_email_verification_delete_capabilities"/);
+  assert.match(authDeleteModule, /SECURITY DEFINER/);
+  assert.match(authDeleteModule, /atlas_consume_verification_token/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
