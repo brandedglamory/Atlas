@@ -82,9 +82,9 @@ test("registration creates no session until a one-time email token is consumed",
   assert.match(registration, /verificationRequired:true/);
   assert.doesNotMatch(registration, /INSERT INTO sessions/);
   assert.match(auth, /if\(!r\[0\]\.email_verified\)/);
-  assert.match(source, /DELETE FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) RETURNING user_id/);
+  assert.match(source, /atlas_consume_verification_token/);
   assert.doesNotMatch(source, /SELECT user_id FROM email_verification_tokens WHERE token_hash=\$1 AND expires_at>now\(\) FOR UPDATE/);
-  assert.match(source, /DELETE FROM email_verification_tokens WHERE user_id=\$1/);
+  assert.match(source, /atlas_replace_verification_token/);
   assert.match(source, /INSERT INTO sessions\(user_id,token_hash,expires_at\)/);
 });
 
@@ -95,7 +95,7 @@ test("verification resend is rate limited and does not reveal account existence"
   assert.match(route, /attempts>3/);
   assert.match(route, /If the account needs verification, a new link has been sent/);
   assert.doesNotMatch(route, /status:503/);
-  assert.match(route, /DELETE FROM email_verification_tokens WHERE expires_at<now\(\)/);
+  assert.match(route, /atlas_cleanup_expired_verification_tokens/);
 });
 
 test("verification landing page uses a nonce and suppresses token referrers", () => {
