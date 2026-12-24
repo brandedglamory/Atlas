@@ -37,7 +37,7 @@ GRANT SELECT ON TABLE
 -- Authentication and account lifecycle operations.
 GRANT INSERT (email, display_name, password_hash, role, email_verified),
   UPDATE (password_hash, email_verified, role, disabled)
-TO atlas_api_runtime;
+  ON TABLE public.users TO atlas_api_runtime;
 GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime;
 GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime;
 GRANT EXECUTE ON FUNCTION public.atlas_cleanup_expired_verification_tokens(), public.atlas_replace_verification_token(uuid,text,timestamptz), public.atlas_consume_verification_token(text) TO atlas_api_runtime;
