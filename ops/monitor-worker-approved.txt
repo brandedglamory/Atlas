@@ -1,8 +1,11 @@
-Previously approved one-off staging monitor/queue/retention worker run.
+APPROVED_ONE_OFF_ATLAS_STAGING_MONITOR_WORKER_2026-12-24
 
-Target: Neon ATLAS-staging-isolated / br-fancy-lake-b6www71k / atlas_staging
-Allowed hosts: ep-nameless-darkness-b6fs55l8.c-2.sa-east-1.aws.neon.tech and ep-nameless-darkness-b6fs55l8-pooler.c-2.sa-east-1.aws.neon.tech
+Target: Neon ATLAS-staging-isolated / branch br-fancy-lake-b6www71k / database atlas_staging
+Direct endpoint: ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech
+Allowed endpoint hosts: ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech and ep-hidden-cloud-b6opc1lj-pooler.c-2.sa-east-1.aws.neon.tech
+Runtime logins: atlas_ingest_runtime, atlas_monitor_runtime, atlas_queue_runtime, atlas_backup_status_runtime, atlas_retention_runtime
+Capability roles: atlas_ingest_writer, atlas_monitor_writer, atlas_queue_writer, atlas_backup_status_reader, atlas_retention_writer
 Worker: workers/atlas-monitor-worker.ts
 ATLAS_BACKUP_ENABLED=false
 
-This marker authorizes one isolated staging execution only. The recurring ATLAS_STAGING_MONITOR_WORKER_ENABLED variable remains disabled. Remove this marker and the one-off workflow immediately after the run.
+This marker authorizes one isolated staging execution only. The recurring ATLAS_STAGING_MONITOR_WORKER_ENABLED variable remains disabled. The workflow validates every secret's exact host, database and login role before executing. Remove this marker and the one-off workflow immediately after the run.
