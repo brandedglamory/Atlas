@@ -1,0 +1,8 @@
+APPROVED_ONE_OFF_ATLAS_STAGING_MONITOR_WORKER_RETRY_2026-12-24
+
+Retry of the previously approved isolated staging monitor/queue/retention worker run after PR #341 batched knowledge graph upserts.
+Target: Neon ATLAS-staging-isolated / br-fancy-lake-b6www71k / atlas_staging
+Allowed hosts: ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech and ep-hidden-cloud-b6opc1lj-pooler.c-2.sa-east-1.aws.neon.tech
+Worker: workers/atlas-monitor-worker.ts
+ATLAS_BACKUP_ENABLED=false
+One run only; recurring monitor-worker execution remains disabled.

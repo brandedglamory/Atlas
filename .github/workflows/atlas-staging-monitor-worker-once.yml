@@ -1,0 +1,88 @@
+name: ATLAS approved one-off isolated staging monitor worker retry
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/atlas-staging-monitor-worker-once.yml"
+      - "ops/monitor-worker-approved.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-monitor-worker-once
+  cancel-in-progress: false
+
+jobs:
+  monitor-worker:
+    if: ${{ github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'trigger one-off staging monitor worker') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: test
+    steps:
+      - name: Check out validated source
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install locked production dependencies
+        run: bun install --frozen-lockfile --production
+
+      - name: Require the retry approval marker and exact staging capability URLs
+        env:
+          ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+          ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+          ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(head -n 1 ops/monitor-worker-approved.txt)" = "APPROVED_ONE_OFF_ATLAS_STAGING_MONITOR_WORKER_RETRY_2026-12-24"
+          for key in ATLAS_INGEST_DATABASE_URL ATLAS_MONITOR_DATABASE_URL ATLAS_QUEUE_DATABASE_URL ATLAS_BACKUP_STATUS_DATABASE_URL ATLAS_RETENTION_DATABASE_URL; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::Missing required staging environment secret: $key"
+              exit 1
+            fi
+          done
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse, unquote
+          allowed_hosts = {
+              "ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech",
+              "ep-hidden-cloud-b6opc1lj-pooler.c-2.sa-east-1.aws.neon.tech",
+          }
+          expected_users = {
+              "ATLAS_INGEST_DATABASE_URL": "atlas_ingest_runtime",
+              "ATLAS_MONITOR_DATABASE_URL": "atlas_monitor_runtime",
+              "ATLAS_QUEUE_DATABASE_URL": "atlas_queue_runtime",
+              "ATLAS_BACKUP_STATUS_DATABASE_URL": "atlas_backup_status_runtime",
+              "ATLAS_RETENTION_DATABASE_URL": "atlas_retention_runtime",
+          }
+          for key, expected_user in expected_users.items():
+              parsed = urlparse(os.environ[key])
+              if parsed.scheme not in ("postgres", "postgresql"):
+                  raise SystemExit(f"{key} is not a PostgreSQL URL")
+              if parsed.hostname not in allowed_hosts:
+                  raise SystemExit(f"{key} is not pinned to the isolated staging host")
+              if unquote(parsed.path.lstrip("/")) != "atlas_staging":
+                  raise SystemExit(f"{key} is not pinned to atlas_staging")
+              if unquote(parsed.username or "") != expected_user or not parsed.password:
+                  raise SystemExit(f"{key} does not use its designated non-admin login")
+          PY
+
+      - name: Run the optimized one-off isolated staging monitor, queue and retention worker
+        env:
+          ATLAS_ENV: staging
+          ATLAS_DATABASE_NAME: atlas_staging
+          ATLAS_BACKUP_ENABLED: "false"
+          ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+          ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+          ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+        run: bun run workers/atlas-monitor-worker.ts

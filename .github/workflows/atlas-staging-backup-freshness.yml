@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - ".github/workflows/atlas-staging-backup-freshness.yml"
+      - ".github/workflows/atlas-staging-monitor-worker-once.yml"
+      - "ops/monitor-worker-approved.txt"
       - "workers/verify-staging-backup.mjs"
       - "workers/verify-staging-backup.test.mjs"
       - "workers/backup-encryption.mjs"
