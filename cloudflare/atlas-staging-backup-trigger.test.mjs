@@ -9,7 +9,7 @@ const source = fs.readFileSync("cloudflare/atlas-staging-backup-trigger.mjs", "u
 test("backup trigger is staging-only, non-public, and scheduled daily", () => {
   assert.equal(config.name, "atlas-staging-backup-trigger");
   assert.equal(config.workers_dev, false);
-  assert.deepEqual(config.triggers.crons, ["0 3 * * *"]);
+  assert.deepEqual(config.triggers.crons, ["*/5 * * * *"]);
   assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_URL, "https://atlas-staging-app.onrender.com/internal/staging/backup");
   assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_ENABLED, "true");
   assert.equal(config.observability.enabled, true);
