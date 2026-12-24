@@ -43,7 +43,7 @@ function chunks(items,size){
 }
 
 export async function upsertKnowledgeGraphBatch(sql,{nodes=[],edges=[],batchSize=200}={}){
- if(!sql||typeof sql.unsafe!=="function")throw new Error("A role-scoped SQL client is required");
+ if(!sql||typeof sql.unsafe!=="function"||typeof sql.json!=="function")throw new Error("A role-scoped SQL client with JSON parameter support is required");
  if(!Array.isArray(nodes)||!Array.isArray(edges))throw new Error("Knowledge graph nodes and edges must be arrays");
  if(!Number.isInteger(batchSize)||batchSize<1||batchSize>500)throw new Error("Knowledge graph batch size must be an integer from 1 to 500");
 
@@ -56,8 +56,8 @@ export async function upsertKnowledgeGraphBatch(sql,{nodes=[],edges=[],batchSize
  const edgeRows=[...uniqueEdges.values()];
  const nodeChunks=chunks(nodeRows,batchSize);
  const edgeChunks=chunks(edgeRows,batchSize);
- for(const batch of nodeChunks)await sql.unsafe(NODE_UPSERT_SQL,[JSON.stringify(batch)]);
- for(const batch of edgeChunks)await sql.unsafe(EDGE_UPSERT_SQL,[JSON.stringify(batch)]);
+ for(const batch of nodeChunks)await sql.unsafe(NODE_UPSERT_SQL,[sql.json(batch)]);
+ for(const batch of edgeChunks)await sql.unsafe(EDGE_UPSERT_SQL,[sql.json(batch)]);
  return {
   nodeUpsertAttempts:nodeRows.length,
   edgeUpsertAttempts:edgeRows.length,
