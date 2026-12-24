@@ -93,7 +93,6 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [10, "ci_backed_release_gate_evidence"],
     [11, "scoped_email_verification_delete_capabilities"],
     [12, "scoped_api_delete_capabilities"],
-    [12, "scoped_api_delete_capabilities"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
