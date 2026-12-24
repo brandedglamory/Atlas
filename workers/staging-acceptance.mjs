@@ -127,7 +127,7 @@ async function verifyApiRuntime(apiSql) {
       role.rolcreatedb !== false || role.rolcreaterole !== false || role.rolbypassrls !== false ||
       Number(role.memberships) !== 0 || role.can_read_users !== true || role.can_insert_users !== true ||
       role.can_insert_users_table !== false || role.can_insert_watchlists !== true ||
-      role.can_insert_watchlists_table !== false || role.can_delete_watchlists !== true ||
+      role.can_insert_watchlists_table !== false || role.can_delete_watchlists !== false ||
       role.can_read_migrations !== true || role.can_write_migrations !== false ||
       role.can_write_release_evidence !== false || role.can_write_graph !== false ||
       role.can_read_backup_runs !== true || role.can_insert_backup_runs !== true ||
@@ -150,6 +150,7 @@ async function verifyApiRuntime(apiSql) {
     backupHistoryAppendOnly: true,
     auditHistoryAppendOnly: true,
     watchlistUpdatesDenied: true,
+    watchlistDeletesDenied: true,
     agentJobDeletesDenied: true
   };
 }
