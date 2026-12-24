@@ -1,5 +1,5 @@
 -- Replace direct API table DELETE grants with narrowly scoped database capabilities.
--- All SECURITY DEFINER functions are created by atlas_owner, use a fixed search path,
+-- SECURITY DEFINER functions are created by atlas_owner, use a fixed search path,
 -- and are revoked from PUBLIC before explicit EXECUTE grants are applied by the ACL contract.
 
 CREATE OR REPLACE FUNCTION public.atlas_delete_session_by_token_hash(p_token_hash text)
@@ -71,6 +71,7 @@ CREATE OR REPLACE FUNCTION public.atlas_delete_own_account(p_user_id uuid)
         RAISE EXCEPTION 'account deletion identity mismatch' USING ERRCODE = '42501';
       END IF;
       PERFORM pg_catalog.pg_advisory_xact_lock(7182242);
+      LOCK TABLE public.users IN SHARE ROW EXCLUSIVE MODE;
       SELECT role INTO account_role FROM public.users WHERE id = p_user_id FOR UPDATE;
       IF account_role IS NULL THEN
         RETURN false;
