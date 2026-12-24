@@ -61,8 +61,10 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(apiRoleCheck[0].verification_cleanup_execute, true);
   assert.equal(apiRoleCheck[0].verification_replace_execute, true);
   assert.equal(apiRoleCheck[0].verification_consume_execute, true);
-  const verificationFunctions = await adminSql.unsafe("SELECT p.proname, r.rolname AS owner, p.prosecdef AS security_definer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='public' AND p.proname IN ('atlas_cleanup_expired_verification_tokens','atlas_replace_verification_token','atlas_consume_verification_token') ORDER BY p.proname");
-  assert.equal(verificationFunctions.length, 3);
+  for (const key of ["users_delete","sessions_delete","watchlists_delete","monitors_delete"]) assert.equal(apiRoleCheck[0][key], false);
+  for (const key of ["delete_session_execute","revoke_other_sessions_execute","revoke_user_sessions_execute","delete_own_account_execute","delete_own_watchlist_execute","delete_own_monitor_execute"]) assert.equal(apiRoleCheck[0][key], true);
+  const verificationFunctions = await adminSql.unsafe("SELECT p.proname, r.rolname AS owner, p.prosecdef AS security_definer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='public' AND p.proname IN ('atlas_cleanup_expired_verification_tokens','atlas_replace_verification_token','atlas_consume_verification_token','atlas_delete_session_by_token_hash','atlas_revoke_other_sessions','atlas_revoke_user_sessions','atlas_delete_own_account','atlas_delete_own_watchlist','atlas_delete_own_monitor') ORDER BY p.proname");
+  assert.equal(verificationFunctions.length, 9);
   for (const fn of verificationFunctions) {
     assert.equal(fn.owner, "atlas_owner", "capability functions must not be owned by a superuser");
     assert.equal(fn.security_definer, true);
