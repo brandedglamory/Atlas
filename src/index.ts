@@ -202,8 +202,6 @@ if(u.pathname==="/api/auth/verification/resend"&&req.method==="POST"){
   const tokenHash=await sha(token),issued=await sql.unsafe("SELECT public.atlas_replace_verification_token($1,$2,now()+interval '30 minutes') AS issued",[users[0].id,tokenHash]);
   if(issued[0]?.issued)try{await sendVerificationEmail({to:users[0].email,token,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL,apiUrl:Bun.env.RESEND_API_URL})}
   catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:users[0].id,errorType:error?.name||"Error"}))}
-  try{await sendVerificationEmail({to:users[0].email,token,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL,apiUrl:Bun.env.RESEND_API_URL})}
-  catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:users[0].id,errorType:error?.name||"Error"}))}
  }
  return Response.json({message:"If the account needs verification, a new link has been sent."},{status:202,headers});
 }
