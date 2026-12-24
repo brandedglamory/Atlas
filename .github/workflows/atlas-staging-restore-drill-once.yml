@@ -1,4 +1,5 @@
 name: ATLAS approved one-off disposable staging restore drill
+# trigger one-off staging restore after sanitized target diagnostics
 
 on:
   push:
