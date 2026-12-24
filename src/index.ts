@@ -195,12 +195,13 @@ if(u.pathname==="/api/auth/verification/resend"&&req.method==="POST"){
  await sql.unsafe("INSERT INTO auth_rate_limits(rate_key,window_start,attempts) VALUES($1,now(),1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN auth_rate_limits.window_start<now()-interval '1 hour' THEN 1 ELSE auth_rate_limits.attempts+1 END,window_start=CASE WHEN auth_rate_limits.window_start<now()-interval '1 hour' THEN now() ELSE auth_rate_limits.window_start END",[rateKey]);
  const attempts=await sql.unsafe("SELECT attempts FROM auth_rate_limits WHERE rate_key=$1",[rateKey]);
  if(attempts[0].attempts>3)return Response.json({error:"Too many verification requests. Try again later."},{status:429,headers});
- await sql.unsafe("DELETE FROM email_verification_tokens WHERE expires_at<now()");
+ await sql.unsafe("SELECT public.atlas_cleanup_expired_verification_tokens()");
  const users=await sql.unsafe("SELECT id,email FROM users WHERE email=$1 AND email_verified=false AND disabled=false LIMIT 1",[email]);
  if(users.length){
   const token=newToken();
-  await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[users[0].id]);
-  await sql.unsafe("INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[users[0].id,await sha(token)]);
+  const tokenHash=await sha(token),issued=await sql.unsafe("SELECT public.atlas_replace_verification_token($1,$2,now()+interval '30 minutes') AS issued",[users[0].id,tokenHash]);
+  if(issued[0]?.issued)try{await sendVerificationEmail({to:users[0].email,token,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL,apiUrl:Bun.env.RESEND_API_URL})}
+  catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:users[0].id,errorType:error?.name||"Error"}))}
   try{await sendVerificationEmail({to:users[0].email,token,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL,apiUrl:Bun.env.RESEND_API_URL})}
   catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:users[0].id,errorType:error?.name||"Error"}))}
  }
@@ -211,11 +212,10 @@ if(u.pathname==="/api/auth/verify"&&req.method==="POST"){
  if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))return Response.json({error:"Verification link is invalid or expired."},{status:400,headers});
  const tokenHash=await sha(token),sessionToken=newToken();
  const user=await sql.begin(async tx=>{
-  const tokens=await tx.unsafe("DELETE FROM email_verification_tokens WHERE token_hash=$1 AND expires_at>now() RETURNING user_id",[tokenHash]);
-  if(!tokens.length)return null;
+  const tokens=await tx.unsafe("SELECT public.atlas_consume_verification_token($1) AS user_id",[tokenHash]);
+  if(!tokens[0]?.user_id)return null;
   const rows=await tx.unsafe("UPDATE users SET email_verified=true WHERE id=$1 AND disabled=false RETURNING id,email,display_name,role",[tokens[0].user_id]);
   if(!rows.length)return null;
-  await tx.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[rows[0].id]);
   await tx.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[rows[0].id,await sha(sessionToken)]);
   await setRequestDatabaseContext(tx,rows[0]);await tx.unsafe("INSERT INTO audit_events(user_id,action,entity_type,entity_id,details) VALUES($1,'account.email.verify','user',$2,$3::jsonb)",[rows[0].id,String(rows[0].id),JSON.stringify({method:"one-time-email-token"})]);
   return rows[0];
@@ -248,10 +248,10 @@ if((u.pathname==="/api/auth/register"||u.pathname==="/api/auth/login")&&req.meth
    return r[0];
   });
   if(usr.bootstrapRequired)return Response.json({message:"If this address can be registered, a verification email will be sent.",verificationRequired:true},{status:202,headers});
-  await sql.unsafe("DELETE FROM email_verification_tokens WHERE expires_at<now()");
+  await sql.unsafe("SELECT public.atlas_cleanup_expired_verification_tokens()");
   const verificationToken=newToken();
-  await sql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1",[usr.id]);
-  await sql.unsafe("INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[usr.id,await sha(verificationToken)]);
+  const verificationHash=await sha(verificationToken),issued=await sql.unsafe("SELECT public.atlas_replace_verification_token($1,$2,now()+interval '30 minutes') AS issued",[usr.id,verificationHash]);
+  if(!issued[0]?.issued)throw new Error("Unable to issue email verification token");
   try{await sendVerificationEmail({to:usr.email,token:verificationToken,apiKey:Bun.env.RESEND_API_KEY,from:Bun.env.ATLAS_FROM_EMAIL,publicUrl:Bun.env.ATLAS_PUBLIC_URL,apiUrl:Bun.env.RESEND_API_URL})}
   catch(error){console.error("ATLAS_VERIFICATION_EMAIL_FAILED",JSON.stringify({userId:usr.id,errorType:error?.name||"Error"}));return Response.json({message:"If this address can be registered, a verification email will be sent.",verificationRequired:true},{status:202,headers})}
   await writeAudit(usr.id,"account.register.pending_verification","user",usr.id,{},usr);
