@@ -36,6 +36,7 @@ try {
   await sql.unsafe("GRANT INSERT (email, display_name, password_hash, role, email_verified), UPDATE (password_hash, email_verified, role, disabled) ON TABLE public.users TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime");
+  await sql.unsafe("REVOKE ALL ON FUNCTION public.atlas_cleanup_expired_verification_tokens(), public.atlas_replace_verification_token(uuid,text,timestamptz), public.atlas_consume_verification_token(text), public.atlas_delete_session_by_token_hash(text), public.atlas_revoke_other_sessions(uuid,text), public.atlas_revoke_user_sessions(uuid), public.atlas_delete_own_account(uuid), public.atlas_delete_own_watchlist(uuid), public.atlas_delete_own_monitor(uuid) FROM authenticated");
   await sql.unsafe("GRANT EXECUTE ON FUNCTION public.atlas_cleanup_expired_verification_tokens(), public.atlas_replace_verification_token(uuid,text,timestamptz), public.atlas_consume_verification_token(text) TO atlas_api_runtime");
   await sql.unsafe("GRANT EXECUTE ON FUNCTION public.atlas_delete_session_by_token_hash(text), public.atlas_revoke_other_sessions(uuid,text), public.atlas_revoke_user_sessions(uuid), public.atlas_delete_own_account(uuid), public.atlas_delete_own_watchlist(uuid), public.atlas_delete_own_monitor(uuid) TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime");
@@ -141,6 +142,8 @@ try {
     has_table_privilege('atlas_api_runtime','public.endpoint_monitors','UPDATE') AS api_runtime_update_endpoint_monitors,
     has_table_privilege('atlas_api_runtime','public.endpoint_monitors','DELETE') AS api_runtime_delete_endpoint_monitors,
     has_function_privilege('atlas_api_runtime','public.atlas_delete_session_by_token_hash(text)','EXECUTE') AS api_runtime_delete_session_by_token_hash,
+    has_function_privilege('authenticated','public.atlas_delete_session_by_token_hash(text)','EXECUTE') AS authenticated_delete_session_by_token_hash,
+    has_function_privilege('authenticated','public.atlas_delete_own_account(uuid)','EXECUTE') AS authenticated_delete_own_account,
     has_function_privilege('atlas_api_runtime','public.atlas_revoke_other_sessions(uuid,text)','EXECUTE') AS api_runtime_revoke_other_sessions,
     has_function_privilege('atlas_api_runtime','public.atlas_revoke_user_sessions(uuid)','EXECUTE') AS api_runtime_revoke_user_sessions,
     has_function_privilege('atlas_api_runtime','public.atlas_delete_own_account(uuid)','EXECUTE') AS api_runtime_delete_own_account,
@@ -279,7 +282,8 @@ try {
     "backup_insert_release_evidence", "backup_update_release_evidence", "backup_delete_release_evidence", "backup_truncate_release_evidence",
     "runtime_delete_nodes", "runtime_delete_edges", "runtime_insert_source_checks",
     "runtime_update_source_checks", "runtime_insert_migrations", "runtime_update_audit",
-    "runtime_delete_audit", "runtime_update_backups", "runtime_delete_backups"
+    "runtime_delete_audit", "runtime_update_backups", "runtime_delete_backups",
+    "authenticated_delete_session_by_token_hash", "authenticated_delete_own_account"
   ];
   if (mustBeTrue.some(key => roles[key] !== true) || mustBeFalse.some(key => roles[key] !== false)) {
     throw new Error("Least-privilege role verification failed");
