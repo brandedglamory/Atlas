@@ -1,0 +1,80 @@
+name: ATLAS approved one-off isolated staging monitor worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/atlas-staging-monitor-worker-once.yml"
+      - "ops/monitor-worker-approved.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-monitor-worker-once
+  cancel-in-progress: false
+
+jobs:
+  monitor-worker:
+    if: ${{ github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'trigger one-off staging monitor worker') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: test
+    steps:
+      - name: Check out validated source
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install locked production dependencies
+        run: bun install --frozen-lockfile --production
+
+      - name: Require exact isolated staging capability URLs
+        env:
+          ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+          ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+          ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for key in ATLAS_INGEST_DATABASE_URL ATLAS_MONITOR_DATABASE_URL ATLAS_QUEUE_DATABASE_URL ATLAS_BACKUP_STATUS_DATABASE_URL ATLAS_RETENTION_DATABASE_URL; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::Missing required staging environment secret: $key"
+              exit 1
+            fi
+          done
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          expected_hosts = {
+              "ep-nameless-darkness-b6fs55l8.c-2.sa-east-1.aws.neon.tech",
+              "ep-nameless-darkness-b6fs55l8-pooler.c-2.sa-east-1.aws.neon.tech",
+          }
+          for key in (
+              "ATLAS_INGEST_DATABASE_URL",
+              "ATLAS_MONITOR_DATABASE_URL",
+              "ATLAS_QUEUE_DATABASE_URL",
+              "ATLAS_BACKUP_STATUS_DATABASE_URL",
+              "ATLAS_RETENTION_DATABASE_URL",
+          ):
+              parsed = urlparse(os.environ[key])
+              if parsed.hostname not in expected_hosts or parsed.path.lstrip("/") != "atlas_staging":
+                  raise SystemExit(f"{key} is not pinned to the isolated atlas_staging branch/database")
+          PY
+
+      - name: Run the one-off isolated staging monitor, queue and retention worker
+        env:
+          ATLAS_ENV: staging
+          ATLAS_DATABASE_NAME: atlas_staging
+          ATLAS_BACKUP_ENABLED: "false"
+          ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
+          ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
+          ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
+          ATLAS_BACKUP_STATUS_DATABASE_URL: ${{ secrets.ATLAS_BACKUP_STATUS_DATABASE_URL }}
+          ATLAS_RETENTION_DATABASE_URL: ${{ secrets.ATLAS_RETENTION_DATABASE_URL }}
+        run: bun run workers/atlas-monitor-worker.ts
