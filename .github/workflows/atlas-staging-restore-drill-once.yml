@@ -57,6 +57,8 @@ jobs:
           import os
           from urllib.parse import urlparse
           parsed = urlparse(os.environ["ATLAS_RESTORE_DATABASE_URL"])
+          print(f"Configured restore host: {parsed.hostname}")
+          print(f"Configured restore database: {parsed.path.lstrip(chr(47))}")
           if parsed.hostname != "ep-odd-breeze-b6u0njc7.c-2.sa-east-1.aws.neon.tech":
               raise SystemExit("Restore URL host does not match the pinned disposable staging endpoint")
           if parsed.path.lstrip("/") != "atlas_staging_restore_20261219":
