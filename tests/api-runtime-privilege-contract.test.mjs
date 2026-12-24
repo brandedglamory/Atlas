@@ -36,7 +36,7 @@ test("migration verifies the required and denied API table privileges", () => {
     "api_runtime_no_role_memberships", "api_runtime_read_release_definitions", "api_runtime_read_release_evidence",
     "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions",
-    "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
+    "api_runtime_insert_verification_tokens", "api_runtime_cleanup_verification_tokens", "api_runtime_replace_verification_token", "api_runtime_consume_verification_token",
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
@@ -48,7 +48,7 @@ test("migration verifies the required and denied API table privileges", () => {
   for (const key of [
     "api_runtime_read_users", "api_runtime_insert_users", "api_runtime_update_users",
     "api_runtime_insert_release_evidence", "api_runtime_update_release_evidence", "api_runtime_delete_release_evidence",
-    "api_runtime_update_sessions", "api_runtime_update_verification_tokens",
+    "api_runtime_update_sessions", "api_runtime_update_verification_tokens", "api_runtime_delete_verification_tokens",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",
     "api_runtime_update_agent_jobs", "api_runtime_delete_agent_jobs", "api_runtime_update_audit", "api_runtime_delete_audit",
