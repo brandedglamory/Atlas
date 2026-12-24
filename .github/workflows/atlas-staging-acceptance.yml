@@ -21,6 +21,7 @@ on:
       - "workers/staging-acceptance.test.mjs"
       - "workers/role-scoped-sql.mjs"
       - "docs/PRODUCTION_READINESS.md"
+      - "cloudflare/wrangler.atlas-staging-backup-trigger.jsonc"
       - "src/**"
   schedule:
     - cron: "*/30 * * * *"
