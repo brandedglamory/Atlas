@@ -26,7 +26,7 @@ test("staging migration rebuilds API grants from an explicit table allowlist", (
   assert.ok(migration.includes("GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified) ON TABLE public.users TO atlas_api_runtime"));
   assert.ok(migration.includes("GRANT SELECT ON TABLE public.watchlists,") && migration.includes("public.release_gate_evidence TO atlas_api_runtime"));
   for (const pattern of requiredGrantStatements) assert.match(migration, pattern);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.atlas_cleanup_expired_verification_tokens/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.atlas_cleanup_expired_verification_tokens/);
   assert.match(migration, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON TABLES FROM atlas_api_runtime/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM atlas_api_runtime/);
@@ -71,7 +71,7 @@ test("standalone staging ACL SQL matches the same least-privilege allowlist", ()
   assert.ok(acl.includes("GRANT SELECT (id, email, display_name, password_hash, role, disabled, created_at, email_verified)") && acl.includes("ON TABLE public.users TO atlas_api_runtime"));
   assert.ok(acl.includes("GRANT SELECT ON TABLE") && acl.includes("public.watchlists,") && acl.includes("public.release_gate_evidence TO atlas_api_runtime"));
   for (const pattern of requiredGrantStatements) assert.match(acl, pattern);
-  assert.match(acl, /GRANT EXECUTE ON FUNCTION public\\.atlas_cleanup_expired_verification_tokens/);
+  assert.match(acl, /GRANT EXECUTE ON FUNCTION public\.atlas_cleanup_expired_verification_tokens/);
   assert.match(acl, /REVOKE UPDATE, DELETE ON TABLE public\.agent_jobs FROM atlas_api_runtime/);
   assert.match(acl, /GRANT USAGE ON SEQUENCE[\s\S]*public\.endpoint_monitor_checks_id_seq/);
   assert.doesNotMatch(acl, /public\.knowledge_edges_id_seq/);
