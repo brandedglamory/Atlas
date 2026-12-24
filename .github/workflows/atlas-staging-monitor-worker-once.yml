@@ -18,7 +18,7 @@ jobs:
   monitor-worker:
     if: ${{ github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'trigger one-off staging monitor worker') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     environment: test
     steps:
       - name: Check out validated source
@@ -32,8 +32,9 @@ jobs:
       - name: Install locked production dependencies
         run: bun install --frozen-lockfile --production
 
-      - name: Require exact isolated staging capability URLs
+      - name: Require approval marker and validate exact staging capability targets
         env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           ATLAS_INGEST_DATABASE_URL: ${{ secrets.ATLAS_INGEST_DATABASE_URL }}
           ATLAS_MONITOR_DATABASE_URL: ${{ secrets.ATLAS_MONITOR_DATABASE_URL }}
           ATLAS_QUEUE_DATABASE_URL: ${{ secrets.ATLAS_QUEUE_DATABASE_URL }}
@@ -42,29 +43,39 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for key in ATLAS_INGEST_DATABASE_URL ATLAS_MONITOR_DATABASE_URL ATLAS_QUEUE_DATABASE_URL ATLAS_BACKUP_STATUS_DATABASE_URL ATLAS_RETENTION_DATABASE_URL; do
-            if [[ -z "${!key:-}" ]]; then
-              echo "::error::Missing required staging environment secret: $key"
-              exit 1
-            fi
-          done
+          test "$(cat ops/monitor-worker-approved.txt)" = "APPROVED_ONE_OFF_ATLAS_STAGING_MONITOR_WORKER_2026-12-24"
           python - <<'PY'
           import os
-          from urllib.parse import urlparse
-          expected_hosts = {
-              "ep-nameless-darkness-b6fs55l8.c-2.sa-east-1.aws.neon.tech",
-              "ep-nameless-darkness-b6fs55l8-pooler.c-2.sa-east-1.aws.neon.tech",
+          from urllib.parse import urlparse, unquote
+
+          allowed_hosts = {
+              "ep-hidden-cloud-b6opc1lj.c-2.sa-east-1.aws.neon.tech",
+              "ep-hidden-cloud-b6opc1lj-pooler.c-2.sa-east-1.aws.neon.tech",
           }
-          for key in (
-              "ATLAS_INGEST_DATABASE_URL",
-              "ATLAS_MONITOR_DATABASE_URL",
-              "ATLAS_QUEUE_DATABASE_URL",
-              "ATLAS_BACKUP_STATUS_DATABASE_URL",
-              "ATLAS_RETENTION_DATABASE_URL",
-          ):
-              parsed = urlparse(os.environ[key])
-              if parsed.hostname not in expected_hosts or parsed.path.lstrip("/") != "atlas_staging":
-                  raise SystemExit(f"{key} is not pinned to the isolated atlas_staging branch/database")
+          expected_users = {
+              "ATLAS_INGEST_DATABASE_URL": "atlas_ingest_runtime",
+              "ATLAS_MONITOR_DATABASE_URL": "atlas_monitor_runtime",
+              "ATLAS_QUEUE_DATABASE_URL": "atlas_queue_runtime",
+              "ATLAS_BACKUP_STATUS_DATABASE_URL": "atlas_backup_status_runtime",
+              "ATLAS_RETENTION_DATABASE_URL": "atlas_retention_runtime",
+          }
+          for key, expected_user in expected_users.items():
+              raw = os.environ.get(key, "")
+              if not raw:
+                  raise SystemExit(f"Missing required staging environment secret: {key}")
+              parsed = urlparse(raw)
+              host = parsed.hostname or ""
+              database = unquote(parsed.path.lstrip("/"))
+              username = unquote(parsed.username or "")
+              print(f"{key}: configured target {username or '[missing-user]'}@{host or '[missing-host]'}/{database or '[missing-database]'}")
+              if parsed.scheme not in ("postgres", "postgresql"):
+                  raise SystemExit(f"{key} must be a PostgreSQL URL")
+              if host not in allowed_hosts:
+                  raise SystemExit(f"{key} does not target the pinned isolated staging endpoint")
+              if database != "atlas_staging":
+                  raise SystemExit(f"{key} does not target atlas_staging")
+              if username != expected_user or not parsed.password:
+                  raise SystemExit(f"{key} does not use its designated non-admin runtime login")
           PY
 
       - name: Run the one-off isolated staging monitor, queue and retention worker
