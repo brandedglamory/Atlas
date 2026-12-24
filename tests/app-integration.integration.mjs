@@ -39,9 +39,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     END
     $owner$;
   `);
+  await adminSql.unsafe("ALTER FUNCTION public.atlas_cleanup_expired_verification_tokens() OWNER TO atlas_owner");
+  await adminSql.unsafe("ALTER FUNCTION public.atlas_replace_verification_token(uuid,text,timestamptz) OWNER TO atlas_owner");
+  await adminSql.unsafe("ALTER FUNCTION public.atlas_consume_verification_token(text) OWNER TO atlas_owner");
   const apiRoleAcl = await readFile(new URL("../cloudflare/staging-api-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(apiRoleAcl.replaceAll("atlas_api_runtime", "atlas_api_runtime_test"));
-  const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_column_privilege('atlas_api_runtime_test','public.users','password_hash','SELECT') AS users_password_hash_read, has_column_privilege('atlas_api_runtime_test','public.users','email','INSERT') AS users_email_insert, has_column_privilege('atlas_api_runtime_test','public.users','password_hash','UPDATE') AS users_password_hash_update, has_column_privilege('atlas_api_runtime_test','public.users','created_at','UPDATE') AS users_created_at_update, has_column_privilege('atlas_api_runtime_test','public.sessions','user_id','SELECT') AND has_column_privilege('atlas_api_runtime_test','public.sessions','token_hash','SELECT') AND has_column_privilege('atlas_api_runtime_test','public.sessions','expires_at','SELECT') AS sessions_user_read, has_column_privilege('atlas_api_runtime_test','public.email_verification_tokens','token_hash','SELECT') AS verification_token_read, has_table_privilege('atlas_api_runtime_test','public.email_verification_tokens','SELECT') AS verification_table_read, has_table_privilege('atlas_api_runtime_test','public.sessions','SELECT') AS sessions_table_read, has_column_privilege('atlas_api_runtime_test','public.sessions','user_id','INSERT') AS sessions_user_insert, has_table_privilege('atlas_api_runtime_test','public.sessions','INSERT') AS sessions_table_insert, has_column_privilege('atlas_api_runtime_test','public.email_verification_tokens','user_id','INSERT') AS verification_user_insert, has_table_privilege('atlas_api_runtime_test','public.email_verification_tokens','INSERT') AS verification_table_insert, has_column_privilege('atlas_api_runtime_test','public.auth_rate_limits','rate_key','INSERT') AS rate_key_insert, has_column_privilege('atlas_api_runtime_test','public.auth_rate_limits','attempts','UPDATE') AS rate_attempts_update, has_table_privilege('atlas_api_runtime_test','public.auth_rate_limits','INSERT') AS rate_table_insert, has_table_privilege('atlas_api_runtime_test','public.auth_rate_limits','UPDATE') AS rate_table_update, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','SELECT') AS release_evidence_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','INSERT') AS release_evidence_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_column_privilege('atlas_api_runtime_test','public.agent_jobs','user_id','INSERT') AND has_column_privilege('atlas_api_runtime_test','public.agent_jobs','status','INSERT') AS queue_insert, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','INSERT') AS queue_table_insert, has_column_privilege('atlas_api_runtime_test','public.audit_events','user_id','INSERT') AS audit_user_insert, has_table_privilege('atlas_api_runtime_test','public.audit_events','INSERT') AS audit_table_insert, has_column_privilege('atlas_api_runtime_test','public.backup_runs','object_key','INSERT') AS backup_object_insert, has_table_privilege('atlas_api_runtime_test','public.backup_runs','INSERT') AS backup_table_insert, has_column_privilege('atlas_api_runtime_test','public.endpoint_monitor_checks','monitor_id','INSERT') AS monitor_check_insert, has_table_privilege('atlas_api_runtime_test','public.endpoint_monitor_checks','INSERT') AS monitor_check_table_insert, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','DELETE') AS queue_delete, has_column_privilege('atlas_api_runtime_test','public.watchlists','user_id','INSERT') AS watchlist_user_insert, has_table_privilege('atlas_api_runtime_test','public.watchlists','INSERT') AS watchlist_table_insert, has_column_privilege('atlas_api_runtime_test','public.endpoint_monitors','user_id','INSERT') AS monitor_user_insert, has_table_privilege('atlas_api_runtime_test','public.endpoint_monitors','INSERT') AS monitor_table_insert, has_column_privilege('atlas_api_runtime_test','public.integration_registrations','user_id','INSERT') AS registration_user_insert, has_table_privilege('atlas_api_runtime_test','public.integration_registrations','INSERT') AS registration_table_insert, has_column_privilege('atlas_api_runtime_test','public.integration_registrations','status','UPDATE') AS registration_status_update, has_table_privilege('atlas_api_runtime_test','public.integration_registrations','UPDATE') AS registration_table_update");
+  const apiRoleCheck = await adminSql.unsafe("SELECT has_table_privilege('atlas_api_runtime_test','public.users','SELECT') AS users_read, has_column_privilege('atlas_api_runtime_test','public.users','password_hash','SELECT') AS users_password_hash_read, has_column_privilege('atlas_api_runtime_test','public.users','email','INSERT') AS users_email_insert, has_column_privilege('atlas_api_runtime_test','public.users','password_hash','UPDATE') AS users_password_hash_update, has_column_privilege('atlas_api_runtime_test','public.users','created_at','UPDATE') AS users_created_at_update, has_column_privilege('atlas_api_runtime_test','public.sessions','user_id','SELECT') AND has_column_privilege('atlas_api_runtime_test','public.sessions','token_hash','SELECT') AND has_column_privilege('atlas_api_runtime_test','public.sessions','expires_at','SELECT') AS sessions_user_read, has_column_privilege('atlas_api_runtime_test','public.email_verification_tokens','token_hash','SELECT') AS verification_token_read, has_table_privilege('atlas_api_runtime_test','public.email_verification_tokens','SELECT') AS verification_table_read, has_table_privilege('atlas_api_runtime_test','public.sessions','SELECT') AS sessions_table_read, has_column_privilege('atlas_api_runtime_test','public.sessions','user_id','INSERT') AS sessions_user_insert, has_table_privilege('atlas_api_runtime_test','public.sessions','INSERT') AS sessions_table_insert, has_column_privilege('atlas_api_runtime_test','public.email_verification_tokens','user_id','INSERT') AS verification_user_insert, has_table_privilege('atlas_api_runtime_test','public.email_verification_tokens','DELETE') AS verification_delete, has_function_privilege('atlas_api_runtime_test','public.atlas_cleanup_expired_verification_tokens()','EXECUTE') AS verification_cleanup_execute, has_function_privilege('atlas_api_runtime_test','public.atlas_replace_verification_token(uuid,text,timestamptz)','EXECUTE') AS verification_replace_execute, has_function_privilege('atlas_api_runtime_test','public.atlas_consume_verification_token(text)','EXECUTE') AS verification_consume_execute, has_table_privilege('atlas_api_runtime_test','public.email_verification_tokens','INSERT') AS verification_table_insert, has_column_privilege('atlas_api_runtime_test','public.auth_rate_limits','rate_key','INSERT') AS rate_key_insert, has_column_privilege('atlas_api_runtime_test','public.auth_rate_limits','attempts','UPDATE') AS rate_attempts_update, has_table_privilege('atlas_api_runtime_test','public.auth_rate_limits','INSERT') AS rate_table_insert, has_table_privilege('atlas_api_runtime_test','public.auth_rate_limits','UPDATE') AS rate_table_update, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','SELECT') AS release_evidence_read, has_table_privilege('atlas_api_runtime_test','public.release_gate_evidence','INSERT') AS release_evidence_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_nodes','INSERT') AS graph_insert, has_table_privilege('atlas_api_runtime_test','public.knowledge_edges','UPDATE') AS graph_update, has_sequence_privilege('atlas_api_runtime_test','public.knowledge_edges_id_seq','USAGE') AS graph_sequence, has_column_privilege('atlas_api_runtime_test','public.agent_jobs','user_id','INSERT') AND has_column_privilege('atlas_api_runtime_test','public.agent_jobs','status','INSERT') AS queue_insert, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','INSERT') AS queue_table_insert, has_column_privilege('atlas_api_runtime_test','public.audit_events','user_id','INSERT') AS audit_user_insert, has_table_privilege('atlas_api_runtime_test','public.audit_events','INSERT') AS audit_table_insert, has_column_privilege('atlas_api_runtime_test','public.backup_runs','object_key','INSERT') AS backup_object_insert, has_table_privilege('atlas_api_runtime_test','public.backup_runs','INSERT') AS backup_table_insert, has_column_privilege('atlas_api_runtime_test','public.endpoint_monitor_checks','monitor_id','INSERT') AS monitor_check_insert, has_table_privilege('atlas_api_runtime_test','public.endpoint_monitor_checks','INSERT') AS monitor_check_table_insert, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','UPDATE') AS queue_update, has_table_privilege('atlas_api_runtime_test','public.agent_jobs','DELETE') AS queue_delete, has_column_privilege('atlas_api_runtime_test','public.watchlists','user_id','INSERT') AS watchlist_user_insert, has_table_privilege('atlas_api_runtime_test','public.watchlists','INSERT') AS watchlist_table_insert, has_column_privilege('atlas_api_runtime_test','public.endpoint_monitors','user_id','INSERT') AS monitor_user_insert, has_table_privilege('atlas_api_runtime_test','public.endpoint_monitors','INSERT') AS monitor_table_insert, has_column_privilege('atlas_api_runtime_test','public.integration_registrations','user_id','INSERT') AS registration_user_insert, has_table_privilege('atlas_api_runtime_test','public.integration_registrations','INSERT') AS registration_table_insert, has_column_privilege('atlas_api_runtime_test','public.integration_registrations','status','UPDATE') AS registration_status_update, has_table_privilege('atlas_api_runtime_test','public.integration_registrations','UPDATE') AS registration_table_update");
   assert.equal(apiRoleCheck[0].users_read, false, "API must not have table-wide SELECT on users");
   assert.equal(apiRoleCheck[0].users_password_hash_read, true);
   assert.equal(apiRoleCheck[0].users_email_insert, true);
@@ -54,6 +57,16 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(apiRoleCheck[0].sessions_user_insert, true);
   assert.equal(apiRoleCheck[0].sessions_table_insert, false);
   assert.equal(apiRoleCheck[0].verification_user_insert, true);
+  assert.equal(apiRoleCheck[0].verification_delete, false);
+  assert.equal(apiRoleCheck[0].verification_cleanup_execute, true);
+  assert.equal(apiRoleCheck[0].verification_replace_execute, true);
+  assert.equal(apiRoleCheck[0].verification_consume_execute, true);
+  const verificationFunctions = await adminSql.unsafe("SELECT p.proname, r.rolname AS owner, p.prosecdef AS security_definer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='public' AND p.proname IN ('atlas_cleanup_expired_verification_tokens','atlas_replace_verification_token','atlas_consume_verification_token') ORDER BY p.proname");
+  assert.equal(verificationFunctions.length, 3);
+  for (const fn of verificationFunctions) {
+    assert.equal(fn.owner, "atlas_owner", "capability functions must not be owned by a superuser");
+    assert.equal(fn.security_definer, true);
+  }
   assert.equal(apiRoleCheck[0].verification_table_insert, false);
   assert.equal(apiRoleCheck[0].rate_key_insert, true);
   assert.equal(apiRoleCheck[0].rate_attempts_update, true);
@@ -847,6 +860,50 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
     assert.equal(me.status, 200);
     const ownerProfile = await me.json();
     assert.equal(ownerProfile.role, "admin");
+  const verificationAdminSql = postgres("postgres://atlas_owner:atlas_owner_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+  const apiVerificationSql = postgres("postgres://atlas_api_runtime_test:atlas_runtime_test_password@127.0.0.1:5432/atlas_test", { max: 1, ssl: false });
+  try {
+    const verificationUser = await verificationAdminSql.unsafe(
+      "INSERT INTO users(email,display_name,password_hash,role,email_verified) VALUES($1,$2,$3,'viewer',false) RETURNING id",
+      ["verification-capability@test.invalid", "Verification Capability", "test-password-hash"]
+    );
+    const verificationUserId = verificationUser[0].id;
+    const verificationHash = "a".repeat(64);
+    const issued = await apiVerificationSql.unsafe(
+      "SELECT public.atlas_replace_verification_token($1,$2,now()+interval '30 minutes') AS issued",
+      [verificationUserId, verificationHash]
+    );
+    assert.equal(issued[0].issued, true, "scoped function issues a token only for an active unverified account");
+    const stored = await verificationAdminSql.unsafe("SELECT token_hash FROM email_verification_tokens WHERE user_id=$1", [verificationUserId]);
+    assert.equal(stored[0].token_hash, verificationHash);
+    const consumed = await apiVerificationSql.unsafe(
+      "SELECT public.atlas_consume_verification_token($1) AS user_id",
+      [verificationHash]
+    );
+    assert.equal(consumed[0].user_id, verificationUserId, "token consumption atomically returns its owning account");
+    const replay = await apiVerificationSql.unsafe(
+      "SELECT public.atlas_consume_verification_token($1) AS user_id",
+      [verificationHash]
+    );
+    assert.equal(replay[0].user_id, null, "a verification token is one-time");
+    const expiredHash = "b".repeat(64);
+    await verificationAdminSql.unsafe(
+      "INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()-interval '1 minute')",
+      [verificationUserId, expiredHash]
+    );
+    const cleaned = await apiVerificationSql.unsafe("SELECT public.atlas_cleanup_expired_verification_tokens() AS deleted");
+    assert.ok(cleaned[0].deleted >= 1, "cleanup capability deletes expired tokens only");
+    await assert.rejects(
+      () => apiVerificationSql.unsafe("DELETE FROM email_verification_tokens WHERE user_id=$1", [verificationUserId]),
+      /permission denied/i,
+      "API login must not have direct DELETE privilege"
+    );
+    await verificationAdminSql.unsafe("DELETE FROM users WHERE id=$1", [verificationUserId]);
+  } finally {
+    await apiVerificationSql.end();
+    await verificationAdminSql.end();
+  }
+
     const ownerUserId = ownerProfile.id;
     
     const readinessResponse = await fetchWithTimeout(base + "/api/admin/launch-readiness", {

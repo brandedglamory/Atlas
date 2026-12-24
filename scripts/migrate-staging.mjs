@@ -35,7 +35,8 @@ try {
   await sql.unsafe("GRANT SELECT ON TABLE public.watchlists, public.watchlist_alerts, public.endpoint_monitors, public.endpoint_monitor_checks, public.agent_jobs, public.audit_events, public.backup_runs, public.integration_registrations, public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.schema_migrations, public.release_gate_definitions, public.release_gate_evidence TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (email, display_name, password_hash, role, email_verified), UPDATE (password_hash, email_verified, role, disabled), DELETE ON TABLE public.users TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.sessions TO atlas_api_runtime");
-  await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at), DELETE ON TABLE public.email_verification_tokens TO atlas_api_runtime");
+  await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime");
+  await sql.unsafe("GRANT EXECUTE ON FUNCTION public.atlas_cleanup_expired_verification_tokens(), public.atlas_replace_verification_token(uuid,text,timestamptz), public.atlas_consume_verification_token(text) TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (rate_key, window_start, attempts), UPDATE (window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, name, query, kind), DELETE ON TABLE public.watchlists TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, name, url), DELETE ON TABLE public.endpoint_monitors TO atlas_api_runtime");
@@ -119,6 +120,9 @@ try {
     has_table_privilege('atlas_api_runtime','public.email_verification_tokens','INSERT') AS api_runtime_insert_verification_tokens_table,
     has_table_privilege('atlas_api_runtime','public.email_verification_tokens','UPDATE') AS api_runtime_update_verification_tokens,
     has_table_privilege('atlas_api_runtime','public.email_verification_tokens','DELETE') AS api_runtime_delete_verification_tokens,
+    has_function_privilege('atlas_api_runtime','public.atlas_cleanup_expired_verification_tokens()','EXECUTE') AS api_runtime_cleanup_verification_tokens,
+    has_function_privilege('atlas_api_runtime','public.atlas_replace_verification_token(uuid,text,timestamptz)','EXECUTE') AS api_runtime_replace_verification_token,
+    has_function_privilege('atlas_api_runtime','public.atlas_consume_verification_token(text)','EXECUTE') AS api_runtime_consume_verification_token,
     has_column_privilege('atlas_api_runtime','public.auth_rate_limits','rate_key','INSERT') AS api_runtime_insert_rate_limits,
     has_column_privilege('atlas_api_runtime','public.auth_rate_limits','attempts','UPDATE') AS api_runtime_update_rate_limits,
     has_table_privilege('atlas_api_runtime','public.auth_rate_limits','INSERT') AS api_runtime_insert_rate_limits_table,
@@ -234,7 +238,7 @@ try {
     "api_runtime_no_role_memberships",
     "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash", "api_runtime_delete_users",
     "api_runtime_insert_sessions", "api_runtime_delete_sessions", "api_runtime_read_verification_tokens",
-    "api_runtime_insert_verification_tokens", "api_runtime_delete_verification_tokens",
+    "api_runtime_insert_verification_tokens", "api_runtime_cleanup_verification_tokens", "api_runtime_replace_verification_token", "api_runtime_consume_verification_token",
     "api_runtime_insert_rate_limits", "api_runtime_update_rate_limits",
     "api_runtime_insert_watchlists", "api_runtime_delete_watchlists",
     "api_runtime_insert_endpoint_monitors", "api_runtime_delete_endpoint_monitors",
@@ -250,7 +254,7 @@ try {
     "api_runtime_read_users", "api_runtime_insert_users", "api_runtime_update_users",
     "api_runtime_insert_release_evidence", "api_runtime_update_release_evidence", "api_runtime_delete_release_evidence",
     "api_runtime_update_sessions", "api_runtime_update_verification_tokens",
-    "api_runtime_insert_sessions_table", "api_runtime_insert_verification_tokens_table", "api_runtime_read_verification_tokens_table",
+    "api_runtime_insert_sessions_table", "api_runtime_insert_verification_tokens_table", "api_runtime_read_verification_tokens_table", "api_runtime_delete_verification_tokens",
     "api_runtime_insert_rate_limits_table", "api_runtime_update_rate_limits_table", "api_runtime_delete_rate_limits", "api_runtime_read_sessions_table",
     "api_runtime_insert_watchlist_alerts", "api_runtime_update_watchlist_alerts", "api_runtime_delete_watchlist_alerts",
     "api_runtime_update_endpoint_monitors", "api_runtime_update_monitor_checks", "api_runtime_delete_monitor_checks",

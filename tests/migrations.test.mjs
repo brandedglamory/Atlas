@@ -3,6 +3,57 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { assertMigrationsCurrent, migrations, runMigrations } from "../src/migrations.mjs";
 
+function splitSqlStatements(source) {
+  const statements = [];
+  let current = "";
+  let dollarTag = null;
+  let singleQuoted = false;
+  let doubleQuoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (dollarTag) {
+      if (source.startsWith(dollarTag, i)) {
+        current += dollarTag;
+        i += dollarTag.length - 1;
+        dollarTag = null;
+      } else current += char;
+      continue;
+    }
+    if (char === "$") {
+      const match = source.slice(i).match(/^\$[A-Za-z0-9_]*\$/);
+      if (match) {
+        dollarTag = match[0];
+        current += dollarTag;
+        i += dollarTag.length - 1;
+        continue;
+      }
+    }
+    if (char === "'" && !doubleQuoted) {
+      if (singleQuoted && source[i + 1] === "'") {
+        current += "''";
+        i++;
+        continue;
+      }
+      singleQuoted = !singleQuoted;
+      current += char;
+      continue;
+    }
+    if (char === '"' && !singleQuoted) {
+      doubleQuoted = !doubleQuoted;
+      current += char;
+      continue;
+    }
+    if (char === ";" && !singleQuoted && !doubleQuoted) {
+      if (current.trim()) statements.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim()) statements.push(current.trim());
+  return statements;
+}
+
 function fakeDatabase() {
   const applied = new Map();
   const executed = [];
@@ -39,7 +90,8 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [7, "tenant_row_level_security"],
     [8, "fair_monitor_scheduling"],
     [9, "durable_agent_job_engine"],
-    [10, "ci_backed_release_gate_evidence"]
+    [10, "ci_backed_release_gate_evidence"],
+    [11, "scoped_email_verification_delete_capabilities"]
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
@@ -50,12 +102,13 @@ test("versioned migrations apply once in order under a transaction lock", async 
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 10);
+  assert.equal(db.applied.size, 11);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
   const module = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
   const durableModule = await readFile(new URL("../src/migrations/009-durable-agent-jobs.mjs", import.meta.url), "utf8");
+  const authDeleteModule = await readFile(new URL("../src/migrations/011-auth-delete-capabilities.mjs", import.meta.url), "utf8");
   const baseline = await readFile(new URL("../migrations/0001_initial_schema.sql", import.meta.url), "utf8");
   const monitoring = await readFile(new URL("../migrations/0002_monitoring_source_checks.sql", import.meta.url), "utf8");
   const email = await readFile(new URL("../migrations/0003_email_verification.sql", import.meta.url), "utf8");
@@ -74,6 +127,9 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(module, /version: 7, name: "tenant_row_level_security"/);
   assert.match(module, /version: 8, name: "fair_monitor_scheduling"/);
   assert.match(durableModule, /version:\s*9,\s*name: "durable_agent_job_engine"/);
+  assert.match(authDeleteModule, /version: 11,\s*name: "scoped_email_verification_delete_capabilities"/);
+  assert.match(authDeleteModule, /SECURITY DEFINER/);
+  assert.match(authDeleteModule, /atlas_consume_verification_token/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
   assert.match(monitoring, /CREATE TABLE IF NOT EXISTS backup_runs/);
@@ -113,10 +169,10 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "tenant_row_level_security",
       "fair_monitor_scheduling",
       "durable_agent_jobs",
-      "ci_backed_release_gate_evidence"
+      "ci_backed_release_gate_evidence",
+      "scoped_verification_token_deletes"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
-    const statements = sql.replace(/^\s*--.*$/gm, "")
-      .split(";").map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const statements = splitSqlStatements(sql.replace(/^\s*--.*$/gm, "")).map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
     const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=,])\s*/g, "$1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
     assert.deepEqual(migration.statements.map(normalize), statements.map(normalize), `Migration ${migration.version} SQL drift`);
   }
@@ -129,16 +185,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 10 }];
+      return [{ version: 11 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 10, expectedVersion: 10 });
+  assert.deepEqual(result, { appliedVersion: 11, expectedVersion: 11 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 10, found 5/
+    /expected version 11, found 5/
   );
 });
 
