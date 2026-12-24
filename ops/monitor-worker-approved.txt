@@ -1,1 +1,7 @@
-CONSUMED_ONE_OFF_ATLAS_STAGING_MONITOR_WORKER_2026-12-24
+APPROVED_ONE_OFF_ATLAS_STAGING_MONITOR_WORKER_2026-12-24
+
+Previously approved one-off staging monitor/queue/retention worker run.
+Target: Neon ATLAS-staging-isolated / br-fancy-lake-b6www71k / atlas_staging
+Worker: workers/atlas-monitor-worker.ts
+ATLAS_BACKUP_ENABLED=false
+This marker authorizes one isolated staging execution only. Recurring execution remains disabled.
