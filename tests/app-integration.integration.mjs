@@ -61,6 +61,12 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   assert.equal(apiRoleCheck[0].verification_cleanup_execute, true);
   assert.equal(apiRoleCheck[0].verification_replace_execute, true);
   assert.equal(apiRoleCheck[0].verification_consume_execute, true);
+  const verificationFunctions = await adminSql.unsafe("SELECT p.proname, r.rolname AS owner, p.prosecdef AS security_definer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='public' AND p.proname IN ('atlas_cleanup_expired_verification_tokens','atlas_replace_verification_token','atlas_consume_verification_token') ORDER BY p.proname");
+  assert.equal(verificationFunctions.length, 3);
+  for (const fn of verificationFunctions) {
+    assert.equal(fn.owner, "atlas_owner", "capability functions must not be owned by a superuser");
+    assert.equal(fn.security_definer, true);
+  }
   assert.equal(apiRoleCheck[0].verification_table_insert, false);
   assert.equal(apiRoleCheck[0].rate_key_insert, true);
   assert.equal(apiRoleCheck[0].rate_attempts_update, true);
