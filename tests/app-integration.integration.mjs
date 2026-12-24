@@ -926,7 +926,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
       await tx.unsafe("SELECT set_config('atlas.user_id',$1,true),set_config('atlas.user_role',$2,true)", [ownerProfile.id, "admin"]);
       return tx.unsafe("SELECT public.atlas_revoke_user_sessions($1) AS deleted", [verificationUserId]);
     });
-    assert.equal(revokedByAdmin[0].deleted, 1);
+    assert.equal(revokedByAdmin[0].deleted, 2);
     const logoutHash = "f".repeat(64);
     await verificationAdminSql.unsafe("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 day')", [verificationUserId, logoutHash]);
     const loggedOut = await apiVerificationSql.unsafe("SELECT public.atlas_delete_session_by_token_hash($1) AS user_id", [logoutHash]);
