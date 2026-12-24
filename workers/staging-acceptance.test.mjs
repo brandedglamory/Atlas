@@ -181,3 +181,9 @@ test("staging health probe rejects non-approved origins", async () => {
     fetchImpl: async () => { throw new Error("must not fetch"); }
   }), /approved Render staging origin/);
 });
+
+test("tenant isolation probe uses the scoped watchlist delete capability", () => {
+  const source = readFileSync(new URL("./staging-acceptance.mjs", import.meta.url), "utf8");
+  assert.match(source, /SELECT public\.atlas_delete_own_watchlist\(\$1\) AS deleted/);
+  assert.doesNotMatch(source, /DELETE FROM public\.watchlists WHERE id=\$1/);
+});
