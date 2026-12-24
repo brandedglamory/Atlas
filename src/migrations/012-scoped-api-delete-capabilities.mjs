@@ -68,6 +68,7 @@ export const scopedApiDeleteCapabilitiesMigration = {
         RAISE EXCEPTION 'account deletion identity mismatch' USING ERRCODE = '42501';
       END IF;
       PERFORM pg_catalog.pg_advisory_xact_lock(7182242);
+      LOCK TABLE public.users IN SHARE ROW EXCLUSIVE MODE;
       SELECT role INTO account_role FROM public.users WHERE id = p_user_id FOR UPDATE;
       IF account_role IS NULL THEN
         RETURN false;
