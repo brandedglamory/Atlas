@@ -1,4 +1,5 @@
 {
+  // Staging-only deployment target; this config is included in main push filters for reproducible current-main redeploys.
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "atlas-api-staging",
   "main": "atlas-api-staging.ts",
