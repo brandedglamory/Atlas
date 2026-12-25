@@ -1,4 +1,5 @@
 {
+  // Isolated staging ingestion only; keep this config in main push filters for reproducible current-main redeploys.
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "atlas-staging-ingest",
   "main": "atlas-staging-ingest.ts",
