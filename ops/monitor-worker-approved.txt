@@ -7,3 +7,9 @@ Worker: workers/atlas-monitor-worker.ts
 ATLAS_BACKUP_ENABLED=false
 One run only; recurring monitor-worker execution remains disabled.
 Retry dispatch: 2026-12-24; approved one-off only after merged JSONB batch-binding fix; backup disabled; no recurring schedule.
+
+Fresh one-off authorization: 2026-12-25
+Operator approval received in project conversation on 2026-12-25.
+Scope: exactly one execution of the isolated staging monitor/queue/retention worker on ATLAS-staging-isolated / br-fancy-lake-b6www71k / atlas_staging using designated staging capability URLs only.
+Post-run review required for USGS, GDACS and NASA EONET outcomes, queue/retention results, and staging self-check.
+ATLAS_BACKUP_ENABLED=false. Production prohibited. Recurring execution remains disabled.
