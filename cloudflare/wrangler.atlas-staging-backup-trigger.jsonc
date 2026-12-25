@@ -1,5 +1,4 @@
 {
-  // Non-public staging backup trigger only; this config is included in main push filters for reproducible redeploys.
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "atlas-staging-backup-trigger",
   "main": "atlas-staging-backup-trigger.mjs",
