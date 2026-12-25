@@ -667,6 +667,8 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe(backupStatusAcl);
   const retentionAcl = await readFile(new URL("../cloudflare/staging-retention-runtime-least-privilege.sql", import.meta.url), "utf8");
   await adminSql.unsafe(retentionAcl);
+  const authenticatedRetention = await adminSql.unsafe("SELECT has_function_privilege('authenticated','public.atlas_run_retention_batch()','EXECUTE') AS can_execute");
+  assert.equal(authenticatedRetention[0].can_execute, false, "authenticated must not execute the SECURITY DEFINER retention function");
   console.log("ACL integration: backup status and retention capability SQL applied");
   const backupStatusRoleCheck = await adminSql.begin(async tx => {
     await tx.unsafe("SET LOCAL ROLE atlas_backup_status_writer");
