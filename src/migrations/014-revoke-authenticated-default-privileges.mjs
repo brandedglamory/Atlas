@@ -21,7 +21,13 @@ export const revokeAuthenticatedDefaultPrivilegesMigration = {
         EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM authenticated';
         EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM authenticated';
         IF EXISTS (SELECT 1 FROM information_schema.table_privileges WHERE table_schema='public' AND grantee='authenticated')
-           OR EXISTS (SELECT 1 FROM information_schema.sequence_privileges WHERE sequence_schema='public' AND grantee='authenticated')
+           OR EXISTS (
+             SELECT 1 FROM pg_catalog.pg_class c
+             JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+             CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) acl
+             JOIN pg_catalog.pg_roles r ON r.oid=acl.grantee
+             WHERE n.nspname='public' AND c.relkind='S' AND r.rolname='authenticated'
+           )
            OR EXISTS (SELECT 1 FROM information_schema.routine_privileges WHERE specific_schema='public' AND grantee='authenticated')
            OR EXISTS (
              SELECT 1 FROM pg_catalog.pg_default_acl d
