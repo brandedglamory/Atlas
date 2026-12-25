@@ -1,3 +1,45 @@
+# Current verified checkpoint — 2026-12-25 00:32 UTC
+
+> This checkpoint supersedes all older "current" checkpoints below. Evidence is scoped to the isolated ATLAS staging environment; production remains untouched.
+
+## Release decision: NOT PRODUCTION-READY
+
+Verified main commit: `69a2635fb50b05dd794120941541564a64b8a10a`.
+
+- Main validation [run 51678262168](https://github.com/brandedglamory/Atlas/actions/runs/51678262168) passed all five jobs: ingestion, mobile, security, disposable-PostgreSQL app integration and release-evidence publication.
+- Staging API deployment [run 51678262170](https://github.com/brandedglamory/Atlas/actions/runs/51678262170), Render staging live health [run 51678262218](https://github.com/brandedglamory/Atlas/actions/runs/51678262218), and runtime image validation [run 51678262297](https://github.com/brandedglamory/Atlas/actions/runs/51678262297) all succeeded on this SHA.
+- Staging acceptance [run 51687991100](https://github.com/brandedglamory/Atlas/actions/runs/51687991100) succeeded on this exact SHA. Live health returned HTTP 200, operational status and a connected database. The API role checks confirmed migration-ledger read-only access, no direct release-evidence or global-graph writes, append-only backup/audit history, and denied watchlist updates/deletes and agent-job deletes.
+- Staging acceptance verified schema version 13, nine RLS-enabled tables and 12 required policies. The two-tenant probe denied cross-tenant reads/inserts/deletes, allowed own-tenant reads, rolled back both fixtures and left zero persisted fixture rows.
+- Five capability logins were verified: ingest, monitor, queue, backup-status and retention. Each had zero direct table and sequence privileges; capability access is through the designated SET-only role.
+- The latest source evidence on this SHA reported USGS, GDACS and NASA EONET healthy. Its ledger evidence expires at **2026-12-25 00:41:56 UTC**; refresh it before relying on live-source acceptance after that time.
+
+## Required release gate ledger
+
+The current Neon staging release ledger reports **12 of 17 required gates passed**. Passed gates: artifact provenance, backup freshness, reproducible build, migration compatibility, monitor SSRF, request limits, static security, live source ingestion, staging acceptance, tenant isolation, integration tests and unit tests.
+
+Still open:
+1. `restore.drill` — the isolated disposable restore has not been executed and verified.
+2. `email.delivery` — verified sender/provider delivery and one-time-token consumption remain unproven.
+3. `legal.contact_details` — authentic legal/privacy/support contact evidence is required.
+4. `legal.operator_identity` — registered operator identity evidence is required.
+5. `legal.popia_review` — documented South African POPIA/legal approval is required.
+
+### Backup evidence qualification
+
+The latest successful independent B2 verification is [run 51664466795](https://github.com/brandedglamory/Atlas/actions/runs/51664466795), on prior commit `8b4ef824e760e67363b1ae8590333c106ec1d706`. It verified object `atlas/db/2026-12-24T14-35-59-126Z.json.gz.enc` (819,038 bytes), SHA-256 read-back, AES256 server-side encryption, schema version 13, 17 tables and a matching successful ledger row. Its release-ledger evidence expires at **2026-12-25 20:48:26 UTC**. This is valid freshness evidence for the object, but it is not a backup workflow run on the current main SHA.
+
+### Monitor-worker qualification
+
+The approved one-off worker run [51664466762](https://github.com/brandedglamory/Atlas/actions/runs/51664466762) completed on prior SHA `8b4ef824e760e67363b1ae8590333c106ec1d706`, but its runtime result was **degraded**: USGS accepted 248 records; NASA EONET returned HTTP 200 but was rejected by the then-current content-type guard; and the runner attempted a production-only Railway internal self-check hostname. PR #345 subsequently corrected those code paths and is merged. There is no post-merge worker execution proving the corrected runtime behavior. The recurring worker remains disabled, and the latest scheduled worker run [51690241924](https://github.com/brandedglamory/Atlas/actions/runs/51690241924) was skipped by its explicit enablement guard. The one-off approval marker was consumed by run 51664466762; a fresh explicit staging-run approval is required before another one-off execution.
+
+### Restore and external release requirements
+
+The restore workflow is pinned to the disposable endpoint and database and to the verified encrypted backup object, but no restore run has succeeded. The previously observed GitHub `test` environment restore URL was stale; revalidate and replace it with the dedicated `atlas_restore_runtime` URL before dispatching the manual restore workflow. Do not run a restore without the exact target, backup object and explicit operator confirmation.
+
+Transactional email credentials/sender configuration and all legal/operator evidence remain external inputs. No production deployment, production database mutation, DNS cutover, credential change or traffic change has been performed.
+
+---
+
 # Current verified checkpoint — 2026-12-24 14:47 UTC
 
 > This section is the authoritative current release checkpoint. Older dated sections below are retained as an audit trail and must not override this section.
