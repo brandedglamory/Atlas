@@ -18,6 +18,9 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   let adminSqlClosed = false;
   t.after(async () => { if (!adminSqlClosed) await adminSql.end(); });
   await adminSql.unsafe("CREATE ROLE authenticated NOLOGIN");
+  await adminSql.unsafe("CREATE ROLE atlas_owner LOGIN PASSWORD 'atlas_owner_test_password' CREATEROLE CREATEDB NOSUPERUSER NOREPLICATION NOBYPASSRLS NOINHERIT");
+  await adminSql.unsafe("ALTER DATABASE atlas_test OWNER TO atlas_owner");
+  await adminSql.unsafe("ALTER SCHEMA public OWNER TO atlas_owner");
   await adminSql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public GRANT ALL ON TABLES TO authenticated");
   await adminSql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public GRANT ALL ON SEQUENCES TO authenticated");
   await adminSql.unsafe("ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO authenticated");
@@ -29,9 +32,6 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   await adminSql.unsafe("GRANT USAGE ON SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO atlas_api_runtime_test");
   await adminSql.unsafe("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlas_api_runtime_test");
-  await adminSql.unsafe("CREATE ROLE atlas_owner LOGIN PASSWORD 'atlas_owner_test_password' CREATEROLE CREATEDB NOSUPERUSER NOREPLICATION NOBYPASSRLS NOINHERIT");
-  await adminSql.unsafe("ALTER DATABASE atlas_test OWNER TO atlas_owner");
-  await adminSql.unsafe("ALTER SCHEMA public OWNER TO atlas_owner");
   await adminSql.unsafe(`
     DO $owner$
     DECLARE item record;
