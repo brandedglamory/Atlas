@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { assertMigrationsCurrent, migrations, runMigrations } from "../src/migrations.mjs";
+import { revokeAuthenticatedDefaultPrivilegesMigration } from "../src/migrations/014-revoke-authenticated-default-privileges.mjs";
 
 function splitSqlStatements(source) {
   const statements = [];
@@ -94,6 +95,7 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [11, "scoped_email_verification_delete_capabilities"],
     [12, "scoped_api_delete_capabilities"],
     [13, "revoke_authenticated_definer_execute"],
+    [14, "revoke_authenticated_default_privileges"],
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
@@ -104,7 +106,7 @@ test("versioned migrations apply once in order under a transaction lock", async 
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 13);
+  assert.equal(db.applied.size, 14);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -138,6 +140,8 @@ test("versioned SQL files document the executable migration statements", async (
   assert.match(scopedDeleteModule, /SECURITY DEFINER/);
   assert.match(revokeAuthenticatedModule, /version:\s*13,\s*name: "revoke_authenticated_definer_execute"/);
   assert.match(revokeAuthenticatedModule, /FROM authenticated/);
+  assert.match(revokeAuthenticatedDefaultPrivilegesMigration.statements.join("\\n"), /REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM authenticated/);
+  assert.match(revokeAuthenticatedDefaultPrivilegesMigration.statements.join("\\n"), /ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM authenticated/);
   for (const fn of ["atlas_delete_session_by_token_hash", "atlas_revoke_other_sessions", "atlas_revoke_user_sessions", "atlas_delete_own_account", "atlas_delete_own_watchlist", "atlas_delete_own_monitor"]) assert.ok(scopedDeleteModule.includes(fn));
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS knowledge_edges/);
@@ -181,7 +185,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "ci_backed_release_gate_evidence",
       "scoped_verification_token_deletes",
       "scoped_api_delete_capabilities",
-      "revoke_authenticated_definer_execute"
+      "revoke_authenticated_definer_execute",
+      "revoke_authenticated_default_privileges"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = splitSqlStatements(sql.replace(/^\s*--.*$/gm, "")).map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
     const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=,])\s*/g, "$1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
@@ -196,16 +201,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 13 }];
+      return [{ version: 14 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 13, expectedVersion: 13 });
+  assert.deepEqual(result, { appliedVersion: 14, expectedVersion: 14 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 13, found 5/
+    /expected version 14, found 5/
   );
 });
 
