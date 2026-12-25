@@ -1,3 +1,40 @@
+# Current verified checkpoint — 2026-12-25 12:45 UTC
+
+> This checkpoint records the approved release scope change. The three legal/operator gates are explicitly waived from this project's release acceptance scope; they are not marked as passed and no legal conclusion is implied. All work remains isolated to staging. Production remains untouched.
+
+## Release scope
+
+The project owner has directed ATLAS to exclude these manifest gates from release acceptance:
+- `legal.operator_identity`
+- `legal.contact_details`
+- `legal.popia_review`
+
+The corresponding rows in Neon staging `release_gate_definitions` (manifest version 1) have been updated to `required=false` and read back successfully. Their evidence status remains unverified; the waiver changes only whether they are counted as required release gates. No production or legal compliance status is asserted.
+
+## Remaining required release gates
+
+1. `backup.freshness` — current-main, schema-14 encrypted B2 object, matching ledger row and protected evidence publication.
+2. `restore.drill` — manual restore of a verified schema-14 backup into the exact disposable staging database, followed by integrity checks and evidence publication.
+3. `email.delivery` — verified sender/provider delivery and one-time-token consumption.
+
+Staging acceptance and tenant-isolation evidence must also be confirmed/refreshed for the current main commit before relying on those gates.
+
+## Latest observed evidence
+
+- Current main commit at checkpoint: `156a9bffdb093cd4f06e5fce5ed000ae1a49d159`.
+- Render staging live-health workflow [51786370925](https://github.com/brandedglamory/Atlas/actions/runs/51786370925) passed on this commit.
+- Staging acceptance workflow [51786370937](https://github.com/brandedglamory/Atlas/actions/runs/51786370937) was still running at the last observation; do not count it until completed and evidence is read back.
+- Backup freshness workflow [51786370962](https://github.com/brandedglamory/Atlas/actions/runs/51786370962) reached B2 snapshot validation but failed because the latest encrypted snapshot does not satisfy the current schema-14 restore manifest. It published no freshness evidence.
+- Neon staging schema migration 14 is applied. The newest successful backup ledger row remains row 16, object `atlas/db/2026-12-24T14-35-59-126Z.json.gz.enc`, 819,038 bytes; it predates schema 14 and is not current-schema freshness evidence.
+- The obsolete push-triggered restore workflow was removed from main. The guarded manual restore workflow remains. No restore was run.
+- Email provider delivery has not been tested; no real delivery is claimed.
+
+## Release decision
+
+**Not yet production-ready.** The approved project scope now has three remaining required gates: backup freshness, restore drill, and email delivery. No production deployment, production database mutation, DNS cutover, credential change or traffic change has been performed.
+
+---
+
 # Current verified checkpoint — 2026-12-25 00:32 UTC
 
 > This checkpoint supersedes all older "current" checkpoints below. Evidence is scoped to the isolated ATLAS staging environment; production remains untouched.
