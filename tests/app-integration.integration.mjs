@@ -57,7 +57,7 @@ test("ATLAS starts on PostgreSQL and exercises auth, verification, body limits a
   const authenticatedAcl = await adminSql.unsafe(`
     SELECT
       (SELECT count(*)::int FROM information_schema.table_privileges WHERE table_schema='public' AND grantee='authenticated') AS table_grants,
-      (SELECT count(*)::int FROM information_schema.usage_privileges WHERE object_schema='public' AND grantee='authenticated') AS sequence_grants,
+      (SELECT count(*)::int FROM information_schema.sequence_privileges WHERE sequence_schema='public' AND grantee='authenticated') AS sequence_grants,
       (SELECT count(*)::int FROM information_schema.routine_privileges WHERE specific_schema='public' AND grantee='authenticated') AS function_grants,
       (SELECT count(*)::int FROM pg_default_acl d CROSS JOIN LATERAL aclexplode(d.defaclacl) acl JOIN pg_roles r ON r.oid=acl.grantee WHERE d.defaclrole='atlas_owner'::regrole AND r.rolname='authenticated') AS default_grants
   `);
