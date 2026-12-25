@@ -7,7 +7,9 @@ export const revokeAuthenticatedDefaultPrivilegesMigration = {
       IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'authenticated') THEN
         EXECUTE 'REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM authenticated';
         EXECUTE 'REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM authenticated';
-        EXECUTE 'REVOKE ALL PRIVILEGES ON FUNCTION public.atlas_run_retention_batch() FROM authenticated';
+        IF pg_catalog.to_regprocedure('public.atlas_run_retention_batch()') IS NOT NULL THEN
+          EXECUTE 'REVOKE ALL PRIVILEGES ON FUNCTION public.atlas_run_retention_batch() FROM authenticated';
+        END IF;
       END IF;
     END;
     $block$`,
