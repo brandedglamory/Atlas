@@ -44,6 +44,7 @@ test("only a successful response with verified=true is accepted", () => {
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: true, objectKey: "atlas/db/2026-12-27T18-00-46-580Z.json.gz.enc", bytes: 1099014 }), true);
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: true, objectKey: "atlas/db/backup.json.gz.enc", bytes: 0 }), false);
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: false, objectKey: "atlas/db/backup.json.gz.enc", bytes: 100 }), false);
+  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: true, objectKey: "atlas/db/../backup.json.gz.enc", bytes: 100 }), false);
   assert.equal(isVerifiedBackupSuccess({ ok: false }, { status: "success", verified: true }), false);
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "failed", verified: false }), false);
 });
