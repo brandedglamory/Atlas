@@ -2,7 +2,7 @@ services:
   - type: web
     name: atlas-staging-app
     runtime: docker
-    plan: starter
+    plan: free
     region: frankfurt
     repo: https://github.com/brandedglamory/Atlas
     branch: main
