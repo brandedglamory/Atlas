@@ -78,8 +78,12 @@ async function executeStagingBackup(){
  if(!backupSql)throw new Error("Backup reader is not configured");
  const required=["S3_ENDPOINT","S3_BUCKET","S3_ACCESS_KEY_ID","S3_SECRET_ACCESS_KEY","S3_REGION","ATLAS_BACKUP_ENCRYPTION_KEY"];
  if(required.some(k=>!Bun.env[k]))throw new Error("Backup configuration incomplete");
- const [last,migration]=await Promise.all([backupSql.unsafe("SELECT max(created_at) AS last_at FROM backup_runs WHERE status='success'"),backupSql.unsafe("SELECT max(applied_at) AS latest_migration_at FROM schema_migrations")]);
- if(!isBackupDueToday(last[0].last_at,Date.now(),migration[0].latest_migration_at))return {status:"skipped",reason:"A successful backup already exists for the current UTC day and covers the current schema",lastBackupAt:last[0].last_at};
+ const [last,migration]=await Promise.all([backupSql.unsafe("SELECT object_key,bytes,created_at AS last_at FROM backup_runs WHERE status='success' ORDER BY created_at DESC LIMIT 1"),backupSql.unsafe("SELECT max(applied_at) AS latest_migration_at FROM schema_migrations")]);
+ if(!isBackupDueToday(last[0]?.last_at,Date.now(),migration[0].latest_migration_at)){
+  const existing=last[0];
+  const verified=typeof existing?.object_key==="string"&&/^atlas\\/db\\/[^/]+\\.json\\.gz\\.enc$/.test(existing.object_key)&&Number(existing.bytes)>0;
+  return {status:"skipped",verified,objectKey:verified?existing.object_key:null,bytes:verified?Number(existing.bytes):0,reason:"A successful backup already exists for the current UTC day and covers the current schema",lastBackupAt:existing?.last_at??null};
+ }
  const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs","email_verification_tokens","integration_registrations","release_gate_definitions","release_gate_evidence","schema_migrations"];
  const snapshot=await backupSql.begin(async tx=>{await tx.unsafe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");const data={};for(const table of tables)data[table]=await tx.unsafe("SELECT * FROM "+table);return {format:"ATLAS-DB-JSON-SNAPSHOT",schemaVersion:1,createdAt:new Date().toISOString(),tables:data}});
  const encryptionKey=decodeBackupEncryptionKey(Bun.env.ATLAS_BACKUP_ENCRYPTION_KEY);
