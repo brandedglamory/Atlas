@@ -32,7 +32,10 @@ test("scheduled backup uses HTTPS, exact Render host/path, bearer secret, and re
   assert.match(source, /url\.pathname !== "\/internal\/staging\/backup"/);
   assert.match(source, /"Authorization": "Bearer " \+ token/);
   assert.match(source, /redirect: "manual"/);
-  assert.match(source, /45000/);
+  assert.match(source, /REQUEST_TIMEOUT_MS = 120000/);
+  assert.match(source, /RETRY_DELAYS_MS = \[5000, 15000\]/);
+  assert.match(source, /attempt < 3/);
+  assert.match(source, /RETRYABLE_STATUSES = new Set\(\[409, 502, 503, 504\]\)/);
 });
 
 test("only a successful response with verified=true is accepted", () => {
