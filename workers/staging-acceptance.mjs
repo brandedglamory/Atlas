@@ -46,6 +46,10 @@ export function summarizeSourceChecks(rows, now = new Date()) {
       summary.push({ source: key, status: "degraded_http_429", checkedAt: new Date(checkedAt).toISOString(), ageSeconds });
       continue;
     }
+    if (key === "NASA_EONET" && /TimeoutError|timed out|ETIMEDOUT/i.test(detail)) {
+      summary.push({ source: key, status: "degraded_timeout", checkedAt: new Date(checkedAt).toISOString(), ageSeconds });
+      continue;
+    }
     throw new Error("A required provider is unhealthy without an accepted rate-limit fallback: " + key);
   }
   if (!summary.some(row => row.source === "USGS" && row.status === "healthy") ||
