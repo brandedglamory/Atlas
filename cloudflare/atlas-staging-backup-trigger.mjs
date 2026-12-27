@@ -11,7 +11,13 @@ export default {
  }
 };
 export function isVerifiedBackupSuccess(response, body) {
- return response?.ok === true && body?.status === "success" && body?.verified === true;
+ const completed = body?.status === "success" && body?.verified === true;
+ const key = body?.objectKey;
+ const validObjectKey = typeof key === "string" && key.startsWith("atlas/db/") &&
+  key.endsWith(".json.gz.enc") && !key.slice("atlas/db/".length).includes("/") && !key.includes("..");
+ const alreadyVerified = body?.status === "skipped" && body?.verified === true &&
+  validObjectKey && Number.isSafeInteger(body?.bytes) && body.bytes > 0;
+ return response?.ok === true && (completed || alreadyVerified);
 }
 const RETRYABLE_STATUSES = new Set([409, 502, 503, 504]);
 const RETRY_DELAYS_MS = [5000, 15000];
