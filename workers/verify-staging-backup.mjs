@@ -11,7 +11,7 @@ import { decodeBackupEncryptionKey, decryptBackupPayload } from "./backup-encryp
 import { MAX_BACKUP_OBJECT_BYTES, assertBackupObjectResponse, readBoundedObjectBody } from "./s3-object-verification.mjs";
 import { createReleaseEvidencePayload, publishReleaseEvidence } from "../scripts/publish-release-gate-evidence.mjs";
 import { assertStagingDatabaseUrl } from "./staging-db-url.mjs";
-import { safeBackupErrorCode } from "./backup-outcome.mjs";
+import { safeBackupFailureDiagnostics } from "./backup-outcome.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -246,8 +246,7 @@ async function main() {
   } catch (error) {
     console.error(JSON.stringify({
       status: "failed",
-      phase: error?.backupVerificationPhase || phase,
-      code: safeBackupErrorCode(error)
+      ...safeBackupFailureDiagnostics(error, phase)
     }));
     process.exitCode = 1;
   } finally {
