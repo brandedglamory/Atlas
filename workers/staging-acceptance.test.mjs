@@ -21,6 +21,15 @@ test("accepts real USGS and GDACS checks with an explicit NASA EONET 429 fallbac
   assert.deepEqual(summary.map(row => row.status), ["healthy", "healthy", "degraded_http_429"]);
 });
 
+test("accepts a recent NASA EONET timeout as degraded when USGS and GDACS are healthy", () => {
+  const summary = summarizeSourceChecks([
+    check("usgs", true),
+    check("gdacs", true),
+    check("nasa-eonet", false, "TimeoutError: The operation was aborted due to timeout")
+  ], NOW);
+  assert.deepEqual(summary.map(row => row.status), ["healthy", "healthy", "degraded_timeout"]);
+});
+
 test("accepts all three live providers when healthy", () => {
   const summary = summarizeSourceChecks([
     check("usgs", true),
