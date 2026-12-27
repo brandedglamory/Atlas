@@ -81,7 +81,8 @@ async function executeStagingBackup(){
  const [last,migration]=await Promise.all([backupSql.unsafe("SELECT object_key,bytes,created_at AS last_at FROM backup_runs WHERE status='success' ORDER BY created_at DESC LIMIT 1"),backupSql.unsafe("SELECT max(applied_at) AS latest_migration_at FROM schema_migrations")]);
  if(!isBackupDueToday(last[0]?.last_at,Date.now(),migration[0].latest_migration_at)){
   const existing=last[0];
-  const verified=typeof existing?.object_key==="string"&&/^atlas\\/db\\/[^/]+\\.json\\.gz\\.enc$/.test(existing.object_key)&&Number(existing.bytes)>0;
+  const key=existing?.object_key;
+  const verified=typeof key==="string"&&key.startsWith("atlas/db/")&&key.endsWith(".json.gz.enc")&&!key.slice("atlas/db/".length).includes("/")&&!key.includes("..")&&Number(existing.bytes)>0;
   return {status:"skipped",verified,objectKey:verified?existing.object_key:null,bytes:verified?Number(existing.bytes):0,reason:"A successful backup already exists for the current UTC day and covers the current schema",lastBackupAt:existing?.last_at??null};
  }
  const tables=["users","sessions","audit_events","watchlists","watchlist_alerts","agent_jobs","source_checks","endpoint_monitors","endpoint_monitor_checks","knowledge_nodes","knowledge_edges","auth_rate_limits","backup_runs","email_verification_tokens","integration_registrations","release_gate_definitions","release_gate_evidence","schema_migrations"];
