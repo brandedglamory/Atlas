@@ -73,10 +73,13 @@ export function verifyBackupPayload({ objectKey, object, encryptedBytes, encrypt
   inVerificationPhase("object_response_validation", () => assertBackupObjectResponse(object, encryptedBytes.byteLength));
   const nowMs = new Date(now).getTime();
   if (!Number.isFinite(nowMs)) throw new Error("Backup verification clock is invalid");
-  const modifiedAt = new Date(object.LastModified).getTime();
-  if (!Number.isFinite(modifiedAt) || modifiedAt > nowMs + FUTURE_TOLERANCE_MS || nowMs - modifiedAt > DAY_MS) {
-    throw new Error("Latest encrypted backup object is outside the 24-hour freshness window");
-  }
+  const modifiedAt = inVerificationPhase("snapshot_freshness_validation", () => {
+    const value = new Date(object.LastModified).getTime();
+    if (!Number.isFinite(value) || value > nowMs + FUTURE_TOLERANCE_MS || nowMs - value > DAY_MS) {
+      throw new Error("Latest encrypted backup object is outside the 24-hour freshness window");
+    }
+    return value;
+  });
 
   const compressed = inVerificationPhase("client_side_decryption", () => decryptBackupPayload(encryptedBytes, encryptionKey));
   const snapshot = inVerificationPhase("snapshot_decompression_and_parse", () =>
