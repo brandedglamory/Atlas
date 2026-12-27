@@ -41,7 +41,9 @@ test("scheduled backup uses HTTPS, exact Render host/path, bearer secret, and re
 test("only a successful response with verified=true is accepted", () => {
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "success", verified: true }), true);
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "success", verified: false }), false);
-  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: true }), false);
+  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: true, objectKey: "atlas/db/2026-12-27T18-00-46-580Z.json.gz.enc", bytes: 1099014 }), true);
+  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: true, objectKey: "atlas/db/backup.json.gz.enc", bytes: 0 }), false);
+  assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: false, objectKey: "atlas/db/backup.json.gz.enc", bytes: 100 }), false);
   assert.equal(isVerifiedBackupSuccess({ ok: false }, { status: "success", verified: true }), false);
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "failed", verified: false }), false);
 });
@@ -56,7 +58,7 @@ test("retries transient Render cold-start responses and accepts only verified su
       assert.equal(options.redirect, "manual");
       assert.equal(options.headers.Authorization, "Bearer test-token");
       if (calls === 1) return new Response("upstream unavailable", { status: 502 });
-      return Response.json({ status: "success", verified: true });
+      return Response.json({ status: "skipped", verified: true, objectKey: "atlas/db/2026-12-27T18-00-46-580Z.json.gz.enc", bytes: 1099014 });
     },
     sleepImpl: async ms => delays.push(ms),
     timeoutMs: 100
