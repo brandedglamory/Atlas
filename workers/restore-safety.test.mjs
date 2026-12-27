@@ -75,7 +75,7 @@ test("restore and backup failure diagnostics expose only fixed safe codes", asyn
   assert.match(restore, /safeBackupErrorCode\(error\)/);
   assert.match(restore, /sqlState/);
   assert.doesNotMatch(restore, /databaseMessage|providerCode|requestId:|name: String\(error\?\.name|error\?\.message/);
-  assert.match(backup, /code: safeBackupErrorCode\(error\)/);
+  assert.match(backup, /safeBackupFailureDiagnostics\(error, phase\)/);\n  assert.match(backup, /safeBackupFailureDiagnostics/);
   assert.doesNotMatch(backup, /name: String\(error\?\.name/);
 });
 
