@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { isVerifiedBackupSuccess } from "./atlas-staging-backup-trigger.mjs";
+import { isVerifiedBackupSuccess, requestBackupWithRetry } from "./atlas-staging-backup-trigger.mjs";
 
 const config = JSON.parse(fs.readFileSync("cloudflare/wrangler.atlas-staging-backup-trigger.jsonc", "utf8"));
 const source = fs.readFileSync("cloudflare/atlas-staging-backup-trigger.mjs", "utf8");
@@ -32,7 +32,10 @@ test("scheduled backup uses HTTPS, exact Render host/path, bearer secret, and re
   assert.match(source, /url\.pathname !== "\/internal\/staging\/backup"/);
   assert.match(source, /"Authorization": "Bearer " \+ token/);
   assert.match(source, /redirect: "manual"/);
-  assert.match(source, /45000/);
+  assert.match(source, /REQUEST_TIMEOUT_MS = 120000/);
+  assert.match(source, /RETRY_DELAYS_MS = \[5000, 15000\]/);
+  assert.match(source, /attempt < 3/);
+  assert.match(source, /RETRYABLE_STATUSES = new Set\(\[409, 502, 503, 504\]\)/);
 });
 
 test("only a successful response with verified=true is accepted", () => {
@@ -41,4 +44,42 @@ test("only a successful response with verified=true is accepted", () => {
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "skipped", verified: true }), false);
   assert.equal(isVerifiedBackupSuccess({ ok: false }, { status: "success", verified: true }), false);
   assert.equal(isVerifiedBackupSuccess({ ok: true }, { status: "failed", verified: false }), false);
+});
+
+test("retries transient Render cold-start responses and accepts only verified success", async () => {
+  let calls = 0;
+  const delays = [];
+  const result = await requestBackupWithRetry("https://atlas-staging-app.onrender.com/internal/staging/backup", "test-token", {
+    fetchImpl: async (_url, options) => {
+      calls += 1;
+      assert.equal(options.method, "POST");
+      assert.equal(options.redirect, "manual");
+      assert.equal(options.headers.Authorization, "Bearer test-token");
+      if (calls === 1) return new Response("upstream unavailable", { status: 502 });
+      return Response.json({ status: "success", verified: true });
+    },
+    sleepImpl: async ms => delays.push(ms),
+    timeoutMs: 100
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [5000]);
+  assert.equal(result.attempts, 2);
+  assert.equal(isVerifiedBackupSuccess(result.response, result.body), true);
+});
+
+test("does not retry permanent authorization failures", async () => {
+  let calls = 0;
+  const delays = [];
+  const result = await requestBackupWithRetry("https://atlas-staging-app.onrender.com/internal/staging/backup", "test-token", {
+    fetchImpl: async () => {
+      calls += 1;
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    },
+    sleepImpl: async ms => delays.push(ms),
+    timeoutMs: 100
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(delays, []);
+  assert.equal(result.response.status, 401);
+  assert.equal(result.attempts, 1);
 });

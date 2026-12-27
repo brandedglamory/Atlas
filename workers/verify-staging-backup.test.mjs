@@ -89,10 +89,13 @@ test("requires a matching successful backup_runs ledger row for the verified B2 
 test("rejects stale backup objects", () => {
   const data = fixture();
   data.object.LastModified = new Date(data.now.getTime() - 25 * 60 * 60 * 1000);
-  assert.throws(() => verifyBackupPayload({
-    objectKey: OBJECT_KEY, object: data.object, encryptedBytes: data.encryptedBytes,
-    encryptionKey: KEY, now: data.now
-  }), /24-hour freshness/);
+  assert.throws(
+    () => verifyBackupPayload({
+      objectKey: OBJECT_KEY, object: data.object, encryptedBytes: data.encryptedBytes,
+      encryptionKey: KEY, now: data.now
+    }),
+    error => error.message.includes("24-hour freshness") && error.backupVerificationPhase === "snapshot_freshness_validation"
+  );
 });
 
 test("rejects an old snapshot that was re-uploaded as a recent object", () => {
