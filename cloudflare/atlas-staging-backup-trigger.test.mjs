@@ -6,10 +6,10 @@ import { isVerifiedBackupSuccess, requestBackupWithRetry } from "./atlas-staging
 const config = JSON.parse(fs.readFileSync("cloudflare/wrangler.atlas-staging-backup-trigger.jsonc", "utf8"));
 const source = fs.readFileSync("cloudflare/atlas-staging-backup-trigger.mjs", "utf8");
 
-test("backup trigger is staging-only, non-public, and scheduled daily", () => {
+test("backup trigger is staging-only, non-public, and has the one-time catch-up schedule", () => {
   assert.equal(config.name, "atlas-staging-backup-trigger");
   assert.equal(config.workers_dev, false);
-  assert.deepEqual(config.triggers.crons, ["0 3 * * *"]);
+  assert.deepEqual(config.triggers.crons, ["0 3 * * *", "0 18 * * *"]);
   assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_URL, "https://atlas-staging-app.onrender.com/internal/staging/backup");
   assert.equal(config.vars.ATLAS_BACKUP_TRIGGER_ENABLED, "true");
   assert.equal(config.observability.enabled, true);
