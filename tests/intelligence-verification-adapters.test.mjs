@@ -49,8 +49,8 @@ test("signed publication and replication evidence require independent evaluators
   assert.equal(publicationResult.passed,true);
   const replication = { publicationId:"pub-1", codeDigest:publication.experimentCodeDigest, evaluatorId:"evaluator-b", datasetDigest:"c".repeat(64), evidenceDigest:"d".repeat(64), outcome:"replicated" };
   const replicationVerifier = createSignedReplicationEvidenceVerifier({publicKey:pem});
-  const replicationResult = await replicationVerifier({payload:replication,signature:signPayload(replication),publication:{id:"pub-1",experiment_code_digest:publication.experimentCodeDigest,independent_evaluator_id:"evaluator-a"},loopEvaluatorId:"loop"});
+  const replicationResult = await replicationVerifier({payload:replication,signature:signPayload(replication),publication:{id:"pub-1",experiment_code_digest:publication.experimentCodeDigest,dataset_digest:"b".repeat(64),independent_evaluator_id:"evaluator-a"},loopEvaluatorId:"loop"});
   assert.equal(replicationResult.passed,true);
-  const spoofed = await replicationVerifier({payload:replication,signature:signPayload(replication),publication:{id:"pub-1",experiment_code_digest:publication.experimentCodeDigest,independent_evaluator_id:"evaluator-b"},loopEvaluatorId:"loop"});
+  const spoofed = await replicationVerifier({payload:replication,signature:signPayload(replication),publication:{id:"pub-1",experiment_code_digest:publication.experimentCodeDigest,dataset_digest:"b".repeat(64),independent_evaluator_id:"evaluator-b"},loopEvaluatorId:"loop"});
   assert.equal(spoofed.passed,false);
 });
