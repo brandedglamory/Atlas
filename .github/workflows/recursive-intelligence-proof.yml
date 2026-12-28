@@ -21,8 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build the formal specification and proof obligations
-        uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: lean
-          build: true
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.19.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Generate dependency manifest
+        working-directory: lean
+        run: lake update
+      - name: Compile formal specification and proof obligations
+        working-directory: lean
+        run: |
+          lean --version
+          lake build
