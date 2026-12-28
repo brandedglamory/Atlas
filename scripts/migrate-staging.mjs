@@ -249,7 +249,7 @@ try {
     "api_runtime_safe", "reader_no_login", "ingest_no_login", "backup_login",
     "worker_login_noinherit", "worker_can_set_reader_role",
     "ingest_runtime_login_noinherit", "ingest_runtime_can_set_writer_role",
-    "api_runtime_read_release_definitions", "api_runtime_read_release_evidence", "api_runtime_read_intelligence_ledger", "backup_read_intelligence_ledger", "api_runtime_read_sessions", "api_runtime_read_graph",
+    "api_runtime_read_release_definitions", "api_runtime_read_release_evidence", "api_runtime_read_intelligence_ledger", "backup_read_intelligence_ledger", "queue_writer_iteration_sequence", "api_runtime_read_sessions", "api_runtime_read_graph",
     "api_runtime_no_role_memberships",
     "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash",
     "api_runtime_insert_sessions", "api_runtime_read_verification_tokens",
