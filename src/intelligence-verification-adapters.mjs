@@ -82,3 +82,50 @@ export function createSignedStatisticalEvidenceVerifier({ publicKey, totalBudget
     return { ...evidence, passed: true, verifierId: "atlas-signed-alpha-spending-v1", signedPayloadDigest, certificateDigest: sha256(stable({ evidenceDigest: evidence.certificateDigest, signedPayloadDigest })) };
   };
 }
+
+export function createSignedPublicationEvidenceVerifier({ publicKey } = {}) {
+  if (typeof publicKey !== "string" || !publicKey.includes("BEGIN PUBLIC KEY")) return null;
+  return async ({ artifact, signature, loopEvaluatorId } = {}) => {
+    if (!artifact || typeof artifact !== "object" || Array.isArray(artifact) ||
+        typeof signature !== "string" || signature.length > 2048 ||
+        typeof loopEvaluatorId !== "string" || !loopEvaluatorId.trim() ||
+        artifact.independentEvaluatorId === loopEvaluatorId ||
+        artifact.replicationResult !== "pending_external_replication" ||
+        !isDigest(artifact.experimentCodeDigest) || !isDigest(artifact.datasetDigest) ||
+        !safeText(artifact.hypothesis) || !safeText(artifact.methods) || !safeText(artifact.replicationInstructions)) {
+      return { passed: false, reason: "publication_evidence_incomplete_or_not_independent" };
+    }
+    let authenticated = false;
+    try { authenticated = verifySignature("sha256", Buffer.from(stable(artifact)), publicKey, Buffer.from(signature, "base64")); }
+    catch { authenticated = false; }
+    if (!authenticated) return { passed: false, reason: "publication_signature_invalid" };
+    return { passed: true, certificateDigest: sha256(stable(artifact)), verifierId: "atlas-signed-publication-evidence-v1" };
+  };
+}
+
+export function createSignedReplicationEvidenceVerifier({ publicKey } = {}) {
+  if (typeof publicKey !== "string" || !publicKey.includes("BEGIN PUBLIC KEY")) return null;
+  return async ({ payload, signature, publication, loopEvaluatorId } = {}) => {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        typeof signature !== "string" || signature.length > 2048 ||
+        !publication || typeof loopEvaluatorId !== "string" || !loopEvaluatorId.trim() ||
+        payload.publicationId !== publication.id ||
+        payload.codeDigest !== publication.experiment_code_digest ||
+        typeof payload.evaluatorId !== "string" || !payload.evaluatorId.trim() ||
+        payload.evaluatorId === publication.independent_evaluator_id || payload.evaluatorId === loopEvaluatorId ||
+        !isDigest(payload.datasetDigest) || !isDigest(payload.evidenceDigest) ||
+        !["replicated","not_replicated","inconclusive"].includes(payload.outcome)) {
+      return { passed: false, reason: "replication_evidence_incomplete_or_not_independent" };
+    }
+    let authenticated = false;
+    try { authenticated = verifySignature("sha256", Buffer.from(stable(payload)), publicKey, Buffer.from(signature, "base64")); }
+    catch { authenticated = false; }
+    if (!authenticated) return { passed: false, reason: "replication_signature_invalid" };
+    const certificateDigest = sha256(stable(payload));
+    return { passed: true, certificateDigest, verifierId: "atlas-signed-independent-replication-v1", evaluatorId: payload.evaluatorId, datasetDigest: payload.datasetDigest, outcome: payload.outcome, evidenceDigest: certificateDigest };
+  };
+}
+
+function safeText(value) {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 12000;
+}
