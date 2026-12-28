@@ -128,6 +128,40 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     await capabilityWrite(deps.queueSql, user.id, tx => tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,'G4_SELECTION_ERROR',$4,$5::jsonb,$6) ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verified_at=now()", [selectionMatch[1],user.id,candidateId,certDigest,JSON.stringify(payload),evidence.verifierId]));
     return json({ passed: true, certificateDigest: certDigest, evidence }, 201, headers);
   }
+  const certificateMatch = path.match(/^\/api\/intelligence\/cycles\/([0-9a-f-]{36})\/certificates$/i);
+  if (certificateMatch && req.method === "POST") {
+    let body;
+    try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
+    const candidateId = safe(body.candidateId), gateId = body.gateId;
+    if (!candidateId || !["G1_FORMAL","G2_PROPERTIES"].includes(gateId) || !body.certificate || typeof body.certificate !== "object") return json({ error: "A candidate and formal/property certificate are required" }, 400, headers);
+    const cycleRows = await deps.sql.unsafe("SELECT id,evaluator_id,evaluator_digest FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [certificateMatch[1],user.id]);
+    if (!cycleRows[0]) return json({ error: "Cycle not found" }, 404, headers);
+    const verifier = gateId === "G1_FORMAL" ? deps.verifyFormalCertificate : deps.verifyPropertyCertificate;
+    if (typeof verifier !== "function") return json({ error: gateId + " verifier is not configured" }, 503, headers);
+    const result = await verifier({ certificate: body.certificate, candidateId, cycle: cycleRows[0], userId: user.id });
+    if (result?.passed !== true || !digest(result.certificateDigest) || !safe(result.verifierId)) return json({ error: "Certificate verifier rejected the evidence" }, 422, headers);
+    const payload = { certificate: body.certificate, evaluatorId: cycleRows[0].evaluator_id, evaluatorDigest: cycleRows[0].evaluator_digest };
+    await capabilityWrite(deps.queueSql, user.id, tx => tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verifier_id=EXCLUDED.verifier_id,verified_at=now()", [certificateMatch[1],user.id,candidateId,gateId,result.certificateDigest,JSON.stringify(payload),result.verifierId]));
+    return json({ passed: true, gateId, certificateDigest: result.certificateDigest }, 201, headers);
+  }
+  const benchmarkMatch = path.match(/^\/api\/intelligence\/cycles\/([0-9a-f-]{36})\/benchmarks$/i);
+  if (benchmarkMatch && req.method === "POST") {
+    let body;
+    try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
+    const candidateId = safe(body.candidateId);
+    if (!candidateId) return json({ error: "candidateId is required" }, 400, headers);
+    if (typeof deps.runFrozenBenchmark !== "function") return json({ error: "Independent frozen benchmark runner is not configured" }, 503, headers);
+    const cycleRows = await deps.sql.unsafe("SELECT id,evaluator_id,evaluator_digest FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [benchmarkMatch[1],user.id]);
+    if (!cycleRows[0]) return json({ error: "Cycle not found" }, 404, headers);
+    const result = await deps.runFrozenBenchmark({ candidate: body.candidate, baseline: body.baseline, candidateId, evaluatorId: cycleRows[0].evaluator_id, evaluatorDigest: cycleRows[0].evaluator_digest, datasetDigest: body.datasetDigest });
+    if (result?.evaluatorDigest !== cycleRows[0].evaluator_digest || !digest(result.datasetDigest) || !digest(result.evidenceDigest) || result.passed !== true) return json({ error: "Frozen benchmark did not satisfy evaluator identity, held-out data and gain requirements" }, 422, headers);
+    const certificateDigest = result.evidenceDigest;
+    await capabilityWrite(deps.queueSql, user.id, async tx => {
+      await tx.unsafe("INSERT INTO intelligence_benchmark_runs(cycle_id,user_id,candidate_id,evaluator_id,evaluator_digest,dataset_digest,baseline_score,candidate_score,ablation_score,minimum_gain,verified,evidence_digest) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0.01,true,$10)", [benchmarkMatch[1],user.id,candidateId,cycleRows[0].evaluator_id,result.evaluatorDigest,result.datasetDigest,result.baselineScore,result.candidateScore,result.ablationScore,result.evidenceDigest]);
+      await tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,'G3_FROZEN_BENCHMARK',$4,$5::jsonb,'atlas-frozen-benchmark-adapter') ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verified_at=now()", [benchmarkMatch[1],user.id,candidateId,certificateDigest,JSON.stringify(result)]);
+    });
+    return json({ passed: true, certificateDigest, benchmark: result }, 201, headers);
+  }
   const publicationMatch = path.match(/^\/api\/intelligence\/experiments\/([0-9a-f-]{36})\/publications$/i);
   if (publicationMatch && req.method === "POST") {
     let body;
