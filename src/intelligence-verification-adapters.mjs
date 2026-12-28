@@ -111,6 +111,7 @@ export function createSignedReplicationEvidenceVerifier({ publicKey } = {}) {
         !publication || typeof loopEvaluatorId !== "string" || !loopEvaluatorId.trim() ||
         payload.publicationId !== publication.id ||
         payload.codeDigest !== publication.experiment_code_digest ||
+        payload.datasetDigest === publication.dataset_digest ||
         typeof payload.evaluatorId !== "string" || !payload.evaluatorId.trim() ||
         payload.evaluatorId === publication.independent_evaluator_id || payload.evaluatorId === loopEvaluatorId ||
         !isDigest(payload.datasetDigest) || !isDigest(payload.evidenceDigest) ||
