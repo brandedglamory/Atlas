@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { allocateCandidateAlpha, validateSelectionEvidence, validateIndependentReplication, createFrozenBenchmarkAdapter, createSignedStatisticalEvidenceVerifier } from "../src/intelligence-verification-adapters.mjs";
+import { allocateCandidateAlpha, validateSelectionEvidence, validateIndependentReplication, createFrozenBenchmarkAdapter, createSignedStatisticalEvidenceVerifier, createSignedPublicationEvidenceVerifier, createSignedReplicationEvidenceVerifier } from "../src/intelligence-verification-adapters.mjs";
 
 test("alpha spending stays within the declared family-wise budget", () => {
   const values = Array.from({length:1000},(_,i)=>allocateCandidateAlpha(i+1,0.05));
@@ -37,4 +37,20 @@ test("signed statistical evidence is authenticated and bound to the preregistere
   assert.equal(rejected.passed, false);
   const wrongNull = await verifier({ payload, signature, preregisteredNull: "different null", candidateId: "c1" });
   assert.equal(wrongNull.passed, false);
+});
+
+test("signed publication and replication evidence require independent evaluators", async () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pem = publicKey.export({ type: "spki", format: "pem" });
+  const signPayload = payload => sign("sha256", Buffer.from(JSON.stringify(Object.fromEntries(Object.keys(payload).sort().map(key=>[key,payload[key]])))), privateKey).toString("base64");
+  const publication = { title:"Result", hypothesis:"H1", methods:"Protocol v1", experimentCodeDigest:"a".repeat(64), datasetDigest:"b".repeat(64), replicationInstructions:"Repeat protocol v1", independentEvaluatorId:"evaluator-a", replicationResult:"pending_external_replication" };
+  const publicationVerifier = createSignedPublicationEvidenceVerifier({publicKey:pem});
+  const publicationResult = await publicationVerifier({artifact:publication,signature:signPayload(publication),loopEvaluatorId:"loop"});
+  assert.equal(publicationResult.passed,true);
+  const replication = { publicationId:"pub-1", codeDigest:publication.experimentCodeDigest, evaluatorId:"evaluator-b", datasetDigest:"c".repeat(64), evidenceDigest:"d".repeat(64), outcome:"replicated" };
+  const replicationVerifier = createSignedReplicationEvidenceVerifier({publicKey:pem});
+  const replicationResult = await replicationVerifier({payload:replication,signature:signPayload(replication),publication:{id:"pub-1",experiment_code_digest:publication.experimentCodeDigest,independent_evaluator_id:"evaluator-a"},loopEvaluatorId:"loop"});
+  assert.equal(replicationResult.passed,true);
+  const spoofed = await replicationVerifier({payload:replication,signature:signPayload(replication),publication:{id:"pub-1",experiment_code_digest:publication.experimentCodeDigest,independent_evaluator_id:"evaluator-b"},loopEvaluatorId:"loop"});
+  assert.equal(spoofed.passed,false);
 });
