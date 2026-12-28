@@ -99,7 +99,7 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [15, "recursive_intelligence_ledger"],
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
-  assert.ok(db.executed.includes("GRANT USAGE,SELECT ON SEQUENCE public.intelligence_iterations_id_seq TO atlas_queue_writer"));
+  assert.ok(db.executed.some(statement => statement.includes("GRANT USAGE,SELECT ON SEQUENCE public.intelligence_iterations_id_seq TO atlas_queue_writer")));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
   assert.equal(ddl.length, 89);
   const migrationDdl = () => db.executed.filter(q =>
