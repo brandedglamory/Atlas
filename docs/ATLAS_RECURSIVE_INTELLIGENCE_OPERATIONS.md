@@ -9,8 +9,11 @@ Migration 15 adds tenant-owned cycles, append-only hash-chain iterations, prereg
 ## Authenticated API
 All routes are mounted behind the existing ATLAS cookie-session lookup, origin validation and role policy:
 - `GET/POST /api/intelligence/cycles`
-- `GET /api/intelligence/cycles/:id/iterations`
-- `POST /api/intelligence/cycles/:id/selection-evidence`
+- `GET /api/intelligence/cycles/:id/iterations` (verifies the persisted hash chain and head)
+- `POST /api/intelligence/cycles/:id/iterations` (serialized append under a cycle row lock)
+- `POST /api/intelligence/cycles/:id/certificates` (G1/G2; requires injected formal/property verifiers)
+- `POST /api/intelligence/cycles/:id/benchmarks` (G3; requires the pinned independent benchmark runner)
+- `POST /api/intelligence/cycles/:id/selection-evidence` (G4; requires `ATLAS_STATISTICAL_EVIDENCE_PUBLIC_KEY` and a signed evidence payload)
 - `GET/POST /api/intelligence/experiments`
 - `GET /api/intelligence/experiments/:id/agents`
 - `POST /api/intelligence/experiments/:id/publications`
