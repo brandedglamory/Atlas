@@ -19,7 +19,7 @@ All routes are mounted behind the existing ATLAS cookie-session lookup, origin v
 - `POST /api/intelligence/experiments/:id/publications`
 - `POST /api/intelligence/publications/:id/replications`
 
-The experiment endpoint preregisters a hypothesis and dispatches four role-specific durable agent jobs: hypothesis, methods, critic and replication. These agents create research plans and evidence synthesis. They do not execute physical experiments. Wet-lab or instrument execution requires a separately authenticated laboratory adapter.
+The experiment endpoint preregisters a hypothesis and dispatches four role-specific durable agent jobs: hypothesis, methods, critic and replication. The existing ATLAS monitor worker claims these jobs, executes the available research/analysis/knowledge agents, and synchronizes task and experiment status back to the ledger. These agents create research plans and evidence synthesis. They do not execute physical experiments. Wet-lab or instrument execution requires a separately authenticated laboratory adapter.
 
 ## Independent verification
 The frozen benchmark adapter binds evaluator and dataset SHA-256 digests and runs baseline, candidate and ablation conditions. The selection adapter uses predeclared alpha spending `alpha_i = alpha_total / (i(i+1))`; its infinite sum is alpha_total. The API accepts G4 only when an external verifier signs the exact p-value, candidate index, method digest and preregistered null. The public key is configured through `ATLAS_STATISTICAL_EVIDENCE_PUBLIC_KEY`; without it, G4 returns 503 and cannot be promoted. The verifier still relies on the external method producing valid conditional p-values.
