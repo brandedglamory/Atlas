@@ -1,0 +1,28 @@
+# ATLAS Recursive Intelligence: Operational Integration
+
+## Persistent ledger and isolation
+Migration 15 adds tenant-owned cycles, append-only hash-chain iterations, preregistered experiments, specialist-agent task mappings, frozen benchmark runs, gate certificates, publication records and independent replications. Every table has RLS. The application read role receives SELECT only; the dedicated queue capability receives scoped writes after transaction-local tenant identity is set. No anon/authenticated grants are added.
+
+## Formal proof boundary
+`lean/AtlasProofs.lean` defines the immutable mutation targets, the four mandatory promotion gates and the candidate ceiling. The CI workflow compiles the proof file using Lean 4.19.0. The Lean model proves these structural obligations; it is not a proof of the entire TypeScript runtime or external statistical assumptions. Runtime G1 must be produced by a verifier that checks the certificate against the exact specification digest.
+
+## Authenticated API
+All routes are mounted behind the existing ATLAS cookie-session lookup, origin validation and role policy:
+- `GET/POST /api/intelligence/cycles`
+- `GET /api/intelligence/cycles/:id/iterations`
+- `POST /api/intelligence/cycles/:id/selection-evidence`
+- `GET/POST /api/intelligence/experiments`
+- `GET /api/intelligence/experiments/:id/agents`
+- `POST /api/intelligence/experiments/:id/publications`
+- `POST /api/intelligence/publications/:id/replications`
+
+The experiment endpoint preregisters a hypothesis and dispatches four role-specific durable agent jobs: hypothesis, methods, critic and replication. These agents create research plans and evidence synthesis. They do not execute physical experiments. Wet-lab or instrument execution requires a separately authenticated laboratory adapter.
+
+## Independent verification
+The frozen benchmark adapter binds evaluator and dataset SHA-256 digests and runs baseline, candidate and ablation conditions. The selection adapter uses predeclared alpha spending `alpha_i = alpha_total / (i(i+1))`; its infinite sum is alpha_total. The input p-value must be valid under the predeclared null and candidate history. This adapter does not validate those scientific assumptions by itself: the statistical method digest and external verifier remain part of the evidence package.
+
+## Publication and replication
+Publication records require hypothesis, methods, experiment-code digest, dataset digest, optional proof digest, replication instructions and an evaluator outside the modification loop. Replication records require a distinct evaluator, dataset digest, outcome and evidence digest. A replicated outcome is stored distinctly from a pending or failed replication.
+
+## Staging
+Migration and code are first exercised on the isolated Neon branch `atlas-recursive-intelligence-staging`. Do not point the shared staging app at that branch until its full environment configuration is transferred and verified. The current Render service is on the free plan with automatic deployment disabled; deployment is a separate, explicit staging operation and must not change production.
