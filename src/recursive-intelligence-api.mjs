@@ -68,17 +68,18 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     if (!candidateId || candidateId.length > 160 || !allowedEvents.includes(event) || !["pending","eligible","rejected","promoted","rolled_back"].includes(decision)) return json({ error: "Invalid iteration event or decision" }, 400, headers);
     const payload = body.payload ?? {};
     if (!payload || typeof payload !== "object" || Array.isArray(payload) || JSON.stringify(payload).length > 16000) return json({ error: "Iteration payload must be a JSON object under 16 KB" }, 400, headers);
-    const cycle = await deps.sql.unsafe("SELECT id,chain_head FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [iterationMatch[1],user.id]);
-    if (!cycle[0]) return json({ error: "Cycle not found" }, 404, headers);
-    const previousHash = cycle[0].chain_head ?? null;
-    const createdAt = new Date().toISOString();
-    const bodyForHash = { cycleId: iterationMatch[1], candidateId, event, decision, payload, previousHash };
-    const entryHash = sha256(stableJson(bodyForHash));
     const result = await capabilityWrite(deps.queueSql, user.id, async tx => {
+      const cycle = await tx.unsafe("SELECT id,chain_head FROM intelligence_cycles WHERE id=$1 AND user_id=$2 FOR UPDATE", [iterationMatch[1],user.id]);
+      if (!cycle[0]) return null;
+      const previousHash = cycle[0].chain_head ?? null;
+      const createdAt = new Date().toISOString();
+      const bodyForHash = { cycleId: iterationMatch[1], candidateId, event, decision, payload, previousHash };
+      const entryHash = sha256(stableJson(bodyForHash));
       const rows = await tx.unsafe("INSERT INTO intelligence_iterations(cycle_id,user_id,candidate_id,event,decision,payload,previous_hash,entry_hash,created_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9) RETURNING id,entry_hash,previous_hash,created_at", [iterationMatch[1],user.id,candidateId,event,decision,JSON.stringify(payload),previousHash,entryHash,createdAt]);
       await tx.unsafe("UPDATE intelligence_cycles SET chain_head=$2 WHERE id=$1 AND user_id=$3", [iterationMatch[1],entryHash,user.id]);
       return rows[0];
     });
+    if (!result) return json({ error: "Cycle not found" }, 404, headers);
     return json({ iteration: result }, 201, headers);
   }
   if (iterationMatch && req.method === "GET") {
