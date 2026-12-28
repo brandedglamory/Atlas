@@ -23,6 +23,8 @@ import { pruneExpiredObjectVersions } from "../workers/s3-version-retention.mjs"
 import { safeBackupErrorCode } from "../workers/backup-outcome.mjs";
 import { submitIntegrationRegistration, approveIntegrationRegistration, rejectIntegrationRegistration, listIntegrationRegistrations } from "./integration-registrations.mjs";
 import { isBackupDueToday } from "../workers/backup-schedule.mjs";
+import { handleRecursiveIntelligenceRequest } from "./recursive-intelligence-api.mjs";
+import { createSignedStatisticalEvidenceVerifier, createSignedPublicationEvidenceVerifier, createSignedReplicationEvidenceVerifier } from "./intelligence-verification-adapters.mjs";
 
 const rawSql=postgres(Bun.env.DATABASE_URL,{max:10,idle_timeout:20,connect_timeout:10,ssl:Bun.env.ATLAS_TEST_MODE==="true"?false:"require"});
 const requestContext=new AsyncLocalStorage();
