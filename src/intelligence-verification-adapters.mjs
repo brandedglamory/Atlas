@@ -78,6 +78,6 @@ export function createSignedStatisticalEvidenceVerifier({ publicKey, totalBudget
       });
     } catch { return { passed: false, reason: "statistical_evidence_invalid" }; }
     if (!evidence.passed) return { ...evidence, passed: false, reason: "alpha_spending_gate_failed" };
-    return { ...evidence, passed: true, verifierId: "atlas-signed-alpha-spending-v1", signedPayloadDigest: sha256(stable(payload)) };
+    const signedPayloadDigest = sha256(stable(payload));\n    return { ...evidence, passed: true, verifierId: "atlas-signed-alpha-spending-v1", signedPayloadDigest, certificateDigest: sha256(stable({ evidenceDigest: evidence.certificateDigest, signedPayloadDigest })) };
   };
 }
