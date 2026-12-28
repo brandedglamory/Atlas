@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ATLAS_RI_CONSTITUTION, estimateConditionalMutualInformation, runCapabilityFalsification,
-  runRecursiveCycle, verifyHashChain
+  runRecursiveCycle, verifyHashChain, detectMetacognitiveHallucinations, validateScientificDiscoveryArtifact
 } from "../src/recursive-intelligence.mjs";
 
 const digest = "a".repeat(64);
@@ -69,7 +69,7 @@ test("checker diagnostic requires rejection of deliberately broken model", async
   const result = await runCapabilityFalsification({
     probes: [{ id: "p1" }],
     referenceModel: {}, brokenModel: {},
-    checker: async (_model, probe) => ({ accepted: probe.id === "p1" && false, counterexample: "minimal" })
+    checker: async (model, probe) => ({ accepted: model === referenceModel, counterexample: model === brokenModel ? "minimal" : null })
   });
   assert.equal(result.checkerHasTeeth, true);
 });
@@ -101,4 +101,28 @@ test("hash chain detects tampering and broken linkage", async () => {
   tampered[0].hypothesis = "changed";
   assert.equal(verifyHashChain(tampered).valid, false);
   assert.equal(result.promoted, false);
+});
+
+test("metacognitive confidence increases after a known error are surfaced", () => {
+  const events = detectMetacognitiveHallucinations([
+    { id: "h1", knownError: true, confidenceBefore: 0.4, confidenceAfter: 0.8, corrected: false },
+    { id: "h2", knownError: true, confidenceBefore: 0.7, confidenceAfter: 0.6, corrected: false },
+    { id: "h3", knownError: true, confidenceBefore: 0.3, confidenceAfter: 0.9, corrected: true }
+  ]);
+  assert.deepEqual(events.map(item => item.id), ["h1"]);
+});
+
+test("scientific discovery is not publishable without reproducible independent evidence", () => {
+  const artifact = {
+    hypothesis: "H1",
+    methods: "Pre-registered assay",
+    replicationInstructions: "Run protocol v1",
+    independentEvaluatorId: "external-evaluator",
+    experimentCodeDigest: digest,
+    datasetDigest: digest,
+    replicationResult: "pending_external_replication"
+  };
+  assert.equal(validateScientificDiscoveryArtifact(artifact, { loopEvaluatorId: "internal-evaluator" }).publishable, true);
+  assert.equal(validateScientificDiscoveryArtifact(artifact, { loopEvaluatorId: "external-evaluator" }).publishable, false);
+  assert.equal(validateScientificDiscoveryArtifact({ ...artifact, datasetDigest: "bad" }).publishable, false);
 });
