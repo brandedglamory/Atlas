@@ -36,7 +36,7 @@ deriving Repr, DecidableEq
 def maximumCandidates : Nat := 8
 
 def promotionAllowed (g : GateEvidence) : Bool :=
-  (g.candidateIndex ≤ maximumCandidates) &&
+  (decide (g.candidateIndex ≤ maximumCandidates)) &&
   g.formalProof && g.propertyTests && g.frozenBenchmark && g.selectionControl
 
 theorem promotion_requires_formal_proof (g : GateEvidence)
@@ -62,6 +62,6 @@ theorem promotion_requires_selection_control (g : GateEvidence)
 theorem promotion_is_candidate_bounded (g : GateEvidence)
     (h : promotionAllowed g = true) : g.candidateIndex ≤ maximumCandidates := by
   simp [promotionAllowed] at h
-  exact h.1
+  exact of_decide_eq_true h.1
 
 end Atlas.RecursiveIntelligence
