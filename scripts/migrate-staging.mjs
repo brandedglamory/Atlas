@@ -33,6 +33,7 @@ try {
   await sql.unsafe("GRANT SELECT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime");
   await sql.unsafe("GRANT SELECT (rate_key, window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime");
   await sql.unsafe("GRANT SELECT ON TABLE public.watchlists, public.watchlist_alerts, public.endpoint_monitors, public.endpoint_monitor_checks, public.agent_jobs, public.audit_events, public.backup_runs, public.integration_registrations, public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.schema_migrations, public.release_gate_definitions, public.release_gate_evidence TO atlas_api_runtime");
+  await sql.unsafe("GRANT SELECT ON TABLE public.intelligence_cycles, public.intelligence_iterations, public.research_experiments, public.research_agent_tasks, public.intelligence_benchmark_runs, public.intelligence_certificates, public.scientific_publications, public.scientific_replications TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (email, display_name, password_hash, role, email_verified), UPDATE (password_hash, email_verified, role, disabled) ON TABLE public.users TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime");
@@ -77,10 +78,12 @@ try {
   await sql.unsafe("GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE");
   await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
   await sql.unsafe("REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM atlas_backup_reader");
-  await sql.unsafe("GRANT SELECT ON TABLE public.release_gate_definitions, public.release_gate_evidence, public.intelligence_cycles, public.intelligence_iterations, public.research_experiments, public.research_agent_tasks, public.intelligence_benchmark_runs, public.intelligence_certificates, public.scientific_publications, public.scientific_replications TO atlas_backup_reader");
+  await sql.unsafe("GRANT SELECT ON TABLE public.release_gate_definitions, public.release_gate_evidence TO atlas_backup_reader");
+  await sql.unsafe("GRANT SELECT ON TABLE public.intelligence_cycles, public.intelligence_iterations, public.research_experiments, public.research_agent_tasks, public.intelligence_benchmark_runs, public.intelligence_certificates, public.scientific_publications, public.scientific_replications TO atlas_backup_reader");
 
   const roleRows = await sql.unsafe(`SELECT
-    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,\n    (SELECT count(*) = 0 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='atlas_api_runtime')) AS api_runtime_no_role_memberships,
+    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
+    (SELECT count(*) = 0 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='atlas_api_runtime')) AS api_runtime_no_role_memberships,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_reader') AS reader_no_login,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_ingest_writer') AS ingest_no_login,
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_backup_reader') AS backup_login,
