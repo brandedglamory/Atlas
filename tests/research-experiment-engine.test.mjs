@@ -23,3 +23,5 @@ test("task synchronization rejects invalid status", async () => {
 });
 
 // Deterministic contract coverage for worker-to-ledger synchronization.
+
+// Keep worker synchronization contract covered in the full validation suite.
