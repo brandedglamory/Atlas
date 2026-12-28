@@ -259,12 +259,12 @@ test("staging migration RLS audit covers all seventeen protected tables", async 
     "intelligence_certificates",
     "intelligence_cycles",
     "intelligence_iterations",
+    "release_gate_definitions",
+    "release_gate_evidence",
     "research_agent_tasks",
     "research_experiments",
     "scientific_publications",
     "scientific_replications",
-    "release_gate_definitions",
-    "release_gate_evidence",
     "watchlist_alerts",
     "watchlists"
   ]);
