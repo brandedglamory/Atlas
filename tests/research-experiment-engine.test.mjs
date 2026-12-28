@@ -21,3 +21,5 @@ test("worker failure marks its experiment failed and no-match jobs are harmless"
 test("task synchronization rejects invalid status", async () => {
   await assert.rejects(()=>syncResearchAgentTask({begin(){}},{jobId:"j",userId:"u",status:"running"}),/completed or failed/);
 });
+
+// Deterministic contract coverage for worker-to-ledger synchronization.
