@@ -57,7 +57,17 @@ test("all required gates pass only with valid current-commit evidence", () => {
   });
   assert.equal(result.readyForProduction, true);
   assert.equal(result.summary.blocked, 0);
-  assert.equal(result.summary.optionalBlocked, 1);
+  assert.equal(result.summary.optionalBlocked, 4);
+});
+
+test("approved legal and operator scope waivers remain optional, not passed", () => {
+  const waived = ["legal.operator_identity", "legal.contact_details", "legal.popia_review"];
+  for (const id of waived) {
+    const gate = RELEASE_GATES.find(item => item.id === id);
+    assert.ok(gate, `missing waived gate: ${id}`);
+    assert.equal(gate.required, false);
+  }
+  assert.equal(RELEASE_GATES.filter(gate => gate.required).length, 14);
 });
 
 test("evidence from another commit is rejected", () => {
