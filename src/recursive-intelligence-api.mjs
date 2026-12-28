@@ -1,0 +1,143 @@
+import { createHash } from "node:crypto";
+import { readJson } from "./request-body.mjs";
+import { enqueueAgentJob } from "./agent-job-engine.mjs";
+import { validateScientificDiscoveryArtifact } from "./recursive-intelligence.mjs";
+import { validateSelectionEvidence } from "./intelligence-verification-adapters.mjs";
+
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+const digest = value => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
+const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers });
+const safe = value => String(value ?? "").trim();
+
+async function capabilityWrite(queueSql, userId, callback) {
+  if (!queueSql) throw Object.assign(new Error("Intelligence ledger write capability is unavailable"), { status: 503 });
+  return queueSql.begin(async tx => {
+    await tx.unsafe("SELECT set_config('atlas.user_id',$1,true)", [userId]);
+    return callback(tx);
+  });
+}
+
+export async function handleRecursiveIntelligenceRequest(req, url, headers, deps) {
+  if (!url.pathname.startsWith("/api/intelligence/")) return null;
+  const user = await deps.getUser(req);
+  if (!user) return json({ error: "Sign in required" }, 401, headers);
+  if (user.role === "viewer" && req.method !== "GET") return json({ error: "Analyst or administrator role required" }, 403, headers);
+  const path = url.pathname.replace(/\/+$/, "");
+
+  if (path === "/api/intelligence/cycles" && req.method === "GET") {
+    const rows = await deps.sql.unsafe("SELECT id,hypothesis,evaluator_id,evaluator_digest,status,created_at,completed_at FROM intelligence_cycles WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50", [user.id]);
+    return json({ items: rows }, 200, headers);
+  }
+  if (path === "/api/intelligence/cycles" && req.method === "POST") {
+    let body;
+    try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
+    const hypothesis = safe(body.hypothesis), evaluatorId = safe(body.evaluatorId), evaluatorDigest = safe(body.evaluatorDigest).toLowerCase();
+    const acceptanceSuite = body.acceptanceSuite, invariants = body.invariants;
+    if (!hypothesis || hypothesis.length > 4000 || !evaluatorId || evaluatorId.length > 160 || !digest(evaluatorDigest) ||
+        !Array.isArray(acceptanceSuite) || acceptanceSuite.length < 1 || acceptanceSuite.length > 100 ||
+        !Array.isArray(invariants) || invariants.length < 1 || invariants.length > 100) {
+      return json({ error: "A hypothesis, pinned evaluator digest, acceptance suite and invariant set are required" }, 400, headers);
+    }
+    const row = await capabilityWrite(deps.queueSql, user.id, async tx => {
+      const rows = await tx.unsafe("INSERT INTO intelligence_cycles(user_id,hypothesis,evaluator_id,evaluator_digest,acceptance_suite,invariants) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb) RETURNING id,hypothesis,evaluator_id,evaluator_digest,status,created_at", [user.id,hypothesis,evaluatorId,evaluatorDigest,JSON.stringify(acceptanceSuite),JSON.stringify(invariants)]);
+      return rows[0];
+    });
+    await deps.writeAudit?.(user.id, "intelligence.cycle.created", "intelligence_cycle", row.id, { evaluatorId, evaluatorDigest }, user);
+    return json({ cycle: row }, 201, headers);
+  }
+  const iterationMatch = path.match(/^\/api\/intelligence\/cycles\/([0-9a-f-]{36})\/iterations$/i);
+  if (iterationMatch && req.method === "GET") {
+    const rows = await deps.sql.unsafe("SELECT id,candidate_id,event,decision,payload,previous_hash,entry_hash,created_at FROM intelligence_iterations WHERE cycle_id=$1 AND user_id=$2 ORDER BY id ASC LIMIT 1000", [iterationMatch[1], user.id]);
+    return json({ items: rows }, 200, headers);
+  }
+  if (path === "/api/intelligence/experiments" && req.method === "GET") {
+    const rows = await deps.sql.unsafe("SELECT id,hypothesis,preregistration,status,created_at,completed_at FROM research_experiments WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50", [user.id]);
+    return json({ items: rows }, 200, headers);
+  }
+  if (path === "/api/intelligence/experiments" && req.method === "POST") {
+    let body;
+    try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
+    const hypothesis = safe(body.hypothesis);
+    const preregistration = body.preregistration;
+    if (!hypothesis || hypothesis.length > 4000 || !preregistration || typeof preregistration !== "object" || Array.isArray(preregistration) ||
+        !safe(preregistration.primaryOutcome) || !safe(preregistration.analysisPlan) || !safe(preregistration.stopRule)) {
+      return json({ error: "Pre-register primaryOutcome, analysisPlan and stopRule before dispatch" }, 400, headers);
+    }
+    const experiment = await capabilityWrite(deps.queueSql, user.id, async tx => {
+      const rows = await tx.unsafe("INSERT INTO research_experiments(user_id,hypothesis,preregistration) VALUES($1,$2,$3::jsonb) RETURNING id,hypothesis,status,created_at", [user.id,hypothesis,JSON.stringify(preregistration)]);
+      return rows[0];
+    });
+    const roles = [
+      ["hypothesis", "research", "Generate competing, falsifiable hypotheses and list assumptions."],
+      ["methods", "analysis", "Design a preregistered experiment, controls, sample plan and analysis."],
+      ["critic", "analysis", "Attempt to falsify the hypothesis and identify confounders and failure modes."],
+      ["replication", "knowledge", "Prepare an independent replication checklist and evidence requirements."]
+    ];
+    const jobs = [];
+    for (const [role, agent, instruction] of roles) {
+      const queued = await enqueueAgentJob(deps.sql, { userId: user.id, agent, prompt: "Scientific experiment " + experiment.id + ". Hypothesis: " + hypothesis + ". Role: " + role + ". " + instruction + " Return structured findings with sources, uncertainties and a falsification criterion.", idempotencyKey: "ri:" + experiment.id + ":" + role });
+      jobs.push({ role, jobId: queued.job.id });
+    }
+    await capabilityWrite(deps.queueSql, user.id, async tx => {
+      for (const job of jobs) await tx.unsafe("INSERT INTO research_agent_tasks(experiment_id,user_id,agent_role,job_id) VALUES($1,$2,$3,$4)", [experiment.id,user.id,job.role,job.jobId]);
+    });
+    await deps.writeAudit?.(user.id, "intelligence.experiment.created", "research_experiment", experiment.id, { agentRoles: roles.map(x => x[0]) }, user);
+    return json({ experiment, agents: jobs, status: "queued_for_specialist_review", note: "The agents produce research plans and evidence synthesis; physical experiments require separately connected laboratory systems and external replication." }, 202, headers);
+  }
+  const agentsMatch = path.match(/^\/api\/intelligence\/experiments\/([0-9a-f-]{36})\/agents$/i);
+  if (agentsMatch && req.method === "GET") {
+    const rows = await deps.sql.unsafe("SELECT t.id,t.agent_role,t.status,t.result,t.created_at,j.status AS job_status,j.result AS job_result,j.completed_at FROM research_agent_tasks t LEFT JOIN agent_jobs j ON j.id=t.job_id AND j.user_id=t.user_id WHERE t.experiment_id=$1 AND t.user_id=$2 ORDER BY t.created_at", [agentsMatch[1],user.id]);
+    return json({ items: rows }, 200, headers);
+  }
+  const selectionMatch = path.match(/^\/api\/intelligence\/cycles\/([0-9a-f-]{36})\/selection-evidence$/i);
+  if (selectionMatch && req.method === "POST") {
+    let body;
+    try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
+    let evidence;
+    try { evidence = validateSelectionEvidence({ candidateIndex: body.candidateIndex, pValue: body.pValue, totalBudget: body.totalBudget ?? 0.05, nullWasPredeclared: body.nullWasPredeclared }); }
+    catch (error) { return json({ error: error.message }, 400, headers); }
+    if (!evidence.passed || !digest(body.statisticalMethodDigest)) return json({ error: "Selection evidence did not pass the predeclared alpha-spending gate", evidence }, 422, headers);
+    const candidateId = safe(body.candidateId);
+    if (!candidateId) return json({ error: "candidateId is required" }, 400, headers);
+    const exists = await deps.sql.unsafe("SELECT id FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [selectionMatch[1],user.id]);
+    if (!exists[0]) return json({ error: "Cycle not found" }, 404, headers);
+    const payload = { ...evidence, statisticalMethodDigest: body.statisticalMethodDigest };
+    const certDigest = sha256(JSON.stringify(payload));
+    await capabilityWrite(deps.queueSql, user.id, tx => tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,'G4_SELECTION_ERROR',$4,$5::jsonb,'atlas-alpha-spending-v1') ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verified_at=now()", [selectionMatch[1],user.id,candidateId,certDigest,JSON.stringify(payload)]));
+    return json({ passed: true, certificateDigest: certDigest, evidence }, 201, headers);
+  }
+  const publicationMatch = path.match(/^\/api\/intelligence\/experiments\/([0-9a-f-]{36})\/publications$/i);
+  if (publicationMatch && req.method === "POST") {
+    let body;
+    try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
+    const artifact = body.artifact;
+    const valid = validateScientificDiscoveryArtifact(artifact, { loopEvaluatorId: safe(body.loopEvaluatorId) });
+    if (!valid.publishable) return json({ error: "Publication evidence package is incomplete or not independent", missing: valid.missing }, 422, headers);
+    const experiment = await deps.sql.unsafe("SELECT id FROM research_experiments WHERE id=$1 AND user_id=$2", [publicationMatch[1],user.id]);
+    if (!experiment[0]) return json({ error: "Experiment not found" }, 404, headers);
+    const row = await capabilityWrite(deps.queueSql, user.id, async tx => {
+      const rows = await tx.unsafe("INSERT INTO scientific_publications(experiment_id,user_id,title,hypothesis,methods,experiment_code_digest,dataset_digest,proof_certificate_digest,replication_instructions,independent_evaluator_id,replication_status,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now()) RETURNING id,title,replication_status,published_at", [publicationMatch[1],user.id,safe(artifact.title)||"ATLAS research result",artifact.hypothesis,artifact.methods,artifact.experimentCodeDigest,artifact.datasetDigest,artifact.proofCertificateDigest??null,artifact.replicationInstructions,artifact.independentEvaluatorId,artifact.replicationResult]);
+      return rows[0];
+    });
+    return json({ publication: row, status: "evidence_package_recorded" }, 201, headers);
+  }
+  const replicationMatch = path.match(/^\/api\/intelligence\/publications\/([0-9a-f-]{36})\/replications$/i);
+  if (replicationMatch && req.method === "POST") {
+    let body;
+    try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
+    const publication = await deps.sql.unsafe("SELECT id,experiment_code_digest,dataset_digest,independent_evaluator_id,replication_status FROM scientific_publications WHERE id=$1 AND user_id=$2", [replicationMatch[1],user.id]);
+    if (!publication[0]) return json({ error: "Publication not found" }, 404, headers);
+    const evaluatorId = safe(body.evaluatorId), outcome = body.outcome;
+    if (!evaluatorId || evaluatorId === publication[0].independent_evaluator_id || evaluatorId === safe(body.loopEvaluatorId) ||
+        !digest(body.datasetDigest) || !digest(body.evidenceDigest) || !["replicated","not_replicated","inconclusive"].includes(outcome)) {
+      return json({ error: "Replication must use a distinct external evaluator and valid dataset/evidence digests" }, 422, headers);
+    }
+    const result = await capabilityWrite(deps.queueSql, user.id, async tx => {
+      const rows = await tx.unsafe("INSERT INTO scientific_replications(publication_id,user_id,evaluator_id,dataset_digest,outcome,evidence_digest) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,outcome,evaluator_id,created_at", [replicationMatch[1],user.id,evaluatorId,body.datasetDigest,outcome,body.evidenceDigest]);
+      await tx.unsafe("UPDATE scientific_publications SET replication_status=$2 WHERE id=$1 AND user_id=$3", [replicationMatch[1],outcome === "replicated" ? "independently_replicated" : outcome === "not_replicated" ? "replication_failed" : "pending_external_replication",user.id]);
+      return rows[0];
+    });
+    return json({ replication: result }, 201, headers);
+  }
+  return json({ error: "Intelligence route not found" }, 404, headers);
+}
