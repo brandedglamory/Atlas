@@ -269,5 +269,6 @@ test("staging migration RLS audit covers all seventeen protected tables", async 
     "watchlists"
   ]);
   assert.match(script, /Number\(rls\.protected_tables\) !== 17/);
+  assert.match(script, /Number\(rls\.expected_policies\) !== 36/);
 });
 
