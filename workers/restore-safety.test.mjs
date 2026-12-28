@@ -92,7 +92,7 @@ test("restore JSONB row payloads are parsed from text instead of double-encoded"
 test("restore sequence reset list covers every bigserial application table", async () => {
   const { readFile } = await import("node:fs/promises");
   const migrations = await readFile(new URL("../src/migrations.mjs", import.meta.url), "utf8");
-  const releaseMigration = await readFile(new URL("../src/migrations/010-release-gate-evidence.mjs", import.meta.url), "utf8");
+  const releaseMigration = await readFile(new URL("../src/migrations/010-release-gate-evidence.mjs", import.meta.url), "utf8");\n  const recursiveMigration = await readFile(new URL("../src/migrations/015-recursive-intelligence.mjs", import.meta.url), "utf8");
   const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
   const migrationLines = [...migrations.split("\n"), ...releaseMigration.split("\n")].filter(line => line.includes("CREATE TABLE IF NOT EXISTS"));
   const migratedTables = migrationLines.map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
