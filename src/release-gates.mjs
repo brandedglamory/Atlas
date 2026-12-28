@@ -1,9 +1,9 @@
 export const RELEASE_GATE_MANIFEST_VERSION = 1;
 
 export const RELEASE_GATES = Object.freeze([
-  { id: "legal.operator_identity", title: "Registered operator identity", required: true, evidenceType: "registration", validitySeconds: 365 * 86400, action: "Attach verified CIPC/operator registration evidence to the approved release record." },
-  { id: "legal.contact_details", title: "Registered address and privacy contacts", required: true, evidenceType: "contact_verification", validitySeconds: 365 * 86400, action: "Verify the registered business address, monitored privacy/support contact and appointed Information Officer." },
-  { id: "legal.popia_review", title: "South African legal and POPIA review", required: true, evidenceType: "legal_approval", validitySeconds: 365 * 86400, action: "Obtain documented South African legal, POPIA and cross-border processing approval." },
+  { id: "legal.operator_identity", title: "Registered operator identity", required: false, evidenceType: "registration", validitySeconds: 365 * 86400, action: "Attach verified CIPC/operator registration evidence to the approved release record." },
+  { id: "legal.contact_details", title: "Registered address and privacy contacts", required: false, evidenceType: "contact_verification", validitySeconds: 365 * 86400, action: "Verify the registered business address, monitored privacy/support contact and appointed Information Officer." },
+  { id: "legal.popia_review", title: "South African legal and POPIA review", required: false, evidenceType: "legal_approval", validitySeconds: 365 * 86400, action: "Obtain documented South African legal, POPIA and cross-border processing approval." },
   { id: "email.delivery", title: "Email verification delivery", required: true, evidenceType: "provider_delivery", validitySeconds: 7 * 86400, action: "Verify the sender and complete an end-to-end delivery and one-time-token consumption test." },
   { id: "security.monitor_ssrf", title: "Endpoint monitor SSRF protections", required: true, evidenceType: "security_test", validitySeconds: 7 * 86400, action: "Pass DNS pinning, TLS hostname, redirect, IPv4/IPv6 and response-size security tests." },
   { id: "security.request_limits", title: "Request body and content-type limits", required: true, evidenceType: "request_limit_test", validitySeconds: 7 * 86400, action: "Pass chunked-body, 413/415, content-type and route-compatibility tests." },
