@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, verify as verifySignature } from "node:crypto";
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const isDigest = value => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
@@ -55,4 +55,29 @@ export function validateIndependentReplication({ originalEvaluatorId, replicatio
     isDigest(codeDigest) && isDigest(datasetDigest) && isDigest(evidenceDigest) &&
     ["replicated", "not_replicated", "inconclusive"].includes(outcome);
   return { valid, independentlyReplicated: valid && outcome === "replicated", reason: valid ? null : "independent_replication_requirements_not_met" };
+}
+
+export function createSignedStatisticalEvidenceVerifier({ publicKey, totalBudget = 0.05 } = {}) {
+  if (typeof publicKey !== "string" || !publicKey.includes("BEGIN PUBLIC KEY")) return null;
+  return async ({ payload, signature, preregisteredNull, candidateId } = {}) => {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        typeof signature !== "string" || signature.length > 2048 ||
+        payload.candidateId !== candidateId || payload.nullHypothesis !== preregisteredNull ||
+        !isDigest(payload.statisticalMethodDigest)) return { passed: false, reason: "invalid_signed_statistical_payload" };
+    let authenticated = false;
+    try { authenticated = verifySignature("sha256", Buffer.from(stable(payload)), publicKey, Buffer.from(signature, "base64")); }
+    catch { authenticated = false; }
+    if (!authenticated) return { passed: false, reason: "statistical_signature_invalid" };
+    let evidence;
+    try {
+      evidence = validateSelectionEvidence({
+        candidateIndex: payload.candidateIndex,
+        pValue: payload.pValue,
+        totalBudget: payload.totalBudget ?? totalBudget,
+        nullWasPredeclared: true
+      });
+    } catch { return { passed: false, reason: "statistical_evidence_invalid" }; }
+    if (!evidence.passed) return { ...evidence, passed: false, reason: "alpha_spending_gate_failed" };
+    return { ...evidence, passed: true, verifierId: "atlas-signed-alpha-spending-v1", signedPayloadDigest: sha256(stable(payload)) };
+  };
 }
