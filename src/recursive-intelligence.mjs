@@ -185,3 +185,27 @@ export function verifyHashChain(entries, expectedHead = null) {
   if (expectedHead && previousHash !== expectedHead) return { valid: false, reason: "head_mismatch" };
   return { valid: true, head: previousHash, count: entries.length };
 }
+
+export function detectMetacognitiveHallucinations(observations = []) {
+  return observations.filter(item =>
+    item?.knownError === true &&
+    Number.isFinite(item.confidenceBefore) &&
+    Number.isFinite(item.confidenceAfter) &&
+    item.confidenceAfter > item.confidenceBefore &&
+    item.corrected !== true
+  ).map(item => ({ id: String(item.id ?? "unknown"), confidenceDelta: item.confidenceAfter - item.confidenceBefore }));
+}
+
+export function validateScientificDiscoveryArtifact(artifact, { loopEvaluatorId } = {}) {
+  const requiredDigests = ["experimentCodeDigest", "datasetDigest"];
+  const missing = [];
+  if (!artifact || typeof artifact !== "object") return { publishable: false, missing: ["artifact"] };
+  for (const field of ["hypothesis", "methods", "replicationInstructions", "independentEvaluatorId"]) {
+    if (typeof artifact[field] !== "string" || !artifact[field].trim()) missing.push(field);
+  }
+  for (const field of requiredDigests) if (!/^[a-f0-9]{64}$/i.test(artifact[field] ?? "")) missing.push(field);
+  if (artifact.proofCertificateDigest != null && !/^[a-f0-9]{64}$/i.test(artifact.proofCertificateDigest)) missing.push("proofCertificateDigest");
+  if (artifact.replicationResult !== "independently_replicated" && artifact.replicationResult !== "pending_external_replication") missing.push("replicationResult");
+  if (artifact.independentEvaluatorId && artifact.independentEvaluatorId === loopEvaluatorId) missing.push("independentEvaluatorId_must_be_external");
+  return { publishable: missing.length === 0, missing, status: missing.length ? "blocked" : "evidence_package_complete" };
+}
