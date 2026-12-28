@@ -8,6 +8,10 @@ on:
       - ".github/workflows/recursive-intelligence-proof.yml"
   push:
     branches: [main]
+    paths:
+      - "lean/**"
+      - "lean-toolchain"
+      - ".github/workflows/recursive-intelligence-proof.yml"
 
 permissions:
   contents: read
@@ -15,12 +19,10 @@ permissions:
 jobs:
   lean-proof:
     runs-on: ubuntu-latest
-    container:
-      image: leanprover/lean4:v4.19.0
     steps:
       - uses: actions/checkout@v4
-      - name: Verify Lean version and compile proof obligations
-        working-directory: lean
-        run: |
-          lean --version
-          lean AtlasProofs.lean
+      - name: Build the formal specification and proof obligations
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          build: true
