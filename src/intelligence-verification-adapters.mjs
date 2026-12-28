@@ -1,0 +1,58 @@
+import { createHash } from "node:crypto";
+
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+const isDigest = value => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
+const stable = value => JSON.stringify(value, (_key, item) => {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+  return Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]));
+});
+
+export function allocateCandidateAlpha(candidateIndex, totalBudget = 0.05) {
+  if (!Number.isSafeInteger(candidateIndex) || candidateIndex < 1) throw new RangeError("candidateIndex must be a positive integer");
+  if (!Number.isFinite(totalBudget) || totalBudget <= 0 || totalBudget > 0.05) throw new RangeError("totalBudget must be in (0, 0.05]");
+  return totalBudget / (candidateIndex * (candidateIndex + 1));
+}
+
+export function validateSelectionEvidence({ candidateIndex, pValue, totalBudget = 0.05, nullWasPredeclared = false } = {}) {
+  const alphaAllocated = allocateCandidateAlpha(candidateIndex, totalBudget);
+  if (!Number.isFinite(pValue) || pValue < 0 || pValue > 1) throw new RangeError("pValue must be between 0 and 1");
+  const passed = nullWasPredeclared === true && pValue <= alphaAllocated;
+  const evidence = { method: "predeclared_alpha_spending", candidateIndex, pValue, alphaAllocated, totalBudget, nullWasPredeclared, passed };
+  return { ...evidence, certificateDigest: sha256(stable(evidence)) };
+}
+
+export function createLeanProofVerifier({ verifyCertificate } = {}) {
+  if (typeof verifyCertificate !== "function") throw new TypeError("An executable Lean proof verifier adapter is required");
+  return async ({ certificate, expectedSpecificationDigest } = {}) => {
+    if (!isDigest(expectedSpecificationDigest) || !isDigest(certificate?.digest)) return { passed: false, reason: "invalid_digest" };
+    const result = await verifyCertificate(certificate);
+    const passed = result?.valid === true && result?.specificationDigest === expectedSpecificationDigest && result?.certificateDigest === certificate.digest;
+    return { passed, certificateDigest: passed ? certificate.digest : null, verifierId: "lean-proof-verifier", reason: passed ? null : "lean_certificate_rejected" };
+  };
+}
+
+export function createFrozenBenchmarkAdapter({ evaluatorId, evaluatorDigest, datasetDigest, runEvaluator } = {}) {
+  if (typeof evaluatorId !== "string" || !evaluatorId.trim() || !isDigest(evaluatorDigest) || !isDigest(datasetDigest) || typeof runEvaluator !== "function") {
+    throw new TypeError("Frozen evaluator identity, evaluator and dataset digests, and runner are required");
+  }
+  return async ({ candidate, baseline } = {}) => {
+    const [base, proposed, ablation] = await Promise.all([
+      runEvaluator({ mode: "baseline", candidate: baseline, datasetDigest, evaluatorDigest }),
+      runEvaluator({ mode: "candidate", candidate, datasetDigest, evaluatorDigest }),
+      runEvaluator({ mode: "ablation", candidate, datasetDigest, evaluatorDigest })
+    ]);
+    const scores = [base?.score, proposed?.score, ablation?.score];
+    if (scores.some(score => !Number.isFinite(score) || score < 0 || score > 1)) throw new Error("Evaluator scores must be finite values in [0,1]");
+    const gain = base.score === 0 ? proposed.score : (proposed.score - base.score) / Math.abs(base.score);
+    const payload = { evaluatorId, evaluatorDigest, datasetDigest, baselineScore: base.score, candidateScore: proposed.score, ablationScore: ablation.score, gain };
+    return { ...payload, passed: gain >= 0.01 && proposed.evaluatorDigest === evaluatorDigest && base.evaluatorDigest === evaluatorDigest && ablation.evaluatorDigest === evaluatorDigest, evidenceDigest: sha256(stable(payload)) };
+  };
+}
+
+export function validateIndependentReplication({ originalEvaluatorId, replicationEvaluatorId, loopEvaluatorId, codeDigest, datasetDigest, evidenceDigest, outcome } = {}) {
+  const valid = typeof replicationEvaluatorId === "string" && replicationEvaluatorId.trim() &&
+    replicationEvaluatorId !== originalEvaluatorId && replicationEvaluatorId !== loopEvaluatorId &&
+    isDigest(codeDigest) && isDigest(datasetDigest) && isDigest(evidenceDigest) &&
+    ["replicated", "not_replicated", "inconclusive"].includes(outcome);
+  return { valid, independentlyReplicated: valid && outcome === "replicated", reason: valid ? null : "independent_replication_requirements_not_met" };
+}
