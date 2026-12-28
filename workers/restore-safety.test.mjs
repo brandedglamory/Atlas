@@ -95,7 +95,7 @@ test("restore sequence reset list covers every bigserial application table", asy
   const releaseMigration = await readFile(new URL("../src/migrations/010-release-gate-evidence.mjs", import.meta.url), "utf8");
   const recursiveMigration = await readFile(new URL("../src/migrations/015-recursive-intelligence.mjs", import.meta.url), "utf8");
   const script = await readFile(new URL("./restore-staging-backup.mjs", import.meta.url), "utf8");
-  const migrationLines = [...migrations.split("\n"), ...releaseMigration.split("\n")].filter(line => line.includes("CREATE TABLE IF NOT EXISTS"));
+  const migrationLines = [...migrations.split("\n"), ...releaseMigration.split("\n"), ...recursiveMigration.split("\n")].filter(line => line.includes("CREATE TABLE IF NOT EXISTS"));
   const migratedTables = migrationLines.map(line => line.match(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/i)?.[1]).filter(Boolean);
   migratedTables.push("schema_migrations");
   assert.deepEqual([...RESTORE_TABLES].sort(), migratedTables.filter(name => name !== "schema_migrations").sort());
