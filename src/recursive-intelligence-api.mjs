@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readJson } from "./request-body.mjs";
 import { enqueueAgentJob } from "./agent-job-engine.mjs";
 import { validateScientificDiscoveryArtifact } from "./recursive-intelligence.mjs";
-import { validateSelectionEvidence } from "./intelligence-verification-adapters.mjs";
+
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const digest = value => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
@@ -114,21 +114,18 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
   if (selectionMatch && req.method === "POST") {
     let body;
     try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
-    let evidence;
     const candidateId = safe(body.candidateId);
     if (!candidateId) return json({ error: "candidateId is required" }, 400, headers);
-    if (!digest(body.statisticalMethodDigest)) return json({ error: "A digest-pinned statistical method is required" }, 400, headers);
+    if (typeof deps.verifyStatisticalEvidence !== "function") return json({ error: "Independent statistical verifier is not configured" }, 503, headers);
     const exists = await deps.sql.unsafe("SELECT id,acceptance_suite FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [selectionMatch[1],user.id]);
     if (!exists[0]) return json({ error: "Cycle not found" }, 404, headers);
-    const preregistered = Array.isArray(exists[0].acceptance_suite) && exists[0].acceptance_suite.some(item => item && item.type === "selection_null" && typeof item.nullHypothesis === "string" && item.nullHypothesis.trim());
-    if (!preregistered) return json({ error: "A selection null hypothesis must be pre-registered in the frozen acceptance suite" }, 409, headers);
-    evidence = validateSelectionEvidence({ candidateIndex: body.candidateIndex, pValue: body.pValue, totalBudget: body.totalBudget ?? 0.05, nullWasPredeclared: preregistered });
-    try { evidence = validateSelectionEvidence({ candidateIndex: body.candidateIndex, pValue: body.pValue, totalBudget: body.totalBudget ?? 0.05, nullWasPredeclared: preregistered }); }
-    catch (error) { return json({ error: error.message }, 400, headers); }
-    if (!evidence.passed) return json({ error: "Selection evidence did not pass the predeclared alpha-spending gate", evidence }, 422, headers);
+    const nullEntry = Array.isArray(exists[0].acceptance_suite) ? exists[0].acceptance_suite.find(item => item && item.type === "selection_null" && typeof item.nullHypothesis === "string" && item.nullHypothesis.trim()) : null;
+    if (!nullEntry) return json({ error: "A selection null hypothesis must be pre-registered in the frozen acceptance suite" }, 409, headers);
+    const evidence = await deps.verifyStatisticalEvidence({ payload: body.evidence, signature: body.signature, preregisteredNull: nullEntry.nullHypothesis, candidateId, cycleId: selectionMatch[1], userId: user.id });
+    if (evidence?.passed !== true || !digest(evidence.certificateDigest)) return json({ error: "Independent statistical evidence was rejected", reason: evidence?.reason ?? "invalid_certificate" }, 422, headers);
     const payload = { ...evidence, statisticalMethodDigest: body.statisticalMethodDigest };
-    const certDigest = sha256(JSON.stringify(payload));
-    await capabilityWrite(deps.queueSql, user.id, tx => tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,'G4_SELECTION_ERROR',$4,$5::jsonb,'atlas-alpha-spending-v1') ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verified_at=now()", [selectionMatch[1],user.id,candidateId,certDigest,JSON.stringify(payload)]));
+    const certDigest = evidence.certificateDigest;
+    await capabilityWrite(deps.queueSql, user.id, tx => tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,'G4_SELECTION_ERROR',$4,$5::jsonb,$6) ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verified_at=now()", [selectionMatch[1],user.id,candidateId,certDigest,JSON.stringify(payload),evidence.verifierId]));
     return json({ passed: true, certificateDigest: certDigest, evidence }, 201, headers);
   }
   const publicationMatch = path.match(/^\/api\/intelligence\/experiments\/([0-9a-f-]{36})\/publications$/i);
