@@ -46,6 +46,27 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     return json({ cycle: row }, 201, headers);
   }
   const iterationMatch = path.match(/^\/api\/intelligence\/cycles\/([0-9a-f-]{36})\/iterations$/i);
+  if (iterationMatch && req.method === "POST") {
+    let body;
+    try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
+    const candidateId = safe(body.candidateId), event = safe(body.event), decision = body.decision;
+    const allowedEvents = ["candidate_proposed","candidate_verified","rollback","candidate_promoted","cycle_completed","promotion_blocked"];
+    if (!candidateId || candidateId.length > 160 || !allowedEvents.includes(event) || !["pending","eligible","rejected","promoted","rolled_back"].includes(decision)) return json({ error: "Invalid iteration event or decision" }, 400, headers);
+    const payload = body.payload ?? {};
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) || JSON.stringify(payload).length > 16000) return json({ error: "Iteration payload must be a JSON object under 16 KB" }, 400, headers);
+    const cycle = await deps.sql.unsafe("SELECT id,chain_head FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [iterationMatch[1],user.id]);
+    if (!cycle[0]) return json({ error: "Cycle not found" }, 404, headers);
+    const previousHash = cycle[0].chain_head ?? null;
+    const createdAt = new Date().toISOString();
+    const bodyForHash = { cycleId: iterationMatch[1], candidateId, event, decision, payload, previousHash, createdAt };
+    const entryHash = sha256(JSON.stringify(bodyForHash));
+    const result = await capabilityWrite(deps.queueSql, user.id, async tx => {
+      const rows = await tx.unsafe("INSERT INTO intelligence_iterations(cycle_id,user_id,candidate_id,event,decision,payload,previous_hash,entry_hash,created_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9) RETURNING id,entry_hash,previous_hash,created_at", [iterationMatch[1],user.id,candidateId,event,decision,JSON.stringify(payload),previousHash,entryHash,createdAt]);
+      await tx.unsafe("UPDATE intelligence_cycles SET chain_head=$2 WHERE id=$1 AND user_id=$3", [iterationMatch[1],entryHash,user.id]);
+      return rows[0];
+    });
+    return json({ iteration: result }, 201, headers);
+  }
   if (iterationMatch && req.method === "GET") {
     const rows = await deps.sql.unsafe("SELECT id,candidate_id,event,decision,payload,previous_hash,entry_hash,created_at FROM intelligence_iterations WHERE cycle_id=$1 AND user_id=$2 ORDER BY id ASC LIMIT 1000", [iterationMatch[1], user.id]);
     return json({ items: rows }, 200, headers);
@@ -99,8 +120,11 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     if (!evidence.passed || !digest(body.statisticalMethodDigest)) return json({ error: "Selection evidence did not pass the predeclared alpha-spending gate", evidence }, 422, headers);
     const candidateId = safe(body.candidateId);
     if (!candidateId) return json({ error: "candidateId is required" }, 400, headers);
-    const exists = await deps.sql.unsafe("SELECT id FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [selectionMatch[1],user.id]);
+    const exists = await deps.sql.unsafe("SELECT id,acceptance_suite FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [selectionMatch[1],user.id]);
     if (!exists[0]) return json({ error: "Cycle not found" }, 404, headers);
+    const preregistered = Array.isArray(exists[0].acceptance_suite) && exists[0].acceptance_suite.some(item => item && item.type === "selection_null" && typeof item.nullHypothesis === "string" && item.nullHypothesis.trim());
+    if (!preregistered) return json({ error: "A selection null hypothesis must be pre-registered in the frozen acceptance suite" }, 409, headers);
+    evidence = validateSelectionEvidence({ candidateIndex: body.candidateIndex, pValue: body.pValue, totalBudget: body.totalBudget ?? 0.05, nullWasPredeclared: preregistered });
     const payload = { ...evidence, statisticalMethodDigest: body.statisticalMethodDigest };
     const certDigest = sha256(JSON.stringify(payload));
     await capabilityWrite(deps.queueSql, user.id, tx => tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,'G4_SELECTION_ERROR',$4,$5::jsonb,'atlas-alpha-spending-v1') ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verified_at=now()", [selectionMatch[1],user.id,candidateId,certDigest,JSON.stringify(payload)]));
@@ -116,7 +140,7 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     const experiment = await deps.sql.unsafe("SELECT id FROM research_experiments WHERE id=$1 AND user_id=$2", [publicationMatch[1],user.id]);
     if (!experiment[0]) return json({ error: "Experiment not found" }, 404, headers);
     const row = await capabilityWrite(deps.queueSql, user.id, async tx => {
-      const rows = await tx.unsafe("INSERT INTO scientific_publications(experiment_id,user_id,title,hypothesis,methods,experiment_code_digest,dataset_digest,proof_certificate_digest,replication_instructions,independent_evaluator_id,replication_status,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now()) RETURNING id,title,replication_status,published_at", [publicationMatch[1],user.id,safe(artifact.title)||"ATLAS research result",artifact.hypothesis,artifact.methods,artifact.experimentCodeDigest,artifact.datasetDigest,artifact.proofCertificateDigest??null,artifact.replicationInstructions,artifact.independentEvaluatorId,artifact.replicationResult]);
+      const rows = await tx.unsafe("INSERT INTO scientific_publications(experiment_id,user_id,title,hypothesis,methods,experiment_code_digest,dataset_digest,proof_certificate_digest,replication_instructions,independent_evaluator_id,replication_status,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='independently_replicated' THEN now() ELSE NULL END) RETURNING id,title,replication_status,published_at", [publicationMatch[1],user.id,safe(artifact.title)||"ATLAS research result",artifact.hypothesis,artifact.methods,artifact.experimentCodeDigest,artifact.datasetDigest,artifact.proofCertificateDigest??null,artifact.replicationInstructions,artifact.independentEvaluatorId,artifact.replicationResult]);
       return rows[0];
     });
     return json({ publication: row, status: "evidence_package_recorded" }, 201, headers);
