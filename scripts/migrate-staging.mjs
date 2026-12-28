@@ -33,6 +33,7 @@ try {
   await sql.unsafe("GRANT SELECT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime");
   await sql.unsafe("GRANT SELECT (rate_key, window_start, attempts) ON TABLE public.auth_rate_limits TO atlas_api_runtime");
   await sql.unsafe("GRANT SELECT ON TABLE public.watchlists, public.watchlist_alerts, public.endpoint_monitors, public.endpoint_monitor_checks, public.agent_jobs, public.audit_events, public.backup_runs, public.integration_registrations, public.knowledge_nodes, public.knowledge_edges, public.source_checks, public.schema_migrations, public.release_gate_definitions, public.release_gate_evidence TO atlas_api_runtime");
+  await sql.unsafe("GRANT SELECT ON TABLE public.intelligence_cycles, public.intelligence_iterations, public.research_experiments, public.research_agent_tasks, public.intelligence_benchmark_runs, public.intelligence_certificates, public.scientific_publications, public.scientific_replications TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (email, display_name, password_hash, role, email_verified), UPDATE (password_hash, email_verified, role, disabled) ON TABLE public.users TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.sessions TO atlas_api_runtime");
   await sql.unsafe("GRANT INSERT (user_id, token_hash, expires_at) ON TABLE public.email_verification_tokens TO atlas_api_runtime");
@@ -78,9 +79,11 @@ try {
   await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
   await sql.unsafe("REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM atlas_backup_reader");
   await sql.unsafe("GRANT SELECT ON TABLE public.release_gate_definitions, public.release_gate_evidence TO atlas_backup_reader");
+  await sql.unsafe("GRANT SELECT ON TABLE public.intelligence_cycles, public.intelligence_iterations, public.research_experiments, public.research_agent_tasks, public.intelligence_benchmark_runs, public.intelligence_certificates, public.scientific_publications, public.scientific_replications TO atlas_backup_reader");
 
   const roleRows = await sql.unsafe(`SELECT
-    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,\n    (SELECT count(*) = 0 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='atlas_api_runtime')) AS api_runtime_no_role_memberships,
+    (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,
+    (SELECT count(*) = 0 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='atlas_api_runtime')) AS api_runtime_no_role_memberships,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_reader') AS reader_no_login,
     (SELECT rolcanlogin = false AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_ingest_writer') AS ingest_no_login,
     (SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_backup_reader') AS backup_login,
@@ -103,6 +106,8 @@ try {
     has_table_privilege('atlas_api_runtime','public.release_gate_evidence','INSERT') AS api_runtime_insert_release_evidence,
     has_table_privilege('atlas_api_runtime','public.release_gate_evidence','UPDATE') AS api_runtime_update_release_evidence,
     has_table_privilege('atlas_api_runtime','public.release_gate_evidence','DELETE') AS api_runtime_delete_release_evidence,
+    (has_table_privilege('atlas_api_runtime','public.intelligence_cycles','SELECT') AND has_table_privilege('atlas_api_runtime','public.intelligence_iterations','SELECT') AND has_table_privilege('atlas_api_runtime','public.research_experiments','SELECT') AND has_table_privilege('atlas_api_runtime','public.research_agent_tasks','SELECT') AND has_table_privilege('atlas_api_runtime','public.intelligence_benchmark_runs','SELECT') AND has_table_privilege('atlas_api_runtime','public.intelligence_certificates','SELECT') AND has_table_privilege('atlas_api_runtime','public.scientific_publications','SELECT') AND has_table_privilege('atlas_api_runtime','public.scientific_replications','SELECT')) AS api_runtime_read_intelligence_ledger,
+    (has_table_privilege('atlas_backup_reader','public.intelligence_cycles','SELECT') AND has_table_privilege('atlas_backup_reader','public.intelligence_iterations','SELECT') AND has_table_privilege('atlas_backup_reader','public.research_experiments','SELECT') AND has_table_privilege('atlas_backup_reader','public.research_agent_tasks','SELECT') AND has_table_privilege('atlas_backup_reader','public.intelligence_benchmark_runs','SELECT') AND has_table_privilege('atlas_backup_reader','public.intelligence_certificates','SELECT') AND has_table_privilege('atlas_backup_reader','public.scientific_publications','SELECT') AND has_table_privilege('atlas_backup_reader','public.scientific_replications','SELECT')) AS backup_read_intelligence_ledger,
     has_table_privilege('atlas_backup_reader','public.release_gate_definitions','SELECT') AS backup_read_release_definitions,
     has_table_privilege('atlas_backup_reader','public.release_gate_evidence','SELECT') AS backup_read_release_evidence,
     has_table_privilege('atlas_backup_reader','public.release_gate_evidence','INSERT') AS backup_insert_release_evidence,
@@ -244,7 +249,7 @@ try {
     "api_runtime_safe", "reader_no_login", "ingest_no_login", "backup_login",
     "worker_login_noinherit", "worker_can_set_reader_role",
     "ingest_runtime_login_noinherit", "ingest_runtime_can_set_writer_role",
-    "api_runtime_read_release_definitions", "api_runtime_read_release_evidence", "api_runtime_read_sessions", "api_runtime_read_graph",
+    "api_runtime_read_release_definitions", "api_runtime_read_release_evidence", "api_runtime_read_intelligence_ledger", "backup_read_intelligence_ledger", "queue_writer_iteration_sequence", "api_runtime_read_sessions", "api_runtime_read_graph",
     "api_runtime_no_role_memberships",
     "api_runtime_read_user_password_hash", "api_runtime_insert_user_email", "api_runtime_update_user_password_hash",
     "api_runtime_insert_sessions", "api_runtime_read_verification_tokens",
@@ -292,15 +297,23 @@ try {
   const rlsRows = await sql.unsafe(`SELECT
     (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relname IN
-      ('watchlists','agent_jobs','endpoint_monitors','integration_registrations','audit_events','endpoint_monitor_checks','watchlist_alerts','release_gate_definitions','release_gate_evidence')
+      ('watchlists','agent_jobs','endpoint_monitors','integration_registrations','audit_events','endpoint_monitor_checks','watchlist_alerts','release_gate_definitions','release_gate_evidence','intelligence_cycles','intelligence_iterations','research_experiments','research_agent_tasks','intelligence_benchmark_runs','intelligence_certificates','scientific_publications','scientific_replications')
       AND c.relrowsecurity) AS protected_tables,
     (SELECT count(*)::int FROM pg_policies WHERE schemaname='public' AND policyname IN
       ('watchlists_tenant_isolation','agent_jobs_tenant_isolation','endpoint_monitors_tenant_isolation',
        'integration_registrations_tenant_isolation','audit_events_tenant_isolation','audit_events_system_reader',
        'audit_events_worker_insert','endpoint_monitor_checks_tenant_isolation','watchlist_alerts_tenant_isolation',
-       'release_gate_definitions_read','release_gate_evidence_read','release_gate_evidence_restore_insert')) AS expected_policies`);
+       'release_gate_definitions_read','release_gate_evidence_read','release_gate_evidence_restore_insert',
+       'intelligence_cycles_api_select','intelligence_cycles_queue_tenant','intelligence_cycles_backup_read',
+       'intelligence_iterations_api_select','intelligence_iterations_queue_tenant','intelligence_iterations_backup_read',
+       'research_experiments_api_select','research_experiments_queue_tenant','research_experiments_backup_read',
+       'research_agent_tasks_api_select','research_agent_tasks_queue_tenant','research_agent_tasks_backup_read',
+       'intelligence_benchmark_runs_api_select','intelligence_benchmark_runs_queue_tenant','intelligence_benchmark_runs_backup_read',
+       'intelligence_certificates_api_select','intelligence_certificates_queue_tenant','intelligence_certificates_backup_read',
+       'scientific_publications_api_select','scientific_publications_queue_tenant','scientific_publications_backup_read',
+       'scientific_replications_api_select','scientific_replications_queue_tenant','scientific_replications_backup_read')) AS expected_policies`);
   const rls = rlsRows[0] || {};
-  if (Number(rls.protected_tables) !== 9 || Number(rls.expected_policies) !== 12) {
+  if (Number(rls.protected_tables) !== 17 || Number(rls.expected_policies) !== 36) {
     throw new Error("Tenant RLS policy verification failed");
   }
 

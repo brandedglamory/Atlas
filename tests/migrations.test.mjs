@@ -96,17 +96,19 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [12, "scoped_api_delete_capabilities"],
     [13, "revoke_authenticated_definer_execute"],
     [14, "revoke_authenticated_default_privileges"],
+    [15, "recursive_intelligence_ledger"],
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
+  assert.ok(db.executed.some(statement => statement.includes("GRANT USAGE,SELECT ON SEQUENCE public.intelligence_iterations_id_seq TO atlas_queue_writer")));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 76);
+  assert.equal(ddl.length, 89);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 14);
+  assert.equal(db.applied.size, 15);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -186,7 +188,8 @@ test("embedded executable migrations match the reviewed SQL files", async () => 
       "scoped_verification_token_deletes",
       "scoped_api_delete_capabilities",
       "revoke_authenticated_definer_execute",
-      "revoke_authenticated_default_privileges"
+      "revoke_authenticated_default_privileges",
+      "recursive_intelligence"
     ][migration.version - 1]}.sql`, import.meta.url), "utf8");
     const statements = splitSqlStatements(sql.replace(/^\s*--.*$/gm, "")).map(value => value.replace(/\s+/g, " ").trim()).filter(Boolean);
     const normalize = value => value.replace(/\s+/g, " ").replace(/\s*([=,])\s*/g, "$1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
@@ -201,16 +204,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 14 }];
+      return [{ version: 15 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 14, expectedVersion: 14 });
+  assert.deepEqual(result, { appliedVersion: 15, expectedVersion: 15 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 14, found 5/
+    /expected version 15, found 5/
   );
 });
 
@@ -244,7 +247,7 @@ test("staging migration runner verifies least-privilege roles without broadening
   assert.match(script, /Tenant RLS policy verification failed/);
 });
 
-test("staging migration RLS audit covers all nine protected tables", async () => {
+test("staging migration RLS audit covers all seventeen protected tables", async () => {
   const script = await readFile(new URL("../scripts/migrate-staging.mjs", import.meta.url), "utf8");
   const match = script.match(/c\.relname IN\s*\(([^)]+)\)\s*AND c\.relrowsecurity/);
   assert.ok(match, "RLS protected-table audit query must be present");
@@ -255,11 +258,20 @@ test("staging migration RLS audit covers all nine protected tables", async () =>
     "endpoint_monitor_checks",
     "endpoint_monitors",
     "integration_registrations",
+    "intelligence_benchmark_runs",
+    "intelligence_certificates",
+    "intelligence_cycles",
+    "intelligence_iterations",
     "release_gate_definitions",
     "release_gate_evidence",
+    "research_agent_tasks",
+    "research_experiments",
+    "scientific_publications",
+    "scientific_replications",
     "watchlist_alerts",
     "watchlists"
   ]);
-  assert.match(script, /Number\(rls\.protected_tables\) !== 9/);
+  assert.match(script, /Number\(rls\.protected_tables\) !== 17/);
+  assert.match(script, /Number\(rls\.expected_policies\) !== 36/);
 });
 
