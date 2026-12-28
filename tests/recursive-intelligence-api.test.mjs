@@ -58,3 +58,10 @@ test("persisted iteration chain detects tampering and head mismatch", () => {
   assert.equal(verifyPersistedIterationChain([{...row,payload:{a:9}}]).valid,false);
   assert.equal(verifyPersistedIterationChain([row],"f".repeat(64)).valid,false);
 });
+
+test("publication and replication endpoints require server-owned evaluator identity", async()=>{
+  const d=deps();
+  const publication=new Request("https://atlas.test/api/intelligence/experiments/00000000-0000-4000-8000-000000000002/publications",{method:"POST",body:JSON.stringify({loopEvaluatorId:"attacker-controlled",artifact:{}}),headers:{"content-type":"application/json"}});
+  const publicationRes=await handleRecursiveIntelligenceRequest(publication,new URL(publication.url),{},d);
+  assert.equal(publicationRes.status,503);
+});
