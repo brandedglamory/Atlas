@@ -123,7 +123,7 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     if (!nullEntry) return json({ error: "A selection null hypothesis must be pre-registered in the frozen acceptance suite" }, 409, headers);
     const evidence = await deps.verifyStatisticalEvidence({ payload: body.evidence, signature: body.signature, preregisteredNull: nullEntry.nullHypothesis, candidateId, cycleId: selectionMatch[1], userId: user.id });
     if (evidence?.passed !== true || !digest(evidence.certificateDigest)) return json({ error: "Independent statistical evidence was rejected", reason: evidence?.reason ?? "invalid_certificate" }, 422, headers);
-    const payload = { ...evidence, statisticalMethodDigest: body.statisticalMethodDigest };
+    const payload = { ...body.evidence, ...evidence };
     const certDigest = evidence.certificateDigest;
     await capabilityWrite(deps.queueSql, user.id, tx => tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,'G4_SELECTION_ERROR',$4,$5::jsonb,$6) ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verified_at=now()", [selectionMatch[1],user.id,candidateId,certDigest,JSON.stringify(payload),evidence.verifierId]));
     return json({ passed: true, certificateDigest: certDigest, evidence }, 201, headers);
