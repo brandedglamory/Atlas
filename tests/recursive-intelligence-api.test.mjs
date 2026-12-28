@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleRecursiveIntelligenceRequest } from "../src/recursive-intelligence-api.mjs";
+import { handleRecursiveIntelligenceRequest, verifyPersistedIterationChain } from "../src/recursive-intelligence-api.mjs";
 
 const user = { id: "00000000-0000-4000-8000-000000000001", role: "admin" };
 function deps() {
@@ -46,4 +46,16 @@ test("formal and benchmark routes fail closed until independent verifiers are co
   const benchmark=new Request("https://atlas.test/api/intelligence/cycles/00000000-0000-4000-8000-000000000002/benchmarks",{method:"POST",body:JSON.stringify({candidateId:"c1",datasetDigest:"b".repeat(64)}),headers:{"content-type":"application/json"}});
   const benchmarkRes=await handleRecursiveIntelligenceRequest(benchmark,new URL(benchmark.url),{},d);
   assert.equal(benchmarkRes.status,503);
+});
+
+test("persisted iteration chain detects tampering and head mismatch", () => {
+  const { createHash } = require("node:crypto");
+  const stable = value => JSON.stringify(value, (_key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
+  const body={cycleId:"cycle-1",candidateId:"c1",event:"candidate_proposed",decision:"pending",payload:{a:1,z:2},previousHash:null};
+  const entry={...body,cycle_id:body.cycleId,candidate_id:body.candidateId,previous_hash:null,entry_hash:createHash("sha256").update(stable(body)).digest("hex")};
+  delete entry.cycleId; delete entry.candidateId; delete entry.event; delete entry.decision; delete entry.payload; delete entry.previousHash;
+  const rows=[entry];
+  assert.equal(verifyPersistedIterationChain(rows,entry.entry_hash).valid,true);
+  assert.equal(verifyPersistedIterationChain([{...entry,payload:{a:9}}]).valid,false);
+  assert.equal(verifyPersistedIterationChain(rows,"f".repeat(64)).valid,false);
 });
