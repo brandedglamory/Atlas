@@ -95,18 +95,18 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [11, "scoped_email_verification_delete_capabilities"],
     [12, "scoped_api_delete_capabilities"],
     [13, "revoke_authenticated_definer_execute"],
-    [14, "revoke_authenticated_default_privileges"],
+    [14, "revoke_authenticated_default_privileges"],\n    [15, "recursive_intelligence_ledger"],
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
-  assert.equal(ddl.length, 76);
+  assert.equal(ddl.length, 89);
   const migrationDdl = () => db.executed.filter(q =>
     /^(CREATE TABLE IF NOT EXISTS (?!schema_migrations)|CREATE INDEX|ALTER TABLE)/.test(q)
   ).length;
   const before = migrationDdl();
   await runMigrations(db);
   assert.equal(migrationDdl(), before);
-  assert.equal(db.applied.size, 14);
+  assert.equal(db.applied.size, 15);
 });
 
 test("versioned SQL files document the executable migration statements", async () => {
@@ -201,16 +201,16 @@ test("least-privilege runtime verifies the migration version without attempting 
   const result = await assertMigrationsCurrent({
     async unsafe(query) {
       assert.match(query, /SELECT COALESCE\(MAX\(version\), 0\)::int AS version FROM schema_migrations/);
-      return [{ version: 14 }];
+      return [{ version: 15 }];
     }
   });
-  assert.deepEqual(result, { appliedVersion: 14, expectedVersion: 14 });
+  assert.deepEqual(result, { appliedVersion: 15, expectedVersion: 15 });
 });
 
 test("least-privilege runtime fails closed when migrations are behind", async () => {
   await assert.rejects(
     assertMigrationsCurrent({ async unsafe() { return [{ version: 5 }]; } }),
-    /expected version 14, found 5/
+    /expected version 15, found 5/
   );
 });
 
