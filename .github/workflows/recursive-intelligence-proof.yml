@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan and the pinned Lean toolchain
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.19.0
+          curl --retry 8 --retry-all-errors --retry-delay 3 --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.19.0
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Generate dependency manifest
         working-directory: lean
