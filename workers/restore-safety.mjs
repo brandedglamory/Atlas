@@ -10,6 +10,7 @@ export const RESTORE_SEQUENCE_TABLES = [
   "knowledge_edges",
   "backup_runs",
   "email_verification_tokens",
+  "intelligence_iterations",
 ];
 
 export const RESTORE_TABLES = [
@@ -19,6 +20,14 @@ export const RESTORE_TABLES = [
   "watchlists",
   "watchlist_alerts",
   "agent_jobs",
+  "research_experiments",
+  "intelligence_cycles",
+  "research_agent_tasks",
+  "intelligence_iterations",
+  "intelligence_benchmark_runs",
+  "intelligence_certificates",
+  "scientific_publications",
+  "scientific_replications",
   "source_checks",
   "endpoint_monitors",
   "endpoint_monitor_checks",
