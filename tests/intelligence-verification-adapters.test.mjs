@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";\nimport { allocateCandidateAlpha, validateSelectionEvidence, validateIndependentReplication, createFrozenBenchmarkAdapter, createSignedStatisticalEvidenceVerifier } from "../src/intelligence-verification-adapters.mjs";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { allocateCandidateAlpha, validateSelectionEvidence, validateIndependentReplication, createFrozenBenchmarkAdapter, createSignedStatisticalEvidenceVerifier } from "../src/intelligence-verification-adapters.mjs";
 
 test("alpha spending stays within the declared family-wise budget", () => {
   const values = Array.from({length:1000},(_,i)=>allocateCandidateAlpha(i+1,0.05));
