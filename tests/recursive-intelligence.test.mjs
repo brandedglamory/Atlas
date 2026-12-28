@@ -40,11 +40,11 @@ test("candidate promotes only after all four gates and matching proof certificat
     candidates: [{ id: "c1", mutation }],
     frozenEvaluator: evaluator, ledger, checkpoint: async () => "cp",
     rollback: async () => assert.fail("should not roll back"),
-    applyMutation: async () => { applied = true; return { persisted: true, structuralCertificateDigest: digest }; },
+    applyMutation: async () => { applied = true; return { persisted: true, structuralCertificateDigest: digest, statisticalCertificateDigest: digest }; },
     verifier: async () => ({ passed: true, certificateDigest: digest }),
     propertyTester: async () => ({ passed: true }),
     benchmark: async () => ({ evaluatorDigest: digest, gain: 0.12 }),
-    selectionAudit: async () => ({ passed: true, conditionalError: 0.02 })
+    selectionAudit: async () => ({ passed: true, conditionalError: 0.02, certificateDigest: digest })
   });
   assert.equal(result.promoted, true);
   assert.equal(applied, true);
@@ -56,10 +56,10 @@ test("benchmark drift, insufficient gain and excessive selection error reject pr
   let rolledBack = false;
   const result = await runRecursiveCycle({
     hypothesis: "reject weak candidate", candidates: [{ id: "c1", mutation }], frozenEvaluator: evaluator, ledger,
-    checkpoint: async () => "cp", rollback: async () => { rolledBack = true; }, applyMutation: async () => ({ persisted: true, structuralCertificateDigest: digest }),
+    checkpoint: async () => "cp", rollback: async () => { rolledBack = true; }, applyMutation: async () => ({ persisted: true, structuralCertificateDigest: digest, statisticalCertificateDigest: digest }),
     verifier: async () => ({ passed: true, certificateDigest: digest }), propertyTester: async () => ({ passed: true }),
     benchmark: async () => ({ evaluatorDigest: "b".repeat(64), gain: 0.9 }),
-    selectionAudit: async () => ({ passed: true, conditionalError: 0.2 })
+    selectionAudit: async () => ({ passed: true, conditionalError: 0.2, certificateDigest: digest })
   });
   assert.equal(result.promoted, false);
   assert.equal(rolledBack, true);
