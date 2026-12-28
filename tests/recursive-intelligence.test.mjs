@@ -68,8 +68,8 @@ test("benchmark drift, insufficient gain and excessive selection error reject pr
 test("checker diagnostic requires rejection of deliberately broken model", async () => {
   const result = await runCapabilityFalsification({
     probes: [{ id: "p1" }],
-    referenceModel: {}, brokenModel: {},
-    checker: async (model, probe) => ({ accepted: model === referenceModel, counterexample: model === brokenModel ? "minimal" : null })
+    referenceModel: { reference: true }, brokenModel: { reference: false },
+    checker: async (model, probe) => ({ accepted: model.reference === true, counterexample: model.reference === false ? "minimal" : null })
   });
   assert.equal(result.checkerHasTeeth, true);
 });
