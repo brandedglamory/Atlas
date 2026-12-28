@@ -19,10 +19,16 @@ All routes are mounted behind the existing ATLAS cookie-session lookup, origin v
 The experiment endpoint preregisters a hypothesis and dispatches four role-specific durable agent jobs: hypothesis, methods, critic and replication. These agents create research plans and evidence synthesis. They do not execute physical experiments. Wet-lab or instrument execution requires a separately authenticated laboratory adapter.
 
 ## Independent verification
-The frozen benchmark adapter binds evaluator and dataset SHA-256 digests and runs baseline, candidate and ablation conditions. The selection adapter uses predeclared alpha spending `alpha_i = alpha_total / (i(i+1))`; its infinite sum is alpha_total. The input p-value must be valid under the predeclared null and candidate history. This adapter does not validate those scientific assumptions by itself: the statistical method digest and external verifier remain part of the evidence package.
+The frozen benchmark adapter binds evaluator and dataset SHA-256 digests and runs baseline, candidate and ablation conditions. The selection adapter uses predeclared alpha spending `alpha_i = alpha_total / (i(i+1))`; its infinite sum is alpha_total. The API accepts G4 only when an external verifier signs the exact p-value, candidate index, method digest and preregistered null. The public key is configured through `ATLAS_STATISTICAL_EVIDENCE_PUBLIC_KEY`; without it, G4 returns 503 and cannot be promoted. The verifier still relies on the external method producing valid conditional p-values.
 
 ## Publication and replication
 Publication records require hypothesis, methods, experiment-code digest, dataset digest, optional proof digest, replication instructions and an evaluator outside the modification loop. Replication records require a distinct evaluator, dataset digest, outcome and evidence digest. A replicated outcome is stored distinctly from a pending or failed replication.
 
 ## Staging
 Migration and code are first exercised on the isolated Neon branch `atlas-recursive-intelligence-staging`. Do not point the shared staging app at that branch until its full environment configuration is transferred and verified. The current Render service is on the free plan with automatic deployment disabled; deployment is a separate, explicit staging operation and must not change production.
+
+
+## Staging acceptance boundary
+The disposable Neon branch was provisioned separately from the shared staging branch and advanced to schema migration 15. Eight ledger tables, 24 tenant/backup policies, API read-only grants, queue-writer insert/update grants and backup-reader read grants were checked. The queue writer has no UPDATE/DELETE privilege on the append-only iteration table. This validates the schema and ACLs on the disposable branch; it is not evidence that the Render application has been deployed or that the full API has passed end-to-end acceptance.
+
+The Render staging service remains on its existing free plan and main branch. It is not switched to a new database or deployed from this feature branch until the GitHub validation and Lean proof workflows pass and the staging environment's connection configuration is verified.
