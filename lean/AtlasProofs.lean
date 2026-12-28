@@ -1,3 +1,4 @@
+-- Executed with the repository-pinned Lean 4.19.0 toolchain.
 import Lean
 
 namespace Atlas.RecursiveIntelligence
