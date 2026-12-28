@@ -5,6 +5,20 @@ import { validateScientificDiscoveryArtifact } from "./recursive-intelligence.mj
 
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
+const stableJson = value => JSON.stringify(value, (_key, item) => item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item);
+
+export function verifyPersistedIterationChain(rows, expectedHead = null) {
+  if (!Array.isArray(rows)) return { valid: false, reason: "entries_not_array" };
+  let previousHash = null;
+  for (const row of rows) {
+    if ((row.previous_hash ?? null) !== previousHash) return { valid: false, reason: "previous_hash_mismatch" };
+    const body = { cycleId: row.cycle_id, candidateId: row.candidate_id, event: row.event, decision: row.decision, payload: row.payload ?? {}, previousHash };
+    if (sha256(stableJson(body)) !== row.entry_hash) return { valid: false, reason: "entry_hash_mismatch" };
+    previousHash = row.entry_hash;
+  }
+  if (expectedHead !== null && previousHash !== expectedHead) return { valid: false, reason: "head_mismatch" };
+  return { valid: true, head: previousHash, count: rows.length };
+}
 const digest = value => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
 const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers });
 const safe = value => String(value ?? "").trim();
@@ -58,8 +72,8 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     if (!cycle[0]) return json({ error: "Cycle not found" }, 404, headers);
     const previousHash = cycle[0].chain_head ?? null;
     const createdAt = new Date().toISOString();
-    const bodyForHash = { cycleId: iterationMatch[1], candidateId, event, decision, payload, previousHash, createdAt };
-    const entryHash = sha256(JSON.stringify(bodyForHash));
+    const bodyForHash = { cycleId: iterationMatch[1], candidateId, event, decision, payload, previousHash };
+    const entryHash = sha256(stableJson(bodyForHash));
     const result = await capabilityWrite(deps.queueSql, user.id, async tx => {
       const rows = await tx.unsafe("INSERT INTO intelligence_iterations(cycle_id,user_id,candidate_id,event,decision,payload,previous_hash,entry_hash,created_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9) RETURNING id,entry_hash,previous_hash,created_at", [iterationMatch[1],user.id,candidateId,event,decision,JSON.stringify(payload),previousHash,entryHash,createdAt]);
       await tx.unsafe("UPDATE intelligence_cycles SET chain_head=$2 WHERE id=$1 AND user_id=$3", [iterationMatch[1],entryHash,user.id]);
@@ -68,8 +82,9 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     return json({ iteration: result }, 201, headers);
   }
   if (iterationMatch && req.method === "GET") {
-    const rows = await deps.sql.unsafe("SELECT id,candidate_id,event,decision,payload,previous_hash,entry_hash,created_at FROM intelligence_iterations WHERE cycle_id=$1 AND user_id=$2 ORDER BY id ASC LIMIT 1000", [iterationMatch[1], user.id]);
-    return json({ items: rows }, 200, headers);
+    const [rows, cycle] = await Promise.all([deps.sql.unsafe("SELECT id,cycle_id,candidate_id,event,decision,payload,previous_hash,entry_hash,created_at FROM intelligence_iterations WHERE cycle_id=$1 AND user_id=$2 ORDER BY id ASC LIMIT 1000", [iterationMatch[1], user.id]), deps.sql.unsafe("SELECT chain_head FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [iterationMatch[1], user.id])]);
+    if (!cycle[0]) return json({ error: "Cycle not found" }, 404, headers);
+    return json({ items: rows, integrity: verifyPersistedIterationChain(rows, cycle[0].chain_head ?? null) }, 200, headers);
   }
   if (path === "/api/intelligence/experiments" && req.method === "GET") {
     const rows = await deps.sql.unsafe("SELECT id,hypothesis,preregistration,status,created_at,completed_at FROM research_experiments WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50", [user.id]);
