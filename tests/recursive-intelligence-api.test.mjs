@@ -37,3 +37,13 @@ test("iteration writes append a hash-linked event to the durable ledger", async(
 test("experiment preregistration fans out four specialist jobs", async()=>{ const d=deps(); const req=new Request("https://atlas.test/api/intelligence/experiments",{method:"POST",body:JSON.stringify({hypothesis:"H",preregistration:{primaryOutcome:"score",analysisPlan:"paired test",stopRule:"fixed n"}}),headers:{"content-type":"application/json"}}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,202); assert.equal(d.calls.filter(x=>x.query.includes("INSERT INTO research_agent_tasks")).length,4); });
 test("viewer cannot mutate intelligence", async()=>{ const d=deps(); d.getUser=async()=>({...user,role:"viewer"}); const req=new Request("https://atlas.test/api/intelligence/cycles",{method:"POST",body:"{}"}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,403); });
 test("unauthenticated calls are rejected", async()=>{ const d=deps(); d.getUser=async()=>null; const req=new Request("https://atlas.test/api/intelligence/cycles"); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,401); });
+
+test("formal and benchmark routes fail closed until independent verifiers are configured", async()=>{
+  const d=deps();
+  const formal=new Request("https://atlas.test/api/intelligence/cycles/00000000-0000-4000-8000-000000000002/certificates",{method:"POST",body:JSON.stringify({candidateId:"c1",gateId:"G1_FORMAL",certificate:{digest:"a".repeat(64)}}),headers:{"content-type":"application/json"}});
+  const formalRes=await handleRecursiveIntelligenceRequest(formal,new URL(formal.url),{},d);
+  assert.equal(formalRes.status,503);
+  const benchmark=new Request("https://atlas.test/api/intelligence/cycles/00000000-0000-4000-8000-000000000002/benchmarks",{method:"POST",body:JSON.stringify({candidateId:"c1",datasetDigest:"b".repeat(64)}),headers:{"content-type":"application/json"}});
+  const benchmarkRes=await handleRecursiveIntelligenceRequest(benchmark,new URL(benchmark.url),{},d);
+  assert.equal(benchmarkRes.status,503);
+});
