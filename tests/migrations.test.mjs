@@ -95,7 +95,8 @@ test("versioned migrations apply once in order under a transaction lock", async 
     [11, "scoped_email_verification_delete_capabilities"],
     [12, "scoped_api_delete_capabilities"],
     [13, "revoke_authenticated_definer_execute"],
-    [14, "revoke_authenticated_default_privileges"],\n    [15, "recursive_intelligence_ledger"],
+    [14, "revoke_authenticated_default_privileges"],
+    [15, "recursive_intelligence_ledger"],
   ]);
   assert.ok(db.executed.includes("SELECT pg_advisory_xact_lock(7182242)"));
   const ddl = db.executed.filter(q => /^(CREATE TABLE|CREATE INDEX|ALTER TABLE)/.test(q));
