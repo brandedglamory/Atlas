@@ -183,7 +183,8 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     let body;
     try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
     const artifact = body.artifact;
-    const valid = validateScientificDiscoveryArtifact(artifact, { loopEvaluatorId: safe(body.loopEvaluatorId) });
+    if (typeof deps.loopEvaluatorId !== "string" || !deps.loopEvaluatorId.trim()) return json({ error: "Server-side research loop evaluator identity is not configured" }, 503, headers);
+    const valid = validateScientificDiscoveryArtifact(artifact, { loopEvaluatorId: deps.loopEvaluatorId });
     if (!valid.publishable) return json({ error: "Publication evidence package is incomplete or not independent", missing: valid.missing }, 422, headers);
     const experiment = await deps.sql.unsafe("SELECT id FROM research_experiments WHERE id=$1 AND user_id=$2", [publicationMatch[1],user.id]);
     if (!experiment[0]) return json({ error: "Experiment not found" }, 404, headers);
@@ -199,8 +200,9 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
     const publication = await deps.sql.unsafe("SELECT id,experiment_code_digest,dataset_digest,independent_evaluator_id,replication_status FROM scientific_publications WHERE id=$1 AND user_id=$2", [replicationMatch[1],user.id]);
     if (!publication[0]) return json({ error: "Publication not found" }, 404, headers);
+    if (typeof deps.loopEvaluatorId !== "string" || !deps.loopEvaluatorId.trim()) return json({ error: "Server-side research loop evaluator identity is not configured" }, 503, headers);
     const evaluatorId = safe(body.evaluatorId), outcome = body.outcome;
-    if (!evaluatorId || evaluatorId === publication[0].independent_evaluator_id || evaluatorId === safe(body.loopEvaluatorId) ||
+    if (!evaluatorId || evaluatorId === publication[0].independent_evaluator_id || evaluatorId === deps.loopEvaluatorId ||
         !digest(body.datasetDigest) || !digest(body.evidenceDigest) || !["replicated","not_replicated","inconclusive"].includes(outcome)) {
       return json({ error: "Replication must use a distinct external evaluator and valid dataset/evidence digests" }, 422, headers);
     }
