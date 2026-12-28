@@ -5,12 +5,35 @@ import { handleRecursiveIntelligenceRequest } from "../src/recursive-intelligenc
 const user = { id: "00000000-0000-4000-8000-000000000001", role: "admin" };
 function deps() {
   const calls = [];
-  const sql = { async unsafe(query, params=[]) { calls.push({query,params}); if(query.includes("FROM intelligence_cycles WHERE id=")) return [{id:"cycle"}]; if(query.includes("FROM research_experiments WHERE id=")) return [{id:"experiment"}]; return []; } };
-  const queueSql = { async begin(callback) { return callback({ async unsafe(query,params=[]) { calls.push({query,params}); if(query.includes("RETURNING id,hypothesis")) return [{id:"00000000-0000-4000-8000-000000000002",hypothesis:"H",status:"proposed"}]; if(query.includes("RETURNING id,title")) return [{id:"publication"}]; if(query.includes("RETURNING id,outcome")) return [{id:"replication"}]; return []; } }); } };
-  return { calls, sql, queueSql, getUser: async()=>user, writeAudit: async()=>{}, enqueueAgentJob: undefined };
+  const sql = {
+    async unsafe(query, params=[]) {
+      calls.push({query,params});
+      if (query.includes("FROM intelligence_cycles WHERE id=")) return [{id:"cycle",chain_head:null,acceptance_suite:[{type:"selection_null",nullHypothesis:"candidate is no better than baseline"}]}];
+      if (query.includes("FROM research_experiments WHERE id=")) return [{id:"experiment"}];
+      return [];
+    },
+    async begin(callback) {
+      return callback({ async unsafe(query, params=[]) {
+        calls.push({query,params});
+        if (query.includes("INSERT INTO agent_jobs")) return [{id:"00000000-0000-4000-8000-000000000003",agent:"research",status:"queued"}];
+        return [];
+      }});
+    }
+  };
+  const queueSql = { async begin(callback) { return callback({ async unsafe(query,params=[]) {
+    calls.push({query,params});
+    if(query.includes("RETURNING id,hypothesis")) return [{id:"00000000-0000-4000-8000-000000000002",hypothesis:"H",status:"proposed"}];
+    if(query.includes("INSERT INTO intelligence_iterations")) return [{id:1,entry_hash:"a".repeat(64),previous_hash:null}];
+    if(query.includes("RETURNING id,title")) return [{id:"publication"}];
+    if(query.includes("RETURNING id,outcome")) return [{id:"replication"}];
+    return [];
+  }}); } };
+  return { calls, sql, queueSql, getUser: async()=>user, writeAudit: async()=>{} };
 }
 test("non-intelligence paths are ignored", async()=>{ const d=deps(); assert.equal(await handleRecursiveIntelligenceRequest(new Request("https://atlas.test/"),new URL("https://atlas.test/"),{},d),null); });
-test("cycle creation requires frozen evaluator and predeclared gates", async()=>{ const d=deps(); const req=new Request("https://atlas.test/api/intelligence/cycles",{method:"POST",body:JSON.stringify({hypothesis:"H",evaluatorId:"frozen",evaluatorDigest:"a".repeat(64),acceptanceSuite:["p1"],invariants:["i1"]}),headers:{"content-type":"application/json"}}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,201); assert.equal(d.calls.length,1); });
-test("selection evidence applies candidate-indexed alpha spending", async()=>{ const d=deps(); const req=new Request("https://atlas.test/api/intelligence/cycles/00000000-0000-4000-8000-000000000002/selection-evidence",{method:"POST",body:JSON.stringify({candidateIndex:1,pValue:0.01,totalBudget:0.05,nullWasPredeclared:true,candidateId:"c1",statisticalMethodDigest:"b".repeat(64)}),headers:{"content-type":"application/json"}}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,201); });
+test("cycle creation requires a frozen evaluator and predeclared acceptance suite", async()=>{ const d=deps(); const req=new Request("https://atlas.test/api/intelligence/cycles",{method:"POST",body:JSON.stringify({hypothesis:"H",evaluatorId:"frozen",evaluatorDigest:"a".repeat(64),acceptanceSuite:[{type:"selection_null",nullHypothesis:"H0"}],invariants:["i1"]}),headers:{"content-type":"application/json"}}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,201); });
+test("selection evidence requires the cycle's preregistered null and candidate-indexed alpha spending", async()=>{ const d=deps(); const req=new Request("https://atlas.test/api/intelligence/cycles/00000000-0000-4000-8000-000000000002/selection-evidence",{method:"POST",body:JSON.stringify({candidateIndex:1,pValue:0.01,totalBudget:0.05,candidateId:"c1",statisticalMethodDigest:"b".repeat(64)}),headers:{"content-type":"application/json"}}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,201); });
+test("iteration writes append a hash-linked event to the durable ledger", async()=>{ const d=deps(); const req=new Request("https://atlas.test/api/intelligence/cycles/00000000-0000-4000-8000-000000000002/iterations",{method:"POST",body:JSON.stringify({candidateId:"c1",event:"candidate_proposed",decision:"pending",payload:{mutationDigest:"c".repeat(64)}}),headers:{"content-type":"application/json"}}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,201); assert.ok(d.calls.some(x=>x.query.includes("UPDATE intelligence_cycles SET chain_head"))); });
+test("experiment preregistration fans out four specialist jobs", async()=>{ const d=deps(); const req=new Request("https://atlas.test/api/intelligence/experiments",{method:"POST",body:JSON.stringify({hypothesis:"H",preregistration:{primaryOutcome:"score",analysisPlan:"paired test",stopRule:"fixed n"}}),headers:{"content-type":"application/json"}}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,202); assert.equal(d.calls.filter(x=>x.query.includes("INSERT INTO research_agent_tasks")).length,4); });
 test("viewer cannot mutate intelligence", async()=>{ const d=deps(); d.getUser=async()=>({...user,role:"viewer"}); const req=new Request("https://atlas.test/api/intelligence/cycles",{method:"POST",body:"{}"}); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,403); });
 test("unauthenticated calls are rejected", async()=>{ const d=deps(); d.getUser=async()=>null; const req=new Request("https://atlas.test/api/intelligence/cycles"); const res=await handleRecursiveIntelligenceRequest(req,new URL(req.url),{},d); assert.equal(res.status,401); });
