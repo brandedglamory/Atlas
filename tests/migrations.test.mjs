@@ -244,7 +244,7 @@ test("staging migration runner verifies least-privilege roles without broadening
   assert.match(script, /Tenant RLS policy verification failed/);
 });
 
-test("staging migration RLS audit covers all nine protected tables", async () => {
+test("staging migration RLS audit covers all seventeen protected tables", async () => {
   const script = await readFile(new URL("../scripts/migrate-staging.mjs", import.meta.url), "utf8");
   const match = script.match(/c\.relname IN\s*\(([^)]+)\)\s*AND c\.relrowsecurity/);
   assert.ok(match, "RLS protected-table audit query must be present");
@@ -255,11 +255,19 @@ test("staging migration RLS audit covers all nine protected tables", async () =>
     "endpoint_monitor_checks",
     "endpoint_monitors",
     "integration_registrations",
+    "intelligence_benchmark_runs",
+    "intelligence_certificates",
+    "intelligence_cycles",
+    "intelligence_iterations",
+    "research_agent_tasks",
+    "research_experiments",
+    "scientific_publications",
+    "scientific_replications",
     "release_gate_definitions",
     "release_gate_evidence",
     "watchlist_alerts",
     "watchlists"
   ]);
-  assert.match(script, /Number\(rls\.protected_tables\) !== 9/);
+  assert.match(script, /Number\(rls\.protected_tables\) !== 17/);
 });
 
