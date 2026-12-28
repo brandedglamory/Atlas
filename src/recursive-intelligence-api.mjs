@@ -184,12 +184,16 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
     const artifact = body.artifact;
     if (typeof deps.loopEvaluatorId !== "string" || !deps.loopEvaluatorId.trim()) return json({ error: "Server-side research loop evaluator identity is not configured" }, 503, headers);
+    if (typeof deps.verifyPublicationEvidence !== "function") return json({ error: "Independent publication evidence verifier is not configured" }, 503, headers);
+    if (artifact?.replicationResult !== "pending_external_replication") return json({ error: "New publication packages must begin pending independent replication" }, 422, headers);
     const valid = validateScientificDiscoveryArtifact(artifact, { loopEvaluatorId: deps.loopEvaluatorId });
     if (!valid.publishable) return json({ error: "Publication evidence package is incomplete or not independent", missing: valid.missing }, 422, headers);
+    const proof = await deps.verifyPublicationEvidence({ artifact, signature: body.signature, loopEvaluatorId: deps.loopEvaluatorId });
+    if (proof?.passed !== true || !digest(proof.certificateDigest)) return json({ error: "Signed independent publication evidence was rejected" }, 422, headers);
     const experiment = await deps.sql.unsafe("SELECT id FROM research_experiments WHERE id=$1 AND user_id=$2", [publicationMatch[1],user.id]);
     if (!experiment[0]) return json({ error: "Experiment not found" }, 404, headers);
     const row = await capabilityWrite(deps.queueSql, user.id, async tx => {
-      const rows = await tx.unsafe("INSERT INTO scientific_publications(experiment_id,user_id,title,hypothesis,methods,experiment_code_digest,dataset_digest,proof_certificate_digest,replication_instructions,independent_evaluator_id,replication_status,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='independently_replicated' THEN now() ELSE NULL END) RETURNING id,title,replication_status,published_at", [publicationMatch[1],user.id,safe(artifact.title)||"ATLAS research result",artifact.hypothesis,artifact.methods,artifact.experimentCodeDigest,artifact.datasetDigest,artifact.proofCertificateDigest??null,artifact.replicationInstructions,artifact.independentEvaluatorId,artifact.replicationResult]);
+      const rows = await tx.unsafe("INSERT INTO scientific_publications(experiment_id,user_id,title,hypothesis,methods,experiment_code_digest,dataset_digest,proof_certificate_digest,evidence_certificate_digest,replication_instructions,independent_evaluator_id,replication_status,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NULL) RETURNING id,title,replication_status,published_at", [publicationMatch[1],user.id,safe(artifact.title)||"ATLAS research result",artifact.hypothesis,artifact.methods,artifact.experimentCodeDigest,artifact.datasetDigest,artifact.proofCertificateDigest??null,proof.certificateDigest,artifact.replicationInstructions,artifact.independentEvaluatorId,artifact.replicationResult]);
       return rows[0];
     });
     return json({ publication: row, status: "evidence_package_recorded" }, 201, headers);
@@ -201,14 +205,13 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     const publication = await deps.sql.unsafe("SELECT id,experiment_code_digest,dataset_digest,independent_evaluator_id,replication_status FROM scientific_publications WHERE id=$1 AND user_id=$2", [replicationMatch[1],user.id]);
     if (!publication[0]) return json({ error: "Publication not found" }, 404, headers);
     if (typeof deps.loopEvaluatorId !== "string" || !deps.loopEvaluatorId.trim()) return json({ error: "Server-side research loop evaluator identity is not configured" }, 503, headers);
-    const evaluatorId = safe(body.evaluatorId), outcome = body.outcome;
-    if (!evaluatorId || evaluatorId === publication[0].independent_evaluator_id || evaluatorId === deps.loopEvaluatorId ||
-        !digest(body.datasetDigest) || !digest(body.evidenceDigest) || !["replicated","not_replicated","inconclusive"].includes(outcome)) {
-      return json({ error: "Replication must use a distinct external evaluator and valid dataset/evidence digests" }, 422, headers);
-    }
+    if (typeof deps.verifyReplicationEvidence !== "function") return json({ error: "Independent replication verifier is not configured" }, 503, headers);
+    const proof = await deps.verifyReplicationEvidence({ payload: body.evidence, signature: body.signature, publication: publication[0], loopEvaluatorId: deps.loopEvaluatorId });
+    if (proof?.passed !== true || !digest(proof.certificateDigest) || !digest(proof.datasetDigest) || !digest(proof.evidenceDigest)) return json({ error: "Signed independent replication evidence was rejected" }, 422, headers);
+    const evaluatorId = proof.evaluatorId, outcome = proof.outcome;
     const result = await capabilityWrite(deps.queueSql, user.id, async tx => {
-      const rows = await tx.unsafe("INSERT INTO scientific_replications(publication_id,user_id,evaluator_id,dataset_digest,outcome,evidence_digest) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,outcome,evaluator_id,created_at", [replicationMatch[1],user.id,evaluatorId,body.datasetDigest,outcome,body.evidenceDigest]);
-      await tx.unsafe("UPDATE scientific_publications SET replication_status=$2 WHERE id=$1 AND user_id=$3", [replicationMatch[1],outcome === "replicated" ? "independently_replicated" : outcome === "not_replicated" ? "replication_failed" : "pending_external_replication",user.id]);
+      const rows = await tx.unsafe("INSERT INTO scientific_replications(publication_id,user_id,evaluator_id,dataset_digest,outcome,evidence_digest) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,outcome,evaluator_id,created_at", [replicationMatch[1],user.id,evaluatorId,proof.datasetDigest,outcome,proof.evidenceDigest]);
+      await tx.unsafe("UPDATE scientific_publications SET replication_status=$2,published_at=CASE WHEN $2='independently_replicated' THEN now() ELSE NULL END WHERE id=$1 AND user_id=$3", [replicationMatch[1],outcome === "replicated" ? "independently_replicated" : outcome === "not_replicated" ? "replication_failed" : "pending_external_replication",user.id]);
       return rows[0];
     });
     return json({ replication: result }, 201, headers);
