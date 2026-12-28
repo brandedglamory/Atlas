@@ -1,0 +1,26 @@
+name: ATLAS recursive-intelligence proof verification
+
+on:
+  pull_request:
+    paths:
+      - "lean/**"
+      - "lean-toolchain"
+      - ".github/workflows/recursive-intelligence-proof.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lean-proof:
+    runs-on: ubuntu-latest
+    container:
+      image: leanprover/lean4:v4.19.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Lean version and compile proof obligations
+        working-directory: lean
+        run: |
+          lean --version
+          lean AtlasProofs.lean
