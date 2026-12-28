@@ -77,7 +77,7 @@ try {
   await sql.unsafe("GRANT atlas_api_reader TO atlas_worker WITH INHERIT FALSE, SET TRUE");
   await sql.unsafe("GRANT atlas_ingest_writer TO atlas_ingest_runtime WITH INHERIT FALSE, SET TRUE");
   await sql.unsafe("REVOKE ALL ON TABLE public.release_gate_definitions, public.release_gate_evidence FROM atlas_backup_reader");
-  await sql.unsafe("GRANT SELECT ON TABLE public.release_gate_definitions, public.release_gate_evidence TO atlas_backup_reader");
+  await sql.unsafe("GRANT SELECT ON TABLE public.release_gate_definitions, public.release_gate_evidence, public.intelligence_cycles, public.intelligence_iterations, public.research_experiments, public.research_agent_tasks, public.intelligence_benchmark_runs, public.intelligence_certificates, public.scientific_publications, public.scientific_replications TO atlas_backup_reader");
 
   const roleRows = await sql.unsafe(`SELECT
     (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname='atlas_api_runtime') AS api_runtime_safe,\n    (SELECT count(*) = 0 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='atlas_api_runtime')) AS api_runtime_no_role_memberships,
@@ -292,15 +292,15 @@ try {
   const rlsRows = await sql.unsafe(`SELECT
     (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relname IN
-      ('watchlists','agent_jobs','endpoint_monitors','integration_registrations','audit_events','endpoint_monitor_checks','watchlist_alerts','release_gate_definitions','release_gate_evidence')
+      ('watchlists','agent_jobs','endpoint_monitors','integration_registrations','audit_events','endpoint_monitor_checks','watchlist_alerts','release_gate_definitions','release_gate_evidence','intelligence_cycles','intelligence_iterations','research_experiments','research_agent_tasks','intelligence_benchmark_runs','intelligence_certificates','scientific_publications','scientific_replications')
       AND c.relrowsecurity) AS protected_tables,
     (SELECT count(*)::int FROM pg_policies WHERE schemaname='public' AND policyname IN
       ('watchlists_tenant_isolation','agent_jobs_tenant_isolation','endpoint_monitors_tenant_isolation',
        'integration_registrations_tenant_isolation','audit_events_tenant_isolation','audit_events_system_reader',
        'audit_events_worker_insert','endpoint_monitor_checks_tenant_isolation','watchlist_alerts_tenant_isolation',
-       'release_gate_definitions_read','release_gate_evidence_read','release_gate_evidence_restore_insert')) AS expected_policies`);
+       'release_gate_definitions_read','release_gate_evidence_read','release_gate_evidence_restore_insert',\n       'intelligence_cycles_api_select','intelligence_cycles_queue_tenant','intelligence_cycles_backup_read',\n       'intelligence_iterations_api_select','intelligence_iterations_queue_tenant','intelligence_iterations_backup_read',\n       'research_experiments_api_select','research_experiments_queue_tenant','research_experiments_backup_read',\n       'research_agent_tasks_api_select','research_agent_tasks_queue_tenant','research_agent_tasks_backup_read',\n       'intelligence_benchmark_runs_api_select','intelligence_benchmark_runs_queue_tenant','intelligence_benchmark_runs_backup_read',\n       'intelligence_certificates_api_select','intelligence_certificates_queue_tenant','intelligence_certificates_backup_read',\n       'scientific_publications_api_select','scientific_publications_queue_tenant','scientific_publications_backup_read',\n       'scientific_replications_api_select','scientific_replications_queue_tenant','scientific_replications_backup_read')) AS expected_policies`);
   const rls = rlsRows[0] || {};
-  if (Number(rls.protected_tables) !== 9 || Number(rls.expected_policies) !== 12) {
+  if (Number(rls.protected_tables) !== 17 || Number(rls.expected_policies) !== 36) {
     throw new Error("Tenant RLS policy verification failed");
   }
 
