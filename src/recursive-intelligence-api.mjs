@@ -115,16 +115,17 @@ export async function handleRecursiveIntelligenceRequest(req, url, headers, deps
     let body;
     try { body = await readJson(req); } catch { return json({ error: "Invalid JSON body" }, 400, headers); }
     let evidence;
-    try { evidence = validateSelectionEvidence({ candidateIndex: body.candidateIndex, pValue: body.pValue, totalBudget: body.totalBudget ?? 0.05, nullWasPredeclared: body.nullWasPredeclared }); }
-    catch (error) { return json({ error: error.message }, 400, headers); }
-    if (!evidence.passed || !digest(body.statisticalMethodDigest)) return json({ error: "Selection evidence did not pass the predeclared alpha-spending gate", evidence }, 422, headers);
     const candidateId = safe(body.candidateId);
     if (!candidateId) return json({ error: "candidateId is required" }, 400, headers);
+    if (!digest(body.statisticalMethodDigest)) return json({ error: "A digest-pinned statistical method is required" }, 400, headers);
     const exists = await deps.sql.unsafe("SELECT id,acceptance_suite FROM intelligence_cycles WHERE id=$1 AND user_id=$2", [selectionMatch[1],user.id]);
     if (!exists[0]) return json({ error: "Cycle not found" }, 404, headers);
     const preregistered = Array.isArray(exists[0].acceptance_suite) && exists[0].acceptance_suite.some(item => item && item.type === "selection_null" && typeof item.nullHypothesis === "string" && item.nullHypothesis.trim());
     if (!preregistered) return json({ error: "A selection null hypothesis must be pre-registered in the frozen acceptance suite" }, 409, headers);
     evidence = validateSelectionEvidence({ candidateIndex: body.candidateIndex, pValue: body.pValue, totalBudget: body.totalBudget ?? 0.05, nullWasPredeclared: preregistered });
+    try { evidence = validateSelectionEvidence({ candidateIndex: body.candidateIndex, pValue: body.pValue, totalBudget: body.totalBudget ?? 0.05, nullWasPredeclared: preregistered }); }
+    catch (error) { return json({ error: error.message }, 400, headers); }
+    if (!evidence.passed) return json({ error: "Selection evidence did not pass the predeclared alpha-spending gate", evidence }, 422, headers);
     const payload = { ...evidence, statisticalMethodDigest: body.statisticalMethodDigest };
     const certDigest = sha256(JSON.stringify(payload));
     await capabilityWrite(deps.queueSql, user.id, tx => tx.unsafe("INSERT INTO intelligence_certificates(cycle_id,user_id,candidate_id,gate_id,certificate_digest,payload,verifier_id) VALUES($1,$2,$3,'G4_SELECTION_ERROR',$4,$5::jsonb,'atlas-alpha-spending-v1') ON CONFLICT(cycle_id,candidate_id,gate_id) DO UPDATE SET certificate_digest=EXCLUDED.certificate_digest,payload=EXCLUDED.payload,verified_at=now()", [selectionMatch[1],user.id,candidateId,certDigest,JSON.stringify(payload)]));
