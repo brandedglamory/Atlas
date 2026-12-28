@@ -2,6 +2,7 @@ import postgres from "postgres";
 import { createRoleScopedSql } from "./role-scoped-sql.mjs";
 import { upsertKnowledgeGraphBatch } from "./knowledge-graph-batch.mjs";
 import { claimAgentJobsForWorker, heartbeatAgentJobForWorker, completeAgentJobForWorker, failAgentJobForWorker, reclaimExpiredAgentJobsForWorker } from "../src/agent-job-engine.mjs";
+import { syncResearchAgentTask } from "../src/research-experiment-engine.mjs";
 import { validateMonitorTarget, requestPinned } from "./ssrf-safe-fetch.mjs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { readBoundedText } from "./bounded-response.mjs";
@@ -122,10 +123,11 @@ if(queuedJobs.length){
   if(leaseLost)throw Error("Agent job lease was lost or cancelled during execution");
   const completed=await completeAgentJobForWorker(queueSql,{jobId:job.id,workerId,result});
   if(!completed)throw Error("Agent job lease expired or ownership changed before completion");
+  await syncResearchAgentTask(queueSql,{jobId:job.id,userId:job.user_id,status:"completed",result});
   agentJobsCompleted++;
  }catch(err){
   const failedJob=await failAgentJobForWorker(queueSql,{jobId:job.id,workerId,error:err});
-  if(failedJob)agentJobsFailed++;
+  if(failedJob){await syncResearchAgentTask(queueSql,{jobId:job.id,userId:job.user_id,status:"failed",result:{error:"agent_execution_failed"}});agentJobsFailed++;}
   else console.log("Agent job lease no longer owned; refusing stale result write for "+job.id);
  }finally{clearInterval(heartbeatTimer)}}
 }
