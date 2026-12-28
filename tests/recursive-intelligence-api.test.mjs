@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { handleRecursiveIntelligenceRequest, verifyPersistedIterationChain } from "../src/recursive-intelligence-api.mjs";
 
 const user = { id: "00000000-0000-4000-8000-000000000001", role: "admin" };
@@ -23,6 +24,7 @@ function deps() {
   const queueSql = { async begin(callback) { return callback({ async unsafe(query,params=[]) {
     calls.push({query,params});
     if(query.includes("RETURNING id,hypothesis")) return [{id:"00000000-0000-4000-8000-000000000002",hypothesis:"H",status:"proposed"}];
+    if(query.includes("SELECT id,chain_head FROM intelligence_cycles")) return [{id:"cycle",chain_head:null}];
     if(query.includes("INSERT INTO intelligence_iterations")) return [{id:1,entry_hash:"a".repeat(64),previous_hash:null}];
     if(query.includes("RETURNING id,title")) return [{id:"publication"}];
     if(query.includes("RETURNING id,outcome")) return [{id:"replication"}];
@@ -49,13 +51,10 @@ test("formal and benchmark routes fail closed until independent verifiers are co
 });
 
 test("persisted iteration chain detects tampering and head mismatch", () => {
-  const { createHash } = require("node:crypto");
   const stable = value => JSON.stringify(value, (_key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
   const body={cycleId:"cycle-1",candidateId:"c1",event:"candidate_proposed",decision:"pending",payload:{a:1,z:2},previousHash:null};
-  const entry={...body,cycle_id:body.cycleId,candidate_id:body.candidateId,previous_hash:null,entry_hash:createHash("sha256").update(stable(body)).digest("hex")};
-  delete entry.cycleId; delete entry.candidateId; delete entry.event; delete entry.decision; delete entry.payload; delete entry.previousHash;
-  const rows=[entry];
-  assert.equal(verifyPersistedIterationChain(rows,entry.entry_hash).valid,true);
-  assert.equal(verifyPersistedIterationChain([{...entry,payload:{a:9}}]).valid,false);
-  assert.equal(verifyPersistedIterationChain(rows,"f".repeat(64)).valid,false);
+  const row={cycle_id:body.cycleId,candidate_id:body.candidateId,event:body.event,decision:body.decision,payload:body.payload,previous_hash:null,entry_hash:createHash("sha256").update(stable(body)).digest("hex")};
+  assert.equal(verifyPersistedIterationChain([row],row.entry_hash).valid,true);
+  assert.equal(verifyPersistedIterationChain([{...row,payload:{a:9}}]).valid,false);
+  assert.equal(verifyPersistedIterationChain([row],"f".repeat(64)).valid,false);
 });
