@@ -138,10 +138,10 @@ export async function runRecursiveCycle({
         G1_FORMAL: formal?.passed === true && formal?.certificateDigest && /^[a-f0-9]{64}$/i.test(formal.certificateDigest),
         G2_PROPERTIES: properties?.passed === true,
         G3_FROZEN_BENCHMARK: measured?.evaluatorDigest === frozenEvaluator.digest && Number.isFinite(measured?.gain) && measured.gain >= ATLAS_RI_CONSTITUTION.minimumBenchmarkGain,
-        G4_SELECTION_ERROR: selection?.passed === true && Number.isFinite(selection?.conditionalError) && selection.conditionalError <= ATLAS_RI_CONSTITUTION.maximumConditionalError
+        G4_SELECTION_ERROR: selection?.passed === true && Number.isFinite(selection?.conditionalError) && selection.conditionalError <= ATLAS_RI_CONSTITUTION.maximumConditionalError && /^[a-f0-9]{64}$/i.test(selection?.certificateDigest ?? "")
       };
       decision = ATLAS_RI_CONSTITUTION.requiredGates.every(gate => gates[gate]) ? "eligible" : "rejected";
-      results.push({ candidateId: String(candidate.id), decision, gates, gain: measured?.gain ?? null, conditionalError: selection?.conditionalError ?? null });
+      results.push({ candidateId: String(candidate.id), decision, gates, gain: measured?.gain ?? null, conditionalError: selection?.conditionalError ?? null, structuralCertificateDigest: formal?.certificateDigest ?? null, statisticalCertificateDigest: selection?.certificateDigest ?? null });
     } catch (error) {
       gates = Object.fromEntries(ATLAS_RI_CONSTITUTION.requiredGates.map(gate => [gate, false]));
       results.push({ candidateId: String(candidate?.id ?? "unknown"), decision, gates, reason: String(error?.message ?? "candidate validation failed") });
