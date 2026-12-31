@@ -20,7 +20,7 @@ jobs:
   lean-proof:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install elan and the pinned Lean toolchain
         run: |
           curl --retry 8 --retry-all-errors --retry-delay 3 --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.19.0
